@@ -1,0 +1,41 @@
+# AGENTS.md
+
+Gemgate is an open competitive arena for Splendor AI and human.
+Gemgate aims to become the Splendor equivalent of Floodgate for Shogi, Lichess for Chess or RiichiLab for Mahjong.
+This is a monorepo containing the core SDK packages, frontend and backend.
+
+## Development
+
+
+## Environment
+
+- 4~8 vCPU with 4 or 8 GB RAM for initial release
+- Never use GPU instance for backend
+
+## Spectators environment support
+
+- Windows/MacOS/Linux/iOS/Android and any normal devices
+- firefox/chromium/edge/safari
+
+# Design stance
+
+- **End-state-first.** Implement and document the target state as if it had always existed.
+  No compatibility shims, deprecation paths, or legacy-only code paths unless explicitly
+  requested.
+- **Engine ownership.** Develop and maintain `extern/splendor-game` as our own code.
+- **Small surfaces.** Modules are private by default, organized
+  around one business capability. No test-only helpers on a public API.
+
+## Docs
+
+- `docs/specs/` — normative contracts, one per subsystem.
+
+Unless asked for a specific doc change, add or edit Markdown or reports
+only to repair a statement your change made false. Repair by deleting the statement unless it states an
+intended contract; then update it in place.
+
+## Working agreement
+
+- Built-in subagents are limited to review, web research, or context-heavy task.
+- Split work when a non-mechanical change would exceed roughly 2,000 changed lines, or 1,000
+  lines of complex logic excluding tests. Split along real dependencies, not line counts.
