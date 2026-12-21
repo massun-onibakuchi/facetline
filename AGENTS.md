@@ -17,7 +17,7 @@ This is a monorepo containing the core SDK packages, frontend and backend.
 - Windows/MacOS/Linux/iOS/Android and any normal devices
 - firefox/chromium/edge/safari
 
-# Design stance
+## Design stance
 
 - **End-state-first.** Implement and document the target state as if it had always existed.
   No compatibility shims, deprecation paths, or legacy-only code paths unless explicitly
