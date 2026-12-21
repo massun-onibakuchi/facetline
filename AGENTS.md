@@ -7,7 +7,7 @@ This is a monorepo containing the core SDK packages, frontend and backend.
 ## Development
 
 
-## Environment
+## Production environment
 
 - 4~8 vCPU with 4 or 8 GB RAM for initial release
 - Never use GPU instance for backend
