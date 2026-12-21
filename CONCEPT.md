@@ -85,5 +85,3 @@ Reference Projects
 - ユーザー申告に基づく検証が不可能な情報は性善説的な仮定をしない
 - 意図的に負ける八百長やレートを歪ませるユーザーにはペナルティを与える
 
-### Reference
-Game engine: https://github.com/massun-onibakuchi/splendor-game
