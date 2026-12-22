@@ -18,7 +18,6 @@ This is a monorepo containing the core SDK packages, frontend and backend.
 - firefox/chromium/edge/safari
 
 ## Design stance
-
 - **End-state-first.** Implement and document the target state as if it had always existed.
   No compatibility shims, deprecation paths, or legacy-only code paths unless explicitly
   requested.
@@ -28,6 +27,7 @@ This is a monorepo containing the core SDK packages, frontend and backend.
   bots' internal simulator, never a runtime dependency of the server.
 - **Small surfaces.** Modules are private by default, organized
   around one business capability. No test-only helpers on a public API.
+- **High Performance** Core logic implemented for lightning-fast state transitions and rollouts.
 
 ## Docs
 
