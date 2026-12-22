@@ -1,0 +1,143 @@
+# One Gemgate host: every role as its own container, so that a role can move to another host by
+# moving its service and pointing its connection settings at the right place.
+# docs/specs/infrastructure.md explains the topology, the edge in front of it and how it scales.
+#
+#   docker compose --env-file .env up --detach            deploy/.env from deploy/example.env
+#   docker compose --env-file .env up --detach arena      replace one role; live games resume
+#
+# Each role receives only the settings listed under it. No role shares a database user or an
+# object-store key with another, and house bots hold nothing but their connection tokens.
+name: gemgate
+
+x-gemgate: &gemgate
+  image: ${GEMGATE_IMAGE}:${GEMGATE_VERSION}
+  restart: unless-stopped
+  networks: [internal]
+  logging:
+    driver: journald
+
+services:
+  # Bots connect straight to this host. TLS ends here; everything else arrives through the tunnel.
+  edge:
+    image: caddy:2.11
+    restart: unless-stopped
+    environment:
+      GEMGATE_DOMAIN: ${GEMGATE_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - 80:80
+      - 443:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [internal]
+
+  # Public API, SSE relay and sign-in reach the internet only through Cloudflare.
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    networks: [internal]
+
+  # Bot gateway, matchmaking, referees and the result log. The journal volume lets a restarted
+  # arena restore every game in progress. Highest CPU weight: nothing may delay a bot's clock.
+  arena:
+    <<: *gemgate
+    command: [arena, --listen, ':7000', --live-listen, ':7001', --journal, /var/lib/gemgate/journal]
+    environment:
+      DATABASE_URL: postgres://gemgate_arena:${ARENA_DB_PASSWORD}@postgres:5432/gemgate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - journal:/var/lib/gemgate/journal
+    stop_grace_period: 20s
+    cpu_shares: 4096
+    mem_limit: 768m
+
+  web:
+    <<: *gemgate
+    command: [web, --listen, ':8080']
+    environment:
+      DATABASE_URL: postgres://gemgate_web:${WEB_DB_PASSWORD}@postgres:5432/gemgate
+      ARENA_LIVE_URL: http://arena:7001
+      GEMGATE_DOMAIN: ${GEMGATE_DOMAIN}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
+      SESSION_KEY: ${SESSION_KEY}
+      ACCOUNT_HMAC_KEY: ${ACCOUNT_HMAC_KEY}
+      # Read-only key for the private bucket: signs links to an owner's practice files.
+      OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
+      OBJECTS_PRIVATE_BUCKET: ${OBJECTS_PRIVATE_BUCKET}
+      OBJECTS_ACCESS_KEY_ID: ${WEB_OBJECTS_ACCESS_KEY_ID}
+      OBJECTS_SECRET_ACCESS_KEY: ${WEB_OBJECTS_SECRET_ACCESS_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpu_shares: 1024
+    mem_limit: 768m
+
+  # Publishing, rating runs, statistics, archives, notifications. Capped so that a bootstrap
+  # never competes with the arena.
+  jobs:
+    <<: *gemgate
+    command: [jobs]
+    environment:
+      DATABASE_URL: postgres://gemgate_jobs:${JOBS_DB_PASSWORD}@postgres:5432/gemgate
+      WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY}
+      OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
+      OBJECTS_PUBLIC_BUCKET: ${OBJECTS_PUBLIC_BUCKET}
+      OBJECTS_PRIVATE_BUCKET: ${OBJECTS_PRIVATE_BUCKET}
+      OBJECTS_ACCESS_KEY_ID: ${JOBS_OBJECTS_ACCESS_KEY_ID}
+      OBJECTS_SECRET_ACCESS_KEY: ${JOBS_OBJECTS_SECRET_ACCESS_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cpu_shares: 256
+    cpus: 2
+    mem_limit: 1536m
+
+  # Operator bots. They play through the arena's listener like any other bot.
+  housebots:
+    image: ${HOUSEBOTS_IMAGE}:${HOUSEBOTS_VERSION}
+    restart: unless-stopped
+    environment:
+      GEMGATE_PLAY_URL: ws://arena:7000/v1/bot
+      HOUSEBOT_TOKENS: ${HOUSEBOT_TOKENS}
+    depends_on: [arena]
+    networks: [internal]
+    cpu_shares: 512
+    cpus: 2
+    mem_limit: 1536m
+    logging:
+      driver: journald
+
+  postgres:
+    image: postgres:19
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: gemgate
+    command: [postgres, -c, shared_buffers=1GB, -c, effective_cache_size=3GB, -c, max_connections=100, -c, wal_compression=on]
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready --username postgres --dbname gemgate]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    shm_size: 256m
+    cpu_shares: 2048
+    mem_limit: 2g
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  caddy:
+  journal:
+  postgres:

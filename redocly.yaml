@@ -1,0 +1,10 @@
+apis:
+  gemgate:
+    root: api/openapi.yaml
+extends:
+  - recommended
+rules:
+  # Sign-in and file operations answer with a redirect only.
+  operation-2xx-response: off
+  # The rule does not follow `required` inside if/then and oneOf back to the parent's properties.
+  no-required-schema-properties-undefined: off

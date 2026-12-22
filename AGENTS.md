@@ -22,7 +22,10 @@ This is a monorepo containing the core SDK packages, frontend and backend.
 - **End-state-first.** Implement and document the target state as if it had always existed.
   No compatibility shims, deprecation paths, or legacy-only code paths unless explicitly
   requested.
-- **Engine ownership.** Develop and maintain `extern/splendor-game` as our own code.
+- **Engine ownership.** `engine/` (Go) is the game's source of truth: rules, legal actions,
+  clocks, eliminations, placements, records and observations. Put rule changes there and
+  nowhere else. `extern/splendor-game` (C++) is the differential-test oracle and the house
+  bots' internal simulator, never a runtime dependency of the server.
 - **Small surfaces.** Modules are private by default, organized
   around one business capability. No test-only helpers on a public API.
 

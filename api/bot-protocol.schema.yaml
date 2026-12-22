@@ -1,0 +1,746 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://gemgate.example/schemas/bot-protocol-v1.schema.json
+title: Gemgate bot protocol v1
+description: |
+  Messages between a bot and the arena. Source of truth for the server's parser, the Python SDK's
+  models and the game types of the public API (api/openapi.yaml refers to the $defs below).
+
+  Transport. One WebSocket to wss://play.<domain>/v1/bot with `Authorization: Bearer <bot token>`.
+  One JSON text frame per message. The server pings every 10 s. permessage-deflate is offered.
+
+  Flow. hello → ready → ready_check → ready_ack → game_start → (request → act → ack)* → game_end,
+  then ready again. A bot that only answers `request` with one of its `legal` actions plays
+  correctly; everything else is optional.
+
+  Decisions. The server asks for a decision only when the seat has two or more legal options. A
+  turn is one `action` decision, then a `discard` decision if the seat holds more than ten tokens,
+  then a `noble` decision if several nobles would visit. Steps with one option are applied by the
+  server and appear in `events` with `auto: true`. Decision numbers count the opened decisions of
+  a game from 0 and never repeat; `act` must echo the number of the `request` it answers. A
+  decision stays open until an action resolves it. If its seat is eliminated meanwhile, the
+  stand-in resolves that same number, and it resolves the seat's later decisions at once. Only
+  the last decision of a game can stay unresolved: when the game ends on an elimination.
+
+  Time. Fischer clock per seat. A turn in which the seat has a decision adds the increment to
+  its bank once, when the turn's first decision opens; the decisions of one turn share that
+  allowance, and turns the server plays alone cost and add nothing. The clock runs from the
+  moment a decision opens, which for a connected bot is when its `request` has been written, to
+  the moment the `act` is read, on the server's monotonic clock. It runs whether or not the bot
+  is connected.
+
+  Reconnecting. A new connection with the same token replaces the old one. If the bot is seated,
+  the server sends game_start with `resumed: true`, then the pending request or an update whose
+  `events` hold the whole public history of the game. A seat to move with no connection for the
+  grace period is eliminated, unless its time runs out first. Time during which the arena itself
+  was not serving is never charged, and the grace period starts anew when it serves again.
+
+  Sessions. A bot holds one connection and one game. House bots may hold several: each
+  connection names its slot with the `session` query parameter (0 by default), and a
+  reconnection with the same token and slot resumes that slot's game.
+
+  Compatibility. Receivers ignore unknown message types and unknown fields. Actions are the
+  exception: the server parses them strictly and refuses anything else as `malformed`.
+
+  Close codes. 1012 arena restarting, reconnect. 4001 replaced by a newer connection.
+  4002 message size or rate limit exceeded. 4003 token revoked, bot retired or account suspended.
+
+oneOf:
+  - $ref: '#/$defs/ServerMessage'
+  - $ref: '#/$defs/ClientMessage'
+
+$defs:
+  # ------------------------------------------------------------------ game values
+
+  Seat:
+    description: Turn-order position, 0-based. Seat 0 moves first.
+    type: integer
+    minimum: 0
+    maximum: 3
+
+  Tokens:
+    description: Token counts in the order white, blue, green, red, black, gold.
+    type: array
+    items: {type: integer, minimum: 0}
+    minItems: 6
+    maxItems: 6
+
+  Gems:
+    description: Counts of the five gem colors in the order white, blue, green, red, black.
+    type: array
+    items: {type: integer, minimum: 0}
+    minItems: 5
+    maxItems: 5
+
+  CardId:
+    description: Development card of the catalog, 0-89.
+    type: integer
+    minimum: 0
+    maximum: 89
+
+  NobleId:
+    description: Noble of the catalog, 0-9.
+    type: integer
+    minimum: 0
+    maximum: 9
+
+  Tier:
+    type: integer
+    minimum: 1
+    maximum: 3
+
+  Action:
+    description: |
+      One choice at a decision (gemgate-action-v1). Any value equal to a legal action is accepted,
+      so a bot may build actions itself instead of picking from `legal`.
+    oneOf:
+      - title: Take
+        description: |
+          `action` decision. Take three gems of different colors, or one of each remaining color
+          when fewer than three colors are left, or two of one color whose pile holds at least
+          four. Gold is never taken. Holding ten tokens does not block a take; the surplus is
+          returned in the `discard` decision that follows.
+        type: object
+        required: [type, gems]
+        additionalProperties: false
+        properties:
+          type: {const: take}
+          gems: {$ref: '#/$defs/Tokens'}
+      - title: Reserve
+        description: |
+          `action` decision. Reserve a face-up market card by `card`, or the unseen top card of a
+          deck by `tier`. Needs fewer than three reserved cards. Grants one gold if the bank has
+          any.
+        type: object
+        required: [type]
+        additionalProperties: false
+        properties:
+          type: {const: reserve}
+          card: {$ref: '#/$defs/CardId'}
+          tier: {$ref: '#/$defs/Tier'}
+        oneOf:
+          - required: [card]
+          - required: [tier]
+      - title: Buy
+        description: |
+          `action` decision. Buy a market card or one of the seat's own reserved cards. `pay` is
+          the tokens handed over, gold included. Without `pay` the server pays with as little
+          gold as possible. `legal` lists every distinct payment.
+        type: object
+        required: [type, card]
+        additionalProperties: false
+        properties:
+          type: {const: buy}
+          card: {$ref: '#/$defs/CardId'}
+          pay: {$ref: '#/$defs/Tokens'}
+      - title: Pass
+        description: Legal only when no take, reserve or buy is; the server then applies it itself.
+        type: object
+        required: [type]
+        additionalProperties: false
+        properties:
+          type: {const: pass}
+      - title: Discard
+        description: |
+          `discard` decision. Return exactly the surplus over ten tokens. Any held token may go
+          back, including gold and gems taken this turn.
+        type: object
+        required: [type, gems]
+        additionalProperties: false
+        properties:
+          type: {const: discard}
+          gems: {$ref: '#/$defs/Tokens'}
+      - title: Noble
+        description: '`noble` decision. Which of several eligible nobles visits this turn.'
+        type: object
+        required: [type, noble]
+        additionalProperties: false
+        properties:
+          type: {const: noble}
+          noble: {$ref: '#/$defs/NobleId'}
+
+  DecisionKind:
+    enum: [action, discard, noble]
+
+  Reserved:
+    type: object
+    required: [tier, card]
+    properties:
+      tier: {$ref: '#/$defs/Tier'}
+      card:
+        description: Null while the card was reserved unseen and the viewer is not its owner.
+        oneOf: [{$ref: '#/$defs/CardId'}, {type: 'null'}]
+
+  Player:
+    type: object
+    required: [tokens, bonuses, prestige, cards, nobles, reserved, eliminated]
+    properties:
+      tokens: {$ref: '#/$defs/Tokens'}
+      bonuses: {$ref: '#/$defs/Gems'}
+      prestige: {type: integer, minimum: 0}
+      cards:
+        description: Purchased cards in purchase order.
+        type: array
+        items: {$ref: '#/$defs/CardId'}
+      nobles:
+        type: array
+        items: {$ref: '#/$defs/NobleId'}
+      reserved:
+        type: array
+        maxItems: 3
+        items: {$ref: '#/$defs/Reserved'}
+      eliminated: {type: boolean}
+
+  Observation:
+    description: |
+      A position as one seat or the public knows it (gemgate-observation-v1). Every card not
+      listed in the market, in `cards` or as a visible reserved card is still unseen.
+    type: object
+    required: [viewer, turn, turn_cap, to_move, pending, final_round, bank, nobles, market, decks, players]
+    properties:
+      viewer:
+        description: The seat whose knowledge this is; null for the public view.
+        oneOf: [{$ref: '#/$defs/Seat'}, {type: 'null'}]
+      turn:
+        description: Completed turns of all seats so far.
+        type: integer
+        minimum: 0
+      turn_cap: {type: integer, minimum: 1}
+      to_move:
+        description: Null once the game is over.
+        oneOf: [{$ref: '#/$defs/Seat'}, {type: 'null'}]
+      pending:
+        oneOf: [{$ref: '#/$defs/DecisionKind'}, {type: 'null'}]
+      final_round:
+        description: A seat has reached 15 prestige; the game ends when the round completes.
+        type: boolean
+      bank: {$ref: '#/$defs/Tokens'}
+      nobles:
+        type: array
+        items: {$ref: '#/$defs/NobleId'}
+      market:
+        description: Tiers 1 to 3, four slots each; null is an empty slot.
+        type: array
+        minItems: 3
+        maxItems: 3
+        items:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            oneOf: [{$ref: '#/$defs/CardId'}, {type: 'null'}]
+      decks:
+        description: Cards left in the decks of tiers 1 to 3.
+        type: array
+        minItems: 3
+        maxItems: 3
+        items: {type: integer, minimum: 0}
+      players:
+        type: array
+        minItems: 2
+        maxItems: 4
+        items: {$ref: '#/$defs/Player'}
+
+  Event:
+    description: |
+      One public step of a game, in play order. The same values travel to bots, to spectators and
+      in replay bundles. `decision` is the number of the decision that produced the step, absent
+      for steps the server applied itself.
+    type: object
+    required: [type, turn]
+    properties:
+      type:
+        enum: [take, reserve, buy, pass, discard, noble, refill, eliminated]
+      turn: {type: integer, minimum: 0}
+      seat: {$ref: '#/$defs/Seat'}
+      decision: {type: integer, minimum: 0}
+      auto:
+        description: Applied by the server because the seat had one option.
+        type: boolean
+      standin:
+        description: Chosen by the stand-in policy for an eliminated seat.
+        type: boolean
+      elapsed_ms:
+        description: Time charged for this decision.
+        type: integer
+        minimum: 0
+      gems:
+        description: Tokens taken (take), returned (discard), paid (buy) or gold gained (reserve).
+        $ref: '#/$defs/Tokens'
+      card:
+        description: Null for a card reserved unseen, or for a refill that found the deck empty.
+        oneOf: [{$ref: '#/$defs/CardId'}, {type: 'null'}]
+      tier: {$ref: '#/$defs/Tier'}
+      slot:
+        description: Market slot within the tier, 0-3.
+        type: integer
+        minimum: 0
+        maximum: 3
+      source:
+        description: Where a bought or reserved card came from.
+        enum: [market, deck, reserve]
+      noble: {$ref: '#/$defs/NobleId'}
+      reason: {$ref: '#/$defs/EliminationReason'}
+    allOf:
+      - if: {properties: {type: {enum: [take, discard]}}}
+        then: {required: [seat, gems]}
+      - if: {properties: {type: {const: reserve}}}
+        then: {required: [seat, card, tier, source, gems]}
+      - if: {properties: {type: {const: buy}}}
+        then: {required: [seat, card, tier, source, gems]}
+      - if: {properties: {type: {const: pass}}}
+        then: {required: [seat]}
+      - if: {properties: {type: {const: noble}}}
+        then: {required: [seat, noble]}
+      - if: {properties: {type: {const: refill}}}
+        then: {required: [tier, slot, card]}
+      - if: {properties: {type: {const: eliminated}}}
+        then: {required: [seat, reason]}
+
+  EliminationReason:
+    description: |
+      timeout: the seat's time ran out on its own decision. disconnect: no connection for the
+      grace period while the seat was to move. violation: too many malformed or illegal
+      submissions in one game. disqualified: removed by staff.
+    enum: [timeout, disconnect, violation, disqualified]
+
+  Termination:
+    description: |
+      target_score: a seat reached 15 and the round completed. turn_cap: the turn cap was reached.
+      arena_end: the arena ended the game after eliminations left one seat or, with two seats, none
+      to play against.
+    enum: [target_score, turn_cap, arena_end]
+
+  Result:
+    type: object
+    required: [termination, placements, prestige, purchased_cards, eliminations]
+    properties:
+      termination: {$ref: '#/$defs/Termination'}
+      placements:
+        description: |
+          Place per seat, 1 is best, equal seats share a place. Seats never eliminated rank
+          ahead of eliminated ones, later eliminations ahead of earlier ones. After target_score
+          the remaining seats rank by more prestige, then fewer purchased cards. After turn_cap or
+          arena_end they share a place.
+        type: array
+        items: {type: integer, minimum: 1, maximum: 4}
+      prestige:
+        type: array
+        items: {type: integer, minimum: 0}
+      purchased_cards:
+        type: array
+        items: {type: integer, minimum: 0}
+      eliminations:
+        description: In elimination order.
+        type: array
+        items:
+          type: object
+          required: [seat, reason, decision]
+          properties:
+            seat: {$ref: '#/$defs/Seat'}
+            reason: {$ref: '#/$defs/EliminationReason'}
+            decision: {type: integer, minimum: 0}
+
+  TimeControl:
+    type: object
+    required: [initial_ms, increment_ms]
+    properties:
+      initial_ms: {type: integer, minimum: 1}
+      increment_ms: {type: integer, minimum: 0}
+
+  Ruleset:
+    type: object
+    required: [id, seats, action_contract, observation_contract, record_contract, catalog, turn_cap]
+    properties:
+      id: {type: string}
+      seats: {type: integer, minimum: 2, maximum: 4}
+      action_contract: {type: string}
+      observation_contract: {type: string}
+      record_contract: {type: string}
+      turn_cap: {type: integer, minimum: 1}
+      catalog:
+        description: Card and noble values. Immutable under its digest.
+        type: object
+        required: [sha256, url]
+        properties:
+          sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+          url: {type: string, format: uri}
+
+  Report:
+    description: |
+      Optional self-reported analysis attached to an action. Hidden from everyone until the game
+      ends, then published as self-reported. At most 4 KB as JSON.
+    type: object
+    additionalProperties: false
+    properties:
+      first_place:
+        description: The bot's estimate of each seat's probability of finishing first.
+        type: array
+        minItems: 2
+        maxItems: 4
+        items: {type: number, minimum: 0, maximum: 1}
+      candidates:
+        type: array
+        maxItems: 8
+        items:
+          type: object
+          required: [action]
+          additionalProperties: false
+          properties:
+            action: {$ref: '#/$defs/Action'}
+            value: {type: number}
+            visits: {type: integer, minimum: 0}
+      nodes: {type: integer, minimum: 0}
+      note: {type: string, maxLength: 280}
+
+  # ------------------------------------------------------------------ server → bot
+
+  ServerMessage:
+    oneOf:
+      - $ref: '#/$defs/Hello'
+      - $ref: '#/$defs/ReadyCheck'
+      - $ref: '#/$defs/GameStart'
+      - $ref: '#/$defs/Request'
+      - $ref: '#/$defs/Update'
+      - $ref: '#/$defs/Ack'
+      - $ref: '#/$defs/Eliminated'
+      - $ref: '#/$defs/GameEnd'
+      - $ref: '#/$defs/Notice'
+
+  Hello:
+    description: First message of every connection.
+    type: object
+    required: [type, protocol, server_time, bot, ruleset, colors, time_control, limits, game_id]
+    properties:
+      type: {const: hello}
+      protocol: {const: gemgate-bot-v1}
+      server_time: {type: string, format: date-time}
+      bot:
+        type: object
+        required: [id, name, ladder, status, queue_after]
+        properties:
+          id: {type: integer}
+          name: {type: string}
+          ladder: {type: string}
+          status: {enum: [pending, active, paused, revalidate, suspended, retired]}
+          queue_after:
+            description: Ranked `ready` is refused before this time; null when not held back.
+            oneOf: [{type: string, format: date-time}, {type: 'null'}]
+      ruleset: {$ref: '#/$defs/Ruleset'}
+      colors:
+        description: The order of every token array.
+        const: [white, blue, green, red, black, gold]
+      time_control: {$ref: '#/$defs/TimeControl'}
+      limits:
+        type: object
+        required: [message_bytes, messages_per_second, ready_check_ms, disconnect_grace_ms, violations, report_bytes]
+        properties:
+          message_bytes: {type: integer}
+          messages_per_second: {type: integer}
+          ready_check_ms: {type: integer}
+          disconnect_grace_ms: {type: integer}
+          violations:
+            description: Malformed or illegal submissions in one game that eliminate the seat.
+            type: integer
+          report_bytes: {type: integer}
+      game_id:
+        description: The game this bot is seated in; a resumed game_start follows. Null otherwise.
+        oneOf: [{type: integer}, {type: 'null'}]
+    examples:
+      - type: hello
+        protocol: gemgate-bot-v1
+        server_time: '2027-03-01T09:00:00Z'
+        bot: {id: 412, name: Jasper, ladder: 2p, status: active, queue_after: null}
+        ruleset:
+          id: gemgate-splendor-2p-v1
+          seats: 2
+          action_contract: gemgate-action-v1
+          observation_contract: gemgate-observation-v1
+          record_contract: gemgate-record-v1
+          turn_cap: 160
+          catalog:
+            sha256: b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9
+            url: https://data.gemgate.example/catalogs/b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9.json
+        colors: [white, blue, green, red, black, gold]
+        time_control: {initial_ms: 120000, increment_ms: 3000}
+        limits: {message_bytes: 16384, messages_per_second: 20, ready_check_ms: 3000, disconnect_grace_ms: 30000, violations: 3, report_bytes: 4096}
+        game_id: null
+
+  ReadyCheck:
+    description: A table is about to form. Carries nothing about seats or opponents.
+    type: object
+    required: [type, check, respond_within_ms]
+    properties:
+      type: {const: ready_check}
+      check: {type: string}
+      respond_within_ms: {type: integer}
+    examples:
+      - {type: ready_check, check: c-7f3a, respond_within_ms: 3000}
+
+  GameStart:
+    type: object
+    required: [type, game_id, mode, seat, seats, ruleset, time_control, resumed]
+    properties:
+      type: {const: game_start}
+      game_id: {type: integer}
+      mode: {enum: [ranked, calibration, practice]}
+      seat: {$ref: '#/$defs/Seat'}
+      seats: {type: integer, minimum: 2, maximum: 4}
+      ruleset: {type: string}
+      time_control: {$ref: '#/$defs/TimeControl'}
+      resumed: {type: boolean}
+      opponents:
+        description: Bot names by seat. Never present in ranked games.
+        type: array
+        items: {type: string}
+    examples:
+      - {type: game_start, game_id: 860, mode: ranked, seat: 1, seats: 2, ruleset: gemgate-splendor-2p-v1, time_control: {initial_ms: 120000, increment_ms: 3000}, resumed: false}
+
+  Request:
+    description: The bot's seat must decide. Answer with `act` echoing `decision`.
+    type: object
+    required: [type, game_id, decision, kind, observation, events, clocks_ms, time_left_ms]
+    properties:
+      type: {const: request}
+      game_id: {type: integer}
+      decision: {type: integer, minimum: 0}
+      kind: {$ref: '#/$defs/DecisionKind'}
+      observation: {$ref: '#/$defs/Observation'}
+      events:
+        description: Public steps since the previous request or update sent to this bot for this game.
+        type: array
+        items: {$ref: '#/$defs/Event'}
+      clocks_ms:
+        description: Time bank per seat, before this turn's increment for seats not to move.
+        type: array
+        items: {type: integer}
+      time_left_ms:
+        description: What remains of this turn's allowance at the moment of sending.
+        type: integer
+      legal:
+        description: 'Every legal action. Omitted when the bot sent `legal: false` in ready.'
+        type: array
+        minItems: 2
+        items: {$ref: '#/$defs/Action'}
+    examples:
+      - type: request
+        game_id: 860
+        decision: 14
+        kind: action
+        observation:
+          viewer: 1
+          turn: 11
+          turn_cap: 160
+          to_move: 1
+          pending: action
+          final_round: false
+          bank: [2, 3, 1, 4, 2, 4]
+          nobles: [4, 2, 8]
+          market: [[17, 25, 13, 2], [47, 55, 62, 51], [77, 72, null, 74]]
+          decks: [30, 24, 0]
+          players:
+            - {tokens: [1, 0, 2, 0, 1, 0], bonuses: [1, 0, 0, 1, 0], prestige: 1, cards: [5, 21], nobles: [], reserved: [{tier: 2, card: 57}], eliminated: false}
+            - {tokens: [1, 1, 1, 0, 1, 1], bonuses: [0, 1, 0, 0, 0], prestige: 0, cards: [9], nobles: [], reserved: [{tier: 3, card: 80}], eliminated: false}
+        events:
+          - {type: buy, turn: 10, seat: 0, decision: 13, card: 21, tier: 1, source: market, gems: [0, 1, 1, 0, 0, 0], elapsed_ms: 412}
+          - {type: refill, turn: 10, tier: 1, slot: 2, card: 13}
+        clocks_ms: [118240, 119050]
+        time_left_ms: 122050
+        legal:
+          - {type: take, gems: [1, 1, 1, 0, 0, 0]}
+          - {type: take, gems: [0, 0, 0, 2, 0, 0]}
+          - {type: reserve, card: 17}
+          - {type: reserve, tier: 1}
+          - {type: buy, card: 13, pay: [1, 0, 1, 0, 1, 0]}
+          - {type: buy, card: 13, pay: [0, 0, 1, 0, 1, 1]}
+
+  Update:
+    description: |
+      The public position changed and another seat is to move. Sent only to bots that asked for
+      `updates: true`, and once after a resumed game_start.
+    type: object
+    required: [type, game_id, decision, observation, events, clocks_ms]
+    properties:
+      type: {const: update}
+      game_id: {type: integer}
+      decision:
+        description: The pending decision's number.
+        type: integer
+        minimum: 0
+      observation: {$ref: '#/$defs/Observation'}
+      events:
+        type: array
+        items: {$ref: '#/$defs/Event'}
+      clocks_ms:
+        type: array
+        items: {type: integer}
+
+  Ack:
+    description: |
+      The answer to every `act`. A refusal changes nothing. `malformed` and `illegal_action` count
+      toward the violation limit and leave the decision open while time remains.
+    type: object
+    required: [type, game_id, decision, accepted, time_left_ms, violations]
+    properties:
+      type: {const: ack}
+      game_id: {type: integer}
+      decision: {type: integer, minimum: 0}
+      accepted: {type: boolean}
+      error:
+        enum: [malformed, illegal_action, stale_decision, not_your_turn, timed_out, game_over]
+      elapsed_ms:
+        description: Time charged for the accepted decision.
+        type: integer
+      time_left_ms: {type: integer}
+      violations: {type: integer, minimum: 0}
+    if: {properties: {accepted: {const: false}}}
+    then: {required: [error]}
+    else: {required: [elapsed_ms]}
+    examples:
+      - {type: ack, game_id: 860, decision: 14, accepted: true, elapsed_ms: 380, time_left_ms: 121670, violations: 0}
+      - {type: ack, game_id: 860, decision: 14, accepted: false, error: illegal_action, time_left_ms: 121400, violations: 1}
+
+  Eliminated:
+    description: |
+      The bot's seat left the game. The bot is detached and receives nothing more about this
+      game; the result is available from the public API once the game ends.
+    type: object
+    required: [type, game_id, seat, reason, decision, queue_after]
+    properties:
+      type: {const: eliminated}
+      game_id: {type: integer}
+      seat: {$ref: '#/$defs/Seat'}
+      reason: {$ref: '#/$defs/EliminationReason'}
+      decision: {type: integer, minimum: 0}
+      queue_after: {type: string, format: date-time}
+    examples:
+      - {type: eliminated, game_id: 861, seat: 2, reason: timeout, decision: 40, queue_after: '2027-03-01T09:21:00Z'}
+
+  GameEnd:
+    description: Sent to seats still attached when the game is over and its result is logged.
+    type: object
+    required: [type, game_id, result, seats, urls]
+    properties:
+      type: {const: game_end}
+      game_id: {type: integer}
+      result: {$ref: '#/$defs/Result'}
+      seats:
+        description: Who sat where, revealed now. Quick ratings are absent outside rated games.
+        type: array
+        items:
+          type: object
+          required: [seat, bot, owner]
+          properties:
+            seat: {$ref: '#/$defs/Seat'}
+            bot:
+              type: object
+              required: [id, name]
+              properties:
+                id: {type: integer}
+                name: {type: string}
+            owner:
+              type: object
+              required: [id, login]
+              properties:
+                id: {type: integer}
+                login: {type: string}
+            quick:
+              type: object
+              required: [before, after]
+              properties:
+                before: {type: number}
+                after: {type: number}
+      urls:
+        type: object
+        required: [game, record]
+        properties:
+          game: {type: string, format: uri}
+          record: {type: string, format: uri}
+    examples:
+      - type: game_end
+        game_id: 857
+        result:
+          termination: target_score
+          placements: [1, 2]
+          prestige: [15, 14]
+          purchased_cards: [11, 12]
+          eliminations: []
+        seats:
+          - {seat: 0, bot: {id: 412, name: Jasper}, owner: {id: 31, login: jasper-dev}, quick: {before: 1712.4, after: 1717.2}}
+          - {seat: 1, bot: {id: 498, name: Opal}, owner: {id: 77, login: opal-labs}, quick: {before: 1698.0, after: 1693.1}}
+        urls:
+          game: https://gemgate.example/games/857
+          record: https://data.gemgate.example/records/857.json
+
+  Notice:
+    description: Out-of-band information. Safe to ignore.
+    type: object
+    required: [type, code, message]
+    properties:
+      type: {const: notice}
+      code:
+        enum: [queue_refused, queue_held, status_changed, maintenance, rules_change, sanction]
+      message: {type: string}
+      until: {type: string, format: date-time}
+      status: {type: string}
+    examples:
+      - {type: notice, code: queue_held, message: 'Two eliminations in a row. Ranked play resumes at the given time.', until: '2027-03-01T09:31:00Z'}
+
+  # ------------------------------------------------------------------ bot → server
+
+  ClientMessage:
+    oneOf:
+      - $ref: '#/$defs/Ready'
+      - $ref: '#/$defs/ReadyAck'
+      - $ref: '#/$defs/Act'
+
+  Ready:
+    description: |
+      Join the queue of the bot's ladder for one game. `practice` seats the bot with house bots at
+      once, unrated; the first practice game finished without elimination or refusal validates a
+      pending bot.
+    type: object
+    required: [type, mode]
+    properties:
+      type: {const: ready}
+      mode: {enum: [ranked, practice]}
+      updates:
+        description: Also receive `update` while other seats decide. Default false.
+        type: boolean
+      legal:
+        description: Include `legal` in requests. Default true.
+        type: boolean
+    examples:
+      - {type: ready, mode: ranked}
+      - {type: ready, mode: practice, updates: true, legal: false}
+
+  ReadyAck:
+    type: object
+    required: [type, check]
+    properties:
+      type: {const: ready_ack}
+      check: {type: string}
+    examples:
+      - {type: ready_ack, check: c-7f3a}
+
+  Act:
+    type: object
+    required: [type, game_id, decision, action]
+    properties:
+      type: {const: act}
+      game_id: {type: integer}
+      decision: {type: integer, minimum: 0}
+      action: {$ref: '#/$defs/Action'}
+      report: {$ref: '#/$defs/Report'}
+    examples:
+      - {type: act, game_id: 860, decision: 14, action: {type: take, gems: [1, 1, 1, 0, 0, 0]}}
+      - type: act
+        game_id: 860
+        decision: 15
+        action: {type: buy, card: 13}
+        report:
+          first_place: [0.38, 0.62]
+          candidates:
+            - {action: {type: buy, card: 13}, value: 0.62, visits: 311}
+            - {action: {type: reserve, tier: 2}, value: 0.55, visits: 120}
+          nodes: 512
+          note: tempo over denial

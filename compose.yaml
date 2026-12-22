@@ -1,0 +1,48 @@
+# Backing services for local development: the same PostgreSQL major as production with
+# db/schema.sql loaded, and an S3-compatible store standing in for the public and private buckets.
+# Start with `mise run dev`. The server, web app and house bots run from source against these.
+name: gemgate-dev
+
+services:
+  postgres:
+    image: postgres:19
+    environment:
+      POSTGRES_USER: gemgate
+      POSTGRES_PASSWORD: gemgate
+      POSTGRES_DB: gemgate
+    ports:
+      - 127.0.0.1:5432:5432
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, pg_isready --username gemgate --dbname gemgate]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  buckets:
+    image: busybox:1.37
+    command: [mkdir, -p, /data/gemgate-public, /data/gemgate-private]
+    volumes:
+      - objects:/data
+
+  objects:
+    image: versity/versitygw:v1.12.0
+    depends_on:
+      buckets:
+        condition: service_completed_successfully
+    environment:
+      VGW_BACKEND: posix
+      VGW_BACKEND_ARG: /data
+      VGW_PORT: :7070
+      ROOT_ACCESS_KEY_ID: gemgate
+      ROOT_SECRET_ACCESS_KEY: gemgate-dev-secret
+    ports:
+      - 127.0.0.1:7070:7070
+    volumes:
+      - objects:/data
+
+volumes:
+  postgres:
+  objects:

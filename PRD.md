@@ -10,7 +10,7 @@ tags: [prd, product]
 
 [CONCEPT.md](CONCEPT.md) を満たすプロダクト仕様。「する／しない」は必須要件、「望ましい」は理由があれば外せる要件。数値はすべて初期値で、変更は 13.5 の手順に従う。要件は `[ACC-1]` の形の ID で参照する。画面の見た目と操作の契約は [DESIGN.md](DESIGN.md) と `references/` の画像に置き、本書は画面が表す事実とその出どころを決める。両者の対応は付録 C。
 
-対局の正本は [splendor-game](https://github.com/massun-onibakuchi/splendor-game)（C++。本書は `7d9f2a3` の [`docs/specs/arena.md`](https://github.com/massun-onibakuchi/splendor-game/blob/7d9f2a3/docs/specs/arena.md) を前提にする）。正本は `extern/splendor-game` として本リポジトリが保守する自分たちのコードであり、Gemgate に必要で正本にないものは正本に足す（6.1）。正本はルール、合法手、時計、脱落の機構、終局、順位、記録を決める。本書は正本が決めないこと、つまり通信、本人性、マッチメイキング、レート、保存、脱落の意味、観戦を決める。本番サーバーは Go で実装する。3D 盤面の実装の出発点は [sml](https://github.com/massun-onibakuchi/sml) の `ui/src/table`（Three.js）で、必要な変更は 11.3 に挙げる。
+どう作るかは [ARCHITECTURE.md](ARCHITECTURE.md) が決める。技術的な方式（対局エンジン、プロトコルのメッセージ、配信、保存、可用性、インフラ）について本書と食い違うときは ARCHITECTURE.md を正とし、食い違う箇所はその 16 章に挙げる。対局の正本は、本リポジトリの `engine/`（Go）である。正本はルール、合法手、時計、脱落の機構、終局、順位、記録を決める。本書は正本が決めないこと、つまり通信、本人性、マッチメイキング、レート、保存、脱落の意味、観戦を決める。[splendor-game](https://github.com/massun-onibakuchi/splendor-game)（C++）は、正本の差分試験の基準と、ハウス bot の内部のシミュレーターとして使う。3D 盤面の実装の出発点は [sml](https://github.com/massun-onibakuchi/sml) の `ui/src/table`（Three.js）で、必要な変更は 11.3 に挙げる。
 
 ## 1. プロダクト
 
