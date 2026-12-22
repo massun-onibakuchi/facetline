@@ -1034,11 +1034,14 @@ paths:
     post:
       tags: [admin]
       operationId: voidGames
-      summary: Void finished games and recompute ratings from the earliest of them.
+      summary: Void finished games and recompute quick ratings where their results are not final yet.
       description: |
         Names games directly, or every game in a time range in which bots of all the listed
-        accounts sat together. Ratings are never edited; the result log is replayed without the
-        void games and the recomputation is published.
+        accounts sat together. Every game is marked void and leaves statistics, listing
+        conditions and official ratings. Games that finished less than `quick_finality_days` ago
+        also leave the quick-rating input, and the result log is replayed from the earliest of
+        them; the recomputation is published. Older games stay in that input. Ratings are never
+        edited.
       security: [{session: []}]
       requestBody:
         required: true
@@ -1052,9 +1055,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [games_voided, recomputations]
+                required: [games_voided, games_final, recomputations]
                 properties:
                   games_voided: {type: integer}
+                  games_final: {type: integer, description: Voided games whose result was already final for quick ratings.}
                   recomputations: {type: array, items: {type: integer}}
         '4XX': {$ref: '#/components/responses/Problem'}
 
@@ -1565,12 +1569,16 @@ components:
               standard_error: {type: number}
 
     Recomputation:
+      description: |
+        One replay of a ladder's quick ratings from `from_seq` to the end of its result log,
+        after games not yet final were voided. `finished_at` is null while per-game values are
+        still being rewritten.
       type: object
       required: [id, ladder, reason, from_seq, games_voided, games_replayed, started_at, finished_at]
       properties:
         id: {type: integer}
         ladder: {$ref: '#/components/schemas/LadderId'}
-        reason: {enum: [violation, fault, constants, repair]}
+        reason: {enum: [violation, fault, repair]}
         from_seq: {type: integer}
         games_voided: {type: integer}
         games_replayed: {type: integer}
@@ -1622,6 +1630,7 @@ components:
         termination:
           oneOf: [{$ref: './bot-protocol.schema.yaml#/$defs/Termination'}, {type: 'null'}]
         void: {enum: [fault, violation, null]}
+        void_after_final: {type: boolean, description: 'Voided after its result was final for quick ratings: the game still counts there and nowhere else.'}
         upset_p: {type: [number, 'null']}
         comeback_deficit: {type: [integer, 'null']}
         players: {type: array, items: {$ref: '#/components/schemas/GameSeat'}}

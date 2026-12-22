@@ -10,7 +10,12 @@
 --   * Expiry is a timestamp compared on read (cooldowns, sanctions, sessions). No row needs a
 --     scheduled job to become correct.
 --   * "Valid ranked game": status = 'finished' AND mode IN ('ranked', 'calibration')
---     AND void_kind IS NULL. It is the only input to ratings and public statistics.
+--     AND void_kind IS NULL. It is the input to official ratings and public statistics.
+--   * A result is final for quick ratings a fixed number of days after the game finished
+--     (setting quick_finality_days). A game voided before that leaves the quick-rating input
+--     and the log is replayed from it; a game voided later keeps its place there and is only
+--     marked (void_after_final). A recomputation therefore never reaches further back than
+--     that many days, whatever the age of the log.
 --   * Records, replay bundles, thought reports and archives live in object storage, keyed by game
 --     id. This database holds no game positions.
 --   * The job queue's own tables belong to the queue library and its migrations. Jobs are
@@ -187,6 +192,8 @@ CREATE TABLE games (
     void_kind          void_kind,
     voided_at          timestamptz,
     void_case_id       bigint,
+    -- Voided after the result was final for quick ratings: still part of their input.
+    void_after_final   boolean NOT NULL DEFAULT false,
     -- Set once the record passed replay verification and record, replay bundle and reports
     -- are in object storage.
     published_at       timestamptz,
@@ -202,6 +209,7 @@ CREATE TABLE games (
                                     AND decisions IS NOT NULL AND turns IS NOT NULL)),
     CHECK ((seq IS NOT NULL) = (status = 'finished' AND mode IN ('ranked', 'calibration'))),
     CHECK ((void_kind IS NULL) = (voided_at IS NULL)),
+    CHECK (NOT void_after_final OR void_kind IS NOT NULL),
     CHECK (status <> 'aborted' OR void_kind IS NOT DISTINCT FROM 'fault')
 );
 -- Arena grid: newest ranked tables first, optionally by seat count.
@@ -322,8 +330,9 @@ CREATE TABLE quick_ratings (
     last_game_at  timestamptz
 );
 
--- Per-game quick rating change of every seat. Rewritten from a sequence number onward when a
--- game before it is voided; voided games have no rows.
+-- Per-game quick rating change of every seat of every game in the quick-rating input. A game
+-- voided before its result was final has no rows; a recomputation rewrites the rows of the
+-- games after it, in small batches and outside the ladder lock.
 CREATE TABLE quick_rating_log (
     ladder_id     text NOT NULL,
     seq           bigint NOT NULL,
@@ -422,7 +431,7 @@ CREATE TABLE bot_style_profiles (
 CREATE TABLE rating_recomputations (
     id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ladder_id       text NOT NULL REFERENCES ladders,
-    reason          text NOT NULL CHECK (reason IN ('violation', 'fault', 'constants', 'repair')),
+    reason          text NOT NULL CHECK (reason IN ('violation', 'fault', 'repair')),
     from_seq        bigint NOT NULL,
     games_voided    integer NOT NULL,
     games_replayed  integer NOT NULL,

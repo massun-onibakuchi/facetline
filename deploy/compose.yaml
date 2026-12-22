@@ -86,6 +86,9 @@ services:
     command: [jobs]
     environment:
       DATABASE_URL: postgres://gemgate_jobs:${JOBS_DB_PASSWORD}@postgres:5432/gemgate
+      # Rating runs, recomputations and aggregations share this many connections, which also
+      # bounds the CPU they can take inside PostgreSQL.
+      HEAVY_JOB_DB_CONNECTIONS: 2
       WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY}
       OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
       OBJECTS_PUBLIC_BUCKET: ${OBJECTS_PUBLIC_BUCKET}
