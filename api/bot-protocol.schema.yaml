@@ -2,24 +2,48 @@ $schema: https://json-schema.org/draft/2020-12/schema
 $id: https://gemgate.example/schemas/bot-protocol-v1.schema.json
 title: Gemgate bot protocol v1
 description: |
-  Messages between a bot and the arena. Source of truth for the server's parser, the Python SDK's
-  models and the game types of the public API (api/openapi.yaml refers to the $defs below).
+  Messages between a bot and the arena. Source of truth for the data model: the server's parser,
+  the SDK's models, the binary layout (bot-wire.layout.yaml) and the game types of the public
+  API (api/openapi.yaml refers to the $defs below) all carry exactly these values.
 
   Transport. One WebSocket to wss://play.<domain>/v1/bot with `Authorization: Bearer <bot token>`.
-  One JSON text frame per message. The server pings every 10 s. permessage-deflate is offered.
+  The server pings every 10 s. Messages are addressed by `game_id`, so one connection carries as
+  many games as `hello.limits.concurrent_games` allows and no message depends on which
+  connection or server delivered the previous one.
+
+  Encodings. Every message has a JSON form, sent as a text frame. The four messages of the
+  playing loop (request, update, ack, act) also have a fixed-layout binary form, sent as a
+  binary frame; a bot chooses it per game with `ready.wire`. The server accepts an `act` in
+  either form at any time. A frame may carry several messages: a JSON array of messages, or
+  binary messages back to back. The server puts messages that are ready at the same moment in
+  one frame and never holds a message back to fill one.
 
   Flow. hello → ready → ready_check → ready_ack → game_start → (request → act → ack)* → game_end,
-  then ready again. A bot that only answers `request` with one of its `legal` actions plays
+  then ready again. A bot that only answers `request` with one of its `legal` moves plays
   correctly; everything else is optional.
 
-  Decisions. The server asks for a decision only when the seat has two or more legal options. A
-  turn is one `action` decision, then a `discard` decision if the seat holds more than ten tokens,
-  then a `noble` decision if several nobles would visit. Steps with one option are applied by the
-  server and appear in `events` with `auto: true`. Decision numbers count the opened decisions of
-  a game from 0 and never repeat; `act` must echo the number of the `request` it answers. A
-  decision stays open until an action resolves it. If its seat is eliminated meanwhile, the
-  stand-in resolves that same number, and it resolves the seat's later decisions at once. Only
-  the last decision of a game can stay unresolved: when the game ends on an elimination.
+  Turns, moves and decisions. A turn is a main action (take, reserve or buy), then a discard if
+  the seat holds more than ten tokens, then a noble if several nobles would visit. Whether a
+  discard or a noble is legal never depends on the card revealed in between, so a `Move` may
+  carry any prefix of the turn: the main action alone, or with its discard, or the whole turn.
+  The server checks a move as a whole before it changes anything and applies it in turn order.
+  It opens a decision only at the two points where a seat can know something new and something
+  is still to choose: `main` when the turn starts, and `cleanup` after the main action and its
+  reveal if the move left a discard or a noble choice open. Parts with one option are applied by
+  the server and appear in `events` with `auto: true`. A bot whose engine stages a turn more
+  finely (payment apart from the purchase, tokens returned one at a time) composes those stages
+  locally into one move; a bot that decides whole turns sends them whole. One turn costs one
+  round trip, or two for a bot that wants to see the reveal before its cleanup.
+
+  Decision numbers count the opened decisions of a game from 0 and never repeat; `act` must echo
+  the number of the `request` it answers. A decision stays open until a move resolves it. If its
+  seat is eliminated meanwhile, the stand-in resolves that same number, and it resolves the
+  seat's later decisions at once. Only the last decision of a game can stay unresolved: when the
+  game ends on an elimination.
+
+  Positions. Market cards are addressed by slot 0-11, tier-major: slot = (tier - 1) * 4 + column.
+  A seat's reserved cards form a compact list in reservation order; `buy_reserved` indexes it.
+  Token arrays are ordered white, blue, green, red, black, gold.
 
   Time. Fischer clock per seat. A turn in which the seat has a decision adds the increment to
   its bank once, when the turn's first decision opens; the decisions of one turn share that
@@ -28,17 +52,14 @@ description: |
   the moment the `act` is read, on the server's monotonic clock. It runs whether or not the bot
   is connected.
 
-  Reconnecting. A new connection with the same token replaces the old one. If the bot is seated,
-  the server sends game_start with `resumed: true`, then the pending request or an update whose
-  `events` hold the whole public history of the game. A seat to move with no connection for the
-  grace period is eliminated, unless its time runs out first. Time during which the arena itself
-  was not serving is never charged, and the grace period starts anew when it serves again.
+  Reconnecting. A new connection with the same token replaces the old one and takes over its
+  games: for each, the server sends game_start with `resumed: true`, then the pending request
+  or an update whose `events` hold the whole public history of the game. A seat to move with no
+  connection for the grace period is eliminated, unless its time runs out first. Time during
+  which the arena itself was not serving is never charged, and the grace period starts anew
+  when it serves again.
 
-  Sessions. A bot holds one connection and one game. House bots may hold several: each
-  connection names its slot with the `session` query parameter (0 by default), and a
-  reconnection with the same token and slot resumes that slot's game.
-
-  Compatibility. Receivers ignore unknown message types and unknown fields. Actions are the
+  Compatibility. Receivers ignore unknown message types and unknown fields. Moves are the
   exception: the server parses them strictly and refuses anything else as `malformed`.
 
   Close codes. 1012 arena restarting, reconnect. 4001 replaced by a newer connection.
@@ -47,6 +68,12 @@ description: |
 oneOf:
   - $ref: '#/$defs/ServerMessage'
   - $ref: '#/$defs/ClientMessage'
+  - type: array
+    minItems: 1
+    items:
+      oneOf:
+        - $ref: '#/$defs/ServerMessage'
+        - $ref: '#/$defs/ClientMessage'
 
 $defs:
   # ------------------------------------------------------------------ game values
@@ -60,7 +87,7 @@ $defs:
   Tokens:
     description: Token counts in the order white, blue, green, red, black, gold.
     type: array
-    items: {type: integer, minimum: 0}
+    items: {type: integer, minimum: 0, maximum: 10}
     minItems: 6
     maxItems: 6
 
@@ -88,78 +115,77 @@ $defs:
     minimum: 1
     maximum: 3
 
-  Action:
+  MarketSlot:
+    description: Market position, tier-major. Slots 0-3 are tier 1, 4-7 tier 2, 8-11 tier 3.
+    type: integer
+    minimum: 0
+    maximum: 11
+
+  Move:
     description: |
-      One choice at a decision (gemgate-action-v1). Any value equal to a legal action is accepted,
-      so a bot may build actions itself instead of picking from `legal`.
+      A prefix of one turn (gemgate-action-v1): at most one main action, then optionally the
+      discard and the noble that complete the turn. A main request needs the main action. A
+      cleanup request takes `discard` and `noble` only. A part the position does not call for
+      must be absent, except that an all-zero discard and the only eligible noble are accepted.
+      Any value equal to a legal move is accepted, so a bot builds moves from its own engine or
+      picks from `legal`.
+    type: object
+    additionalProperties: false
+    minProperties: 1
+    properties:
+      take:
+        description: |
+          Main. Take three gems of different colors, or one of each remaining color when fewer
+          than three colors are left, or two of one color whose pile holds at least four. Gold
+          is never taken. Holding ten tokens does not block a take.
+        $ref: '#/$defs/Tokens'
+      reserve:
+        description: Main. Reserve the card in this market slot. Needs fewer than three reserved cards; grants one gold if the bank has any.
+        $ref: '#/$defs/MarketSlot'
+      reserve_deck:
+        description: Main. Reserve the unseen top card of this tier's deck, under the same conditions.
+        $ref: '#/$defs/Tier'
+      buy:
+        description: Main. Buy the card in this market slot.
+        $ref: '#/$defs/MarketSlot'
+      buy_reserved:
+        description: Main. Buy the seat's own reserved card at this index of its reserved list.
+        type: integer
+        minimum: 0
+        maximum: 2
+      pay:
+        description: |
+          With `buy` or `buy_reserved`: the tokens handed over, gold included. Gold may stand in
+          for a gem the seat holds. Without `pay` the server pays with as little gold as possible.
+        $ref: '#/$defs/Tokens'
+      discard:
+        description: Return exactly the surplus over ten tokens. Any held token may go back, gold and gems taken this turn included.
+        $ref: '#/$defs/Tokens'
+      noble:
+        description: Which of the eligible nobles visits this turn.
+        $ref: '#/$defs/NobleId'
     oneOf:
-      - title: Take
-        description: |
-          `action` decision. Take three gems of different colors, or one of each remaining color
-          when fewer than three colors are left, or two of one color whose pile holds at least
-          four. Gold is never taken. Holding ten tokens does not block a take; the surplus is
-          returned in the `discard` decision that follows.
-        type: object
-        required: [type, gems]
-        additionalProperties: false
-        properties:
-          type: {const: take}
-          gems: {$ref: '#/$defs/Tokens'}
-      - title: Reserve
-        description: |
-          `action` decision. Reserve a face-up market card by `card`, or the unseen top card of a
-          deck by `tier`. Needs fewer than three reserved cards. Grants one gold if the bank has
-          any.
-        type: object
-        required: [type]
-        additionalProperties: false
-        properties:
-          type: {const: reserve}
-          card: {$ref: '#/$defs/CardId'}
-          tier: {$ref: '#/$defs/Tier'}
-        oneOf:
-          - required: [card]
-          - required: [tier]
-      - title: Buy
-        description: |
-          `action` decision. Buy a market card or one of the seat's own reserved cards. `pay` is
-          the tokens handed over, gold included. Without `pay` the server pays with as little
-          gold as possible. `legal` lists every distinct payment.
-        type: object
-        required: [type, card]
-        additionalProperties: false
-        properties:
-          type: {const: buy}
-          card: {$ref: '#/$defs/CardId'}
-          pay: {$ref: '#/$defs/Tokens'}
-      - title: Pass
-        description: Legal only when no take, reserve or buy is; the server then applies it itself.
-        type: object
-        required: [type]
-        additionalProperties: false
-        properties:
-          type: {const: pass}
-      - title: Discard
-        description: |
-          `discard` decision. Return exactly the surplus over ten tokens. Any held token may go
-          back, including gold and gems taken this turn.
-        type: object
-        required: [type, gems]
-        additionalProperties: false
-        properties:
-          type: {const: discard}
-          gems: {$ref: '#/$defs/Tokens'}
-      - title: Noble
-        description: '`noble` decision. Which of several eligible nobles visits this turn.'
-        type: object
-        required: [type, noble]
-        additionalProperties: false
-        properties:
-          type: {const: noble}
-          noble: {$ref: '#/$defs/NobleId'}
+      - required: [take]
+      - required: [reserve]
+      - required: [reserve_deck]
+      - required: [buy]
+      - required: [buy_reserved]
+      - not:
+          anyOf:
+            - required: [take]
+            - required: [reserve]
+            - required: [reserve_deck]
+            - required: [buy]
+            - required: [buy_reserved]
+    dependentSchemas:
+      pay:
+        anyOf:
+          - required: [buy]
+          - required: [buy_reserved]
 
   DecisionKind:
-    enum: [action, discard, noble]
+    description: 'main: the turn starts and needs a main action. cleanup: the main action is done and a discard or a noble choice is open.'
+    enum: [main, cleanup]
 
   Reserved:
     type: object
@@ -178,13 +204,15 @@ $defs:
       bonuses: {$ref: '#/$defs/Gems'}
       prestige: {type: integer, minimum: 0}
       cards:
-        description: Purchased cards in purchase order.
+        description: Purchased cards, ascending.
         type: array
         items: {$ref: '#/$defs/CardId'}
       nobles:
+        description: Nobles that visited, ascending.
         type: array
         items: {$ref: '#/$defs/NobleId'}
       reserved:
+        description: Reserved cards in reservation order.
         type: array
         maxItems: 3
         items: {$ref: '#/$defs/Reserved'}
@@ -215,19 +243,17 @@ $defs:
         type: boolean
       bank: {$ref: '#/$defs/Tokens'}
       nobles:
+        description: Nobles still on the table, at most five.
         type: array
+        maxItems: 5
         items: {$ref: '#/$defs/NobleId'}
       market:
-        description: Tiers 1 to 3, four slots each; null is an empty slot.
+        description: The card in each market slot; null is an empty slot.
         type: array
-        minItems: 3
-        maxItems: 3
+        minItems: 12
+        maxItems: 12
         items:
-          type: array
-          minItems: 4
-          maxItems: 4
-          items:
-            oneOf: [{$ref: '#/$defs/CardId'}, {type: 'null'}]
+          oneOf: [{$ref: '#/$defs/CardId'}, {type: 'null'}]
       decks:
         description: Cards left in the decks of tiers 1 to 3.
         type: array
@@ -243,8 +269,8 @@ $defs:
   Event:
     description: |
       One public step of a game, in play order. The same values travel to bots, to spectators and
-      in replay bundles. `decision` is the number of the decision that produced the step, absent
-      for steps the server applied itself.
+      in replay bundles. `decision` is the number of the decision whose move produced the step,
+      absent for steps the server applied itself.
     type: object
     required: [type, turn]
     properties:
@@ -260,7 +286,7 @@ $defs:
         description: Chosen by the stand-in policy for an eliminated seat.
         type: boolean
       elapsed_ms:
-        description: Time charged for this decision.
+        description: Time charged for the decision, on the first event of its move.
         type: integer
         minimum: 0
       gems:
@@ -271,10 +297,10 @@ $defs:
         oneOf: [{$ref: '#/$defs/CardId'}, {type: 'null'}]
       tier: {$ref: '#/$defs/Tier'}
       slot:
-        description: Market slot within the tier, 0-3.
+        description: The market slot (0-11) a card left or entered, or the index of a bought reserved card.
         type: integer
         minimum: 0
-        maximum: 3
+        maximum: 11
       source:
         description: Where a bought or reserved card came from.
         enum: [market, deck, reserve]
@@ -286,7 +312,7 @@ $defs:
       - if: {properties: {type: {const: reserve}}}
         then: {required: [seat, card, tier, source, gems]}
       - if: {properties: {type: {const: buy}}}
-        then: {required: [seat, card, tier, source, gems]}
+        then: {required: [seat, card, tier, slot, source, gems]}
       - if: {properties: {type: {const: pass}}}
         then: {required: [seat]}
       - if: {properties: {type: {const: noble}}}
@@ -367,7 +393,7 @@ $defs:
 
   Report:
     description: |
-      Optional self-reported analysis attached to an action. Hidden from everyone until the game
+      Optional self-reported analysis attached to a move. Hidden from everyone until the game
       ends, then published as self-reported. At most 4 KB as JSON.
     type: object
     additionalProperties: false
@@ -383,10 +409,10 @@ $defs:
         maxItems: 8
         items:
           type: object
-          required: [action]
+          required: [move]
           additionalProperties: false
           properties:
-            action: {$ref: '#/$defs/Action'}
+            move: {$ref: '#/$defs/Move'}
             value: {type: number}
             visits: {type: integer, minimum: 0}
       nodes: {type: integer, minimum: 0}
@@ -409,7 +435,7 @@ $defs:
   Hello:
     description: First message of every connection.
     type: object
-    required: [type, protocol, server_time, bot, ruleset, colors, time_control, limits, game_id]
+    required: [type, protocol, server_time, bot, ruleset, colors, time_control, limits, game_ids]
     properties:
       type: {const: hello}
       protocol: {const: gemgate-bot-v1}
@@ -432,19 +458,26 @@ $defs:
       time_control: {$ref: '#/$defs/TimeControl'}
       limits:
         type: object
-        required: [message_bytes, messages_per_second, ready_check_ms, disconnect_grace_ms, violations, report_bytes]
+        required: [concurrent_games, message_bytes, messages_per_second, ready_check_ms, disconnect_grace_ms, violations, report_bytes]
         properties:
+          concurrent_games:
+            description: Games this bot may play at once on its connection. 1 for every registered bot; more for house bots and in local play.
+            type: integer
+            minimum: 1
           message_bytes: {type: integer}
-          messages_per_second: {type: integer}
+          messages_per_second:
+            description: Per game the bot is playing.
+            type: integer
           ready_check_ms: {type: integer}
           disconnect_grace_ms: {type: integer}
           violations:
             description: Malformed or illegal submissions in one game that eliminate the seat.
             type: integer
           report_bytes: {type: integer}
-      game_id:
-        description: The game this bot is seated in; a resumed game_start follows. Null otherwise.
-        oneOf: [{type: integer}, {type: 'null'}]
+      game_ids:
+        description: Games this bot is seated in; a resumed game_start follows for each.
+        type: array
+        items: {type: integer}
     examples:
       - type: hello
         protocol: gemgate-bot-v1
@@ -462,8 +495,8 @@ $defs:
             url: https://data.gemgate.example/catalogs/b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9.json
         colors: [white, blue, green, red, black, gold]
         time_control: {initial_ms: 120000, increment_ms: 3000}
-        limits: {message_bytes: 16384, messages_per_second: 20, ready_check_ms: 3000, disconnect_grace_ms: 30000, violations: 3, report_bytes: 4096}
-        game_id: null
+        limits: {concurrent_games: 1, message_bytes: 16384, messages_per_second: 20, ready_check_ms: 3000, disconnect_grace_ms: 30000, violations: 3, report_bytes: 4096}
+        game_ids: []
 
   ReadyCheck:
     description: A table is about to form. Carries nothing about seats or opponents.
@@ -496,7 +529,7 @@ $defs:
       - {type: game_start, game_id: 860, mode: ranked, seat: 1, seats: 2, ruleset: gemgate-splendor-2p-v1, time_control: {initial_ms: 120000, increment_ms: 3000}, resumed: false}
 
   Request:
-    description: The bot's seat must decide. Answer with `act` echoing `decision`.
+    description: The bot's seat must decide. Answer with `act` echoing `game_id` and `decision`.
     type: object
     required: [type, game_id, decision, kind, observation, events, clocks_ms, time_left_ms]
     properties:
@@ -516,46 +549,85 @@ $defs:
       time_left_ms:
         description: What remains of this turn's allowance at the moment of sending.
         type: integer
-      legal:
-        description: 'Every legal action. Omitted when the bot sent `legal: false` in ready.'
+      surplus:
+        description: Cleanup only. Tokens the seat must return now; 0 if none.
+        type: integer
+        minimum: 0
+      nobles:
+        description: Cleanup only. The nobles to choose from; empty if there is no choice.
         type: array
-        minItems: 2
-        items: {$ref: '#/$defs/Action'}
+        items: {$ref: '#/$defs/NobleId'}
+      legal:
+        description: |
+          Main only, unless the bot sent `legal: false` in ready. Every legal main action, each
+          once and with no payment, discard or noble attached: those follow from the token
+          arrays and from `surplus` and `nobles`. The binary form carries the same set as a
+          64-bit mask.
+        type: array
+        minItems: 1
+        items: {$ref: '#/$defs/Move'}
+    if: {properties: {kind: {const: cleanup}}}
+    then: {required: [surplus, nobles]}
     examples:
       - type: request
         game_id: 860
         decision: 14
-        kind: action
+        kind: main
         observation:
           viewer: 1
           turn: 11
           turn_cap: 160
           to_move: 1
-          pending: action
+          pending: main
           final_round: false
           bank: [2, 3, 1, 4, 2, 4]
-          nobles: [4, 2, 8]
-          market: [[17, 25, 13, 2], [47, 55, 62, 51], [77, 72, null, 74]]
+          nobles: [2, 4, 8]
+          market: [17, 25, 13, 2, 47, 55, 62, 51, 77, 72, null, 74]
           decks: [30, 24, 0]
           players:
             - {tokens: [1, 0, 2, 0, 1, 0], bonuses: [1, 0, 0, 1, 0], prestige: 1, cards: [5, 21], nobles: [], reserved: [{tier: 2, card: 57}], eliminated: false}
             - {tokens: [1, 1, 1, 0, 1, 1], bonuses: [0, 1, 0, 0, 0], prestige: 0, cards: [9], nobles: [], reserved: [{tier: 3, card: 80}], eliminated: false}
         events:
-          - {type: buy, turn: 10, seat: 0, decision: 13, card: 21, tier: 1, source: market, gems: [0, 1, 1, 0, 0, 0], elapsed_ms: 412}
+          - {type: buy, turn: 10, seat: 0, decision: 13, card: 21, tier: 1, slot: 2, source: market, gems: [0, 1, 1, 0, 0, 0], elapsed_ms: 412}
           - {type: refill, turn: 10, tier: 1, slot: 2, card: 13}
         clocks_ms: [118240, 119050]
         time_left_ms: 122050
         legal:
-          - {type: take, gems: [1, 1, 1, 0, 0, 0]}
-          - {type: take, gems: [0, 0, 0, 2, 0, 0]}
-          - {type: reserve, card: 17}
-          - {type: reserve, tier: 1}
-          - {type: buy, card: 13, pay: [1, 0, 1, 0, 1, 0]}
-          - {type: buy, card: 13, pay: [0, 0, 1, 0, 1, 1]}
+          - {take: [1, 1, 1, 0, 0, 0]}
+          - {take: [0, 0, 0, 2, 0, 0]}
+          - {reserve: 0}
+          - {reserve_deck: 1}
+          - {buy: 2}
+          - {buy_reserved: 0}
+      - type: request
+        game_id: 860
+        decision: 15
+        kind: cleanup
+        observation:
+          viewer: 1
+          turn: 11
+          turn_cap: 160
+          to_move: 1
+          pending: cleanup
+          final_round: false
+          bank: [2, 3, 1, 4, 2, 3]
+          nobles: [2, 4, 8]
+          market: [40, 25, 13, 2, 47, 55, 62, 51, 77, 72, null, 74]
+          decks: [29, 24, 0]
+          players:
+            - {tokens: [1, 0, 2, 0, 1, 0], bonuses: [1, 0, 0, 1, 0], prestige: 1, cards: [5, 21], nobles: [], reserved: [{tier: 2, card: 57}], eliminated: false}
+            - {tokens: [2, 3, 2, 1, 1, 2], bonuses: [0, 1, 0, 0, 0], prestige: 0, cards: [9], nobles: [], reserved: [{tier: 3, card: 80}, {tier: 1, card: 17}], eliminated: false}
+        events:
+          - {type: reserve, turn: 11, seat: 1, decision: 14, card: 17, tier: 1, slot: 0, source: market, gems: [0, 0, 0, 0, 0, 1], elapsed_ms: 380}
+          - {type: refill, turn: 11, tier: 1, slot: 0, card: 40}
+        clocks_ms: [118240, 119050]
+        time_left_ms: 121670
+        surplus: 1
+        nobles: []
 
   Update:
     description: |
-      The public position changed and another seat is to move. Sent only to bots that asked for
+      The public position changed and another seat is to move. Sent only for games readied with
       `updates: true`, and once after a resumed game_start.
     type: object
     required: [type, game_id, decision, observation, events, clocks_ms]
@@ -576,7 +648,7 @@ $defs:
 
   Ack:
     description: |
-      The answer to every `act`. A refusal changes nothing. `malformed` and `illegal_action` count
+      The answer to every `act`. A refusal changes nothing. `malformed` and `illegal_move` count
       toward the violation limit and leave the decision open while time remains.
     type: object
     required: [type, game_id, decision, accepted, time_left_ms, violations]
@@ -586,7 +658,7 @@ $defs:
       decision: {type: integer, minimum: 0}
       accepted: {type: boolean}
       error:
-        enum: [malformed, illegal_action, stale_decision, not_your_turn, timed_out, game_over]
+        enum: [malformed, illegal_move, stale_decision, not_your_turn, timed_out, game_over]
       elapsed_ms:
         description: Time charged for the accepted decision.
         type: integer
@@ -597,7 +669,7 @@ $defs:
     else: {required: [elapsed_ms]}
     examples:
       - {type: ack, game_id: 860, decision: 14, accepted: true, elapsed_ms: 380, time_left_ms: 121670, violations: 0}
-      - {type: ack, game_id: 860, decision: 14, accepted: false, error: illegal_action, time_left_ms: 121400, violations: 1}
+      - {type: ack, game_id: 860, decision: 14, accepted: false, error: illegal_move, time_left_ms: 121400, violations: 1}
 
   Eliminated:
     description: |
@@ -695,23 +767,30 @@ $defs:
 
   Ready:
     description: |
-      Join the queue of the bot's ladder for one game. `practice` seats the bot with house bots at
-      once, unrated; the first practice game finished without elimination or refusal validates a
-      pending bot.
+      Ask for games on the bot's ladder. `practice` seats the bot with house bots at once,
+      unrated; the first practice game finished without elimination or refusal validates a
+      pending bot. The options apply to the games this message asks for.
     type: object
     required: [type, mode]
     properties:
       type: {const: ready}
       mode: {enum: [ranked, practice]}
+      count:
+        description: Games asked for, within `limits.concurrent_games`. Default 1.
+        type: integer
+        minimum: 1
+      wire:
+        description: Form of request, update and ack for these games. Default json.
+        enum: [json, binary]
       updates:
         description: Also receive `update` while other seats decide. Default false.
         type: boolean
       legal:
-        description: Include `legal` in requests. Default true.
+        description: Include `legal` in JSON main requests. Default true.
         type: boolean
     examples:
       - {type: ready, mode: ranked}
-      - {type: ready, mode: practice, updates: true, legal: false}
+      - {type: ready, mode: practice, count: 4, wire: binary, updates: true}
 
   ReadyAck:
     type: object
@@ -724,23 +803,24 @@ $defs:
 
   Act:
     type: object
-    required: [type, game_id, decision, action]
+    required: [type, game_id, decision, move]
     properties:
       type: {const: act}
       game_id: {type: integer}
       decision: {type: integer, minimum: 0}
-      action: {$ref: '#/$defs/Action'}
+      move: {$ref: '#/$defs/Move'}
       report: {$ref: '#/$defs/Report'}
     examples:
-      - {type: act, game_id: 860, decision: 14, action: {type: take, gems: [1, 1, 1, 0, 0, 0]}}
+      - {type: act, game_id: 860, decision: 14, move: {take: [1, 1, 1, 0, 0, 0], discard: [0, 0, 0, 0, 1, 0]}}
+      - {type: act, game_id: 860, decision: 15, move: {discard: [0, 1, 0, 0, 0, 0]}}
       - type: act
         game_id: 860
-        decision: 15
-        action: {type: buy, card: 13}
+        decision: 16
+        move: {buy: 2, pay: [0, 0, 1, 0, 1, 1], noble: 4}
         report:
           first_place: [0.38, 0.62]
           candidates:
-            - {action: {type: buy, card: 13}, value: 0.62, visits: 311}
-            - {action: {type: reserve, tier: 2}, value: 0.55, visits: 120}
+            - {move: {buy: 2}, value: 0.62, visits: 311}
+            - {move: {reserve_deck: 2}, value: 0.55, visits: 120}
           nodes: 512
           note: tempo over denial

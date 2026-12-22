@@ -129,8 +129,8 @@ CREATE TABLE bots (
     status           bot_status NOT NULL DEFAULT 'pending',
     token_hash       bytea NOT NULL UNIQUE,
     token_issued_at  timestamptz NOT NULL DEFAULT now(),
-    -- Concurrent connections, each playing one game. 1 for every user bot.
-    max_sessions     smallint NOT NULL DEFAULT 1 CHECK (max_sessions >= 1),
+    -- Games the bot may play at once on its connection. 1 for every user bot.
+    concurrent_games smallint NOT NULL DEFAULT 1 CHECK (concurrent_games >= 1),
     -- House bots: the fixed policy this registration stands for. A changed policy is a new bot.
     policy_id        text,
     created_at       timestamptz NOT NULL DEFAULT now(),
@@ -138,7 +138,7 @@ CREATE TABLE bots (
     renamed_at       timestamptz,
     retired_at       timestamptz,
     CHECK ((kind = 'house') = (policy_id IS NOT NULL)),
-    CHECK (kind = 'house' OR max_sessions = 1),
+    CHECK (kind = 'house' OR concurrent_games = 1),
     CHECK ((status = 'retired') = (retired_at IS NOT NULL))
 );
 CREATE INDEX bots_account ON bots (account_id, ladder_id);

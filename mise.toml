@@ -15,8 +15,12 @@ docker-compose = "5"
 description = "Lint api/openapi.yaml and every schema it references"
 run = "pnpm exec redocly lint"
 
+[tasks."check:wire"]
+description = "Check the binary wire layout against the protocol schema"
+run = "uv run tools/check_wire.py"
+
 [tasks."check:protocol"]
-description = "Validate the bot protocol schema, its examples and its strict action parsing"
+description = "Validate the bot protocol schema, its examples and its strict move parsing"
 run = "uv run tools/check_protocol.py"
 
 [tasks."check:db"]
@@ -33,7 +37,7 @@ run = [
 
 [tasks.check]
 description = "Every static check"
-depends = ["check:openapi", "check:protocol", "check:db", "check:env"]
+depends = ["check:openapi", "check:protocol", "check:wire", "check:db", "check:env"]
 
 [tasks.dev]
 description = "Start PostgreSQL with the schema loaded and an S3-compatible object store"

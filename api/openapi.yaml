@@ -9,7 +9,7 @@ info:
   description: |
     Source of truth for the HTTP surface. Server handlers and the web client's types are generated
     from this file. Bots play over the WebSocket protocol in `bot-protocol.schema.yaml`, whose
-    game values (`Observation`, `Event`, `Action`, `Result`) this API reuses.
+    game values (`Observation`, `Event`, `Move`, `Result`) this API reuses.
 
     **Public** operations need no account, are safe to cache and carry `ETag` and `Cache-Control`.
     They never reveal who sits in a live ranked game, who is queued or who is connected.
@@ -1742,10 +1742,12 @@ components:
       description: |
         A finished game as its referee kept it (`gemgate-record-v1`). `setup` is the outcome of
         the secret shuffle: replaying needs no random numbers, only the rules. The first four
-        cards of each deck fill market slots 0 to 3; later cards refill slots as they empty.
-        `decisions[i]` is the action that resolved decision number i; steps with a single option
-        are not listed. A decision resolved after its seat's elimination is the stand-in's. A
-        game that ended on an elimination leaves its last opened decision without an entry.
+        cards of a tier's deck fill that tier's market slots in order; later cards refill slots
+        as they empty. `decisions[i]` is the move that resolved decision number i, as it was
+        submitted: a whole turn, or the main action and the cleanup as two entries. Parts with a
+        single option are not listed. A decision resolved after its seat's elimination is the
+        stand-in's. A game that ended on an elimination leaves its last opened decision without
+        an entry.
       type: object
       required: [record, ruleset, catalog_sha256, seats, turn_cap, time_control, setup, decisions, eliminations, result, arena]
       properties:
@@ -1770,10 +1772,10 @@ components:
           type: array
           items:
             type: object
-            required: [seat, action, elapsed_ms]
+            required: [seat, move, elapsed_ms]
             properties:
               seat: {$ref: './bot-protocol.schema.yaml#/$defs/Seat'}
-              action: {$ref: './bot-protocol.schema.yaml#/$defs/Action'}
+              move: {$ref: './bot-protocol.schema.yaml#/$defs/Move'}
               elapsed_ms: {type: integer, minimum: 0}
         eliminations:
           type: array
