@@ -25,19 +25,25 @@ description: |
   Turns, decisions and moves. A turn is a main action (take, reserve or buy), the refill it
   causes, and then what the rules settle at the end of the turn. A seat is asked at two points
   and nowhere else: `main` when its turn starts, and `cleanup` after the main action and its
-  reveal, if a reservation left it with eleven tokens or several nobles would visit. A move
-  names the position it leads to, not the motions on the table: a take is the net change of the
-  seat's tokens with the return it forces already in it, so every way of taking and returning
-  that ends in the same holding is one move. Wherever the rules give a choice the bot makes it:
-  the server never picks a payment, a returned token or a noble. Where they give none the
-  server does not ask: a decision with a single legal move is applied at once and appears in
-  `events` with `auto: true`, and a turn with no legal main action is a pass.
+  reveal, if a reservation left it with eleven tokens or several nobles would visit and its
+  main move did not settle that already. A move names the position it leads to, not the motions
+  on the table: a take is the net change of the seat's tokens with the return it forces already
+  in it, so every way of taking and returning that ends in the same holding is one move.
+  Wherever the rules give a choice the bot makes it: the server never picks a payment, a
+  returned token or a noble. Where they give none the server does not ask: a decision with a
+  single legal move is applied at once and appears in `events` with `auto: true`, and a turn
+  with no legal main action is a pass.
 
-  Every legal move has exactly one encoding. `legal` lists the legal moves of a request, each
-  once, in ascending order of their binary form (bot-wire.layout.yaml), and the server accepts a
-  move if and only if it is one of them. A bot whose engine stages a turn differently (payment
-  apart from the purchase, tokens returned one at a time) composes its stages into these moves
-  locally. One turn costs one round trip, two when it has a cleanup.
+  A move is written one way, with one freedom: a main move may carry the cleanup of its turn.
+  What may go back and which nobles are eligible never depend on the card revealed in between,
+  so such a move is checked as a whole when it arrives and no cleanup decision opens. A bot
+  whose choice is the same whichever card appears saves the round trip. `legal` lists the legal
+  moves of a request without that addition, each once, in ascending order of their binary form
+  (bot-wire.layout.yaml). The server accepts those, a listed main move joined with a cleanup
+  move that is legal after it, and nothing else. A bot whose engine stages a turn differently
+  (payment apart from the purchase, tokens returned one at a time) composes its stages into
+  these moves locally. One turn costs one round trip, two when its cleanup is answered after the
+  reveal.
 
   Decision numbers count the opened decisions of a game from 0 and never repeat; `act` must echo
   the number of the `request` it answers. A decision stays open until a move resolves it. If its
@@ -137,7 +143,9 @@ $defs:
   Move:
     description: |
       The answer to one decision (gemgate-action-v1): a main move to a `main` request, a cleanup
-      move to a `cleanup` request.
+      move to a `cleanup` request. A main move may carry the cleanup of its turn, and then all
+      of it: `discard` and `noble`, each exactly when it would be asked for after the main
+      action.
     type: object
     additionalProperties: false
     properties:
@@ -172,18 +180,18 @@ $defs:
         $ref: '#/$defs/Tokens'
       discard:
         description: |
-          Cleanup. The tokens returned to end the turn at ten, which is one token after a
-          reservation. Present exactly when the seat holds more than ten.
+          Cleanup, alone or with a reservation. The tokens returned to end the turn at ten, which
+          is one token after a reservation. Present exactly when the seat holds more than ten.
         $ref: '#/$defs/Tokens'
       noble:
-        description: Cleanup. Which of the eligible nobles visits this turn. Present exactly when several are eligible.
+        description: Cleanup, alone or with a main action. Which of the eligible nobles visits this turn. Present exactly when several are eligible.
         $ref: '#/$defs/NobleId'
     oneOf:
-      - {required: [take], maxProperties: 1}
-      - {required: [reserve], maxProperties: 1}
-      - {required: [reserve_deck], maxProperties: 1}
-      - {required: [buy, pay], maxProperties: 2}
-      - {required: [buy_reserved, pay], maxProperties: 2}
+      - {required: [take], propertyNames: {enum: [take, noble]}}
+      - {required: [reserve], propertyNames: {enum: [reserve, discard, noble]}}
+      - {required: [reserve_deck], propertyNames: {enum: [reserve_deck, discard, noble]}}
+      - {required: [buy, pay], propertyNames: {enum: [buy, pay, noble]}}
+      - {required: [buy_reserved, pay], propertyNames: {enum: [buy_reserved, pay, noble]}}
       - {minProperties: 1, propertyNames: {enum: [discard, noble]}}
     examples:
       - {take: [1, 1, 1, 0, 0, 0]}
@@ -197,6 +205,10 @@ $defs:
       - {discard: [0, 1, 0, 0, 0, 0]}
       - {discard: [0, 0, 0, 0, 0, 1], noble: 4}
       - {noble: 4}
+      - {reserve: 5, discard: [0, 0, 0, 0, 0, 1]}
+      - {reserve_deck: 2, discard: [0, 1, 0, 0, 0, 0], noble: 4}
+      - {buy: 2, pay: [0, 0, 1, 0, 2, 1], noble: 4}
+      - {take: [1, 1, 1, 0, 0, 0], noble: 4}
 
   DecisionKind:
     description: 'main: the turn starts; the answer is a main move. cleanup: the main action and its reveal are done and a token must go back or one of several nobles be chosen; the answer is a cleanup move.'
@@ -568,8 +580,9 @@ $defs:
         type: integer
       legal:
         description: |
-          Every legal move of this decision, each once, in ascending order of the binary form.
-          The server accepts a move if and only if it is listed here. At least two: a decision
+          Every legal move of this decision, each once, in ascending order of the binary form; a
+          main move is listed without cleanup. The server accepts a listed move, or a listed
+          main move joined with a cleanup move that is legal after it. At least two: a decision
           with one legal move is never opened. Absent if the bot sent `legal: false` in ready.
         type: array
         minItems: 2

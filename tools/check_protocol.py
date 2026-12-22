@@ -45,8 +45,7 @@ refused = {
     "two main actions": ("Act", act({"take": [1, 1, 1, 0, 0, 0], "reserve": 3})),
     "payment without a purchase": ("Act", act({"take": [1, 1, 1, 0, 0, 0], "pay": [0, 0, 0, 0, 0, 1]})),
     "take with a separate discard": ("Act", act({"take": [0, 0, 0, 2, 0, 0], "discard": [1, 0, 0, 0, 0, 1]})),
-    "reservation with its cleanup": ("Act", act({"reserve": 5, "discard": [0, 0, 0, 0, 0, 1]})),
-    "purchase with its noble": ("Act", act({"buy": 5, "pay": [0, 1, 0, 0, 2, 1], "noble": 9})),
+    "purchase with a discard": ("Act", act({"buy": 5, "pay": [0, 1, 0, 0, 2, 1], "discard": [0, 0, 0, 0, 0, 1]})),
     "empty move": ("Act", act({})),
     "unknown move field": ("Act", act({"buy": 3, "pay": ZERO, "card": 13})),
     "purchase without payment": ("Act", act({"buy": 3})),
@@ -68,6 +67,10 @@ accepted = {
     "free purchase": ("Act", act({"buy_reserved": 2, "pay": ZERO})),
     "cleanup move": ("Act", act({"discard": [0, 0, 1, 0, 0, 0], "noble": 2})),
     "noble alone": ("Act", act({"noble": 2})),
+    "reservation with its cleanup": ("Act", act({"reserve": 5, "discard": [0, 0, 0, 0, 0, 1]})),
+    "blind reservation with its cleanup": ("Act", act({"reserve_deck": 2, "discard": [0, 1, 0, 0, 0, 0], "noble": 4})),
+    "purchase with its noble": ("Act", act({"buy": 5, "pay": [0, 1, 0, 0, 2, 1], "noble": 9})),
+    "take with a noble": ("Act", act({"take": [1, 1, 1, 0, 0, 0], "noble": 4})),
     "request without legal list": ("Request", {key: value for key, value in request.items() if key != "legal"}),
 }
 failures += [f"accepted: {label}" for label, (name, value) in refused.items() if not errors(name, value)]

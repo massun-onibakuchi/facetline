@@ -147,7 +147,7 @@ structs:
       - {name: arg, type: u8, json: [reserve, reserve_deck, buy, buy_reserved]}   # slot, tier or reserved index
       - {name: noble, type: u8, json: noble}
       - {name: pad0, type: u8, pad: true}
-      - {name: gems, type: i8, count: 6, json: [take, pay, discard]}   # the net change of a take, else the tokens paid or returned
+      - {name: gems, type: i8, count: 6, json: [take, pay, discard]}   # the net change of a take, the payment of a purchase, else the tokens returned
       - {name: pad1, type: u8, count: 6, pad: true}
 
   # Body of ack.

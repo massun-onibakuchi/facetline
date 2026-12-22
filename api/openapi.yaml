@@ -1752,10 +1752,11 @@ components:
         A finished game as its referee kept it (`gemgate-record-v1`). `setup` is the outcome of
         the secret shuffle: replaying needs no random numbers, only the rules. The first four
         cards of a tier's deck fill that tier's market slots in order; later cards refill slots
-        as they empty. `decisions[i]` is the move that resolved decision number i: a main move or
-        a cleanup move. A decision with a single legal move is never opened and has no entry. A
-        decision resolved after its seat's elimination is the stand-in's. A game that ended on an
-        elimination leaves its last opened decision without an entry.
+        as they empty. `decisions[i]` is the move that resolved decision number i, as submitted: a
+        main move, alone or with its cleanup, or a cleanup move. A decision with a single legal
+        move is never opened and has no entry. A decision resolved after its seat's elimination is
+        the stand-in's. A game that ended on an elimination leaves its last opened decision without
+        an entry.
       type: object
       required: [record, ruleset, catalog_sha256, seats, turn_cap, time_control, setup, decisions, eliminations, result, arena]
       properties:
