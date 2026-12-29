@@ -271,6 +271,9 @@ CREATE TABLE game_seat_facts (
     facts_version             smallint NOT NULL,
     own_turns                 smallint NOT NULL,
     forced_passes             smallint NOT NULL,
+    -- A take is recorded as its net change: a gem taken and returned within one take counts in
+    -- neither gems_taken nor gems_returned, and takes_double counts takes that gained two of one
+    -- color.
     takes_distinct            smallint NOT NULL,
     takes_double              smallint NOT NULL,
     buys_market               smallint NOT NULL,

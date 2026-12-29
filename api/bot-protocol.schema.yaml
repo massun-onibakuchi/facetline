@@ -22,18 +22,28 @@ description: |
   then ready again. A bot that only answers `request` with one of its `legal` moves plays
   correctly; everything else is optional.
 
-  Turns, moves and decisions. A turn is a main action (take, reserve or buy), then a discard if
-  the seat holds more than ten tokens, then a noble if several nobles would visit. Whether a
-  discard or a noble is legal never depends on the card revealed in between, so a `Move` may
-  carry any prefix of the turn: the main action alone, or with its discard, or the whole turn.
-  The server checks a move as a whole before it changes anything and applies it in turn order.
-  It opens a decision only at the two points where a seat can know something new and something
-  is still to choose: `main` when the turn starts, and `cleanup` after the main action and its
-  reveal if the move left a discard or a noble choice open. Parts with one option are applied by
-  the server and appear in `events` with `auto: true`. A bot whose engine stages a turn more
-  finely (payment apart from the purchase, tokens returned one at a time) composes those stages
-  locally into one move; a bot that decides whole turns sends them whole. One turn costs one
-  round trip, or two for a bot that wants to see the reveal before its cleanup.
+  Turns, decisions and moves. A turn is a main action (take, reserve or buy), the refill it
+  causes, and then what the rules settle at the end of the turn. A seat is asked at two points
+  and nowhere else: `main` when its turn starts, and `cleanup` after the main action and its
+  reveal, if a reservation left it with eleven tokens or several nobles would visit and its
+  main move did not settle that already. A move names the position it leads to, not the motions
+  on the table: a take is the net change of the seat's tokens with the return it forces already
+  in it, so every way of taking and returning that ends in the same holding is one move.
+  Wherever the rules give a choice the bot makes it: the server never picks a payment, a
+  returned token or a noble. Where they give none the server does not ask: a decision with a
+  single legal move is applied at once and appears in `events` with `auto: true`, and a turn
+  with no legal main action is a pass.
+
+  A move is written one way, with one freedom: a main move may carry the cleanup of its turn.
+  What may go back and which nobles are eligible never depend on the card revealed in between,
+  so such a move is checked as a whole when it arrives and no cleanup decision opens. A bot
+  whose choice is the same whichever card appears saves the round trip. `legal` lists the legal
+  moves of a request without that addition, each once, in ascending order of their binary form
+  (bot-wire.layout.yaml). The server accepts those, a listed main move joined with a cleanup
+  move that is legal after it, and nothing else. A bot whose engine stages a turn differently
+  (payment apart from the purchase, tokens returned one at a time) composes its stages into
+  these moves locally. One turn costs one round trip, two when its cleanup is answered after the
+  reveal.
 
   Decision numbers count the opened decisions of a game from 0 and never repeat; `act` must echo
   the number of the `request` it answers. A decision stays open until a move resolves it. If its
@@ -98,6 +108,15 @@ $defs:
     minItems: 5
     maxItems: 5
 
+  TokenDelta:
+    description: |
+      Change of a seat's tokens in the order white, blue, green, red, black, gold: positive
+      gained, negative given back. The bank changes by the opposite.
+    type: array
+    items: {type: integer, minimum: -7, maximum: 2}
+    minItems: 6
+    maxItems: 6
+
   CardId:
     description: Development card of the catalog, 0-89.
     type: integer
@@ -123,22 +142,23 @@ $defs:
 
   Move:
     description: |
-      A prefix of one turn (gemgate-action-v1): at most one main action, then optionally the
-      discard and the noble that complete the turn. A main request needs the main action. A
-      cleanup request takes `discard` and `noble` only. A part the position does not call for
-      must be absent, except that an all-zero discard and the only eligible noble are accepted.
-      Any value equal to a legal move is accepted, so a bot builds moves from its own engine or
-      picks from `legal`.
+      The answer to one decision (gemgate-action-v1): a main move to a `main` request, a cleanup
+      move to a `cleanup` request. A main move may carry the cleanup of its turn, and then all
+      of it: `discard` and `noble`, each exactly when it would be asked for after the main
+      action.
     type: object
     additionalProperties: false
-    minProperties: 1
     properties:
       take:
         description: |
-          Main. Take three gems of different colors, or one of each remaining color when fewer
-          than three colors are left, or two of one color whose pile holds at least four. Gold
-          is never taken. Holding ten tokens does not block a take.
-        $ref: '#/$defs/Tokens'
+          Main. The net change of the seat's tokens. Its positive entries are a take T or part
+          of one, where T is three gems of different colors, or one of each remaining color when
+          fewer than three colors are left, or two of one color whose pile holds at least four;
+          never gold. Its negative entries are held tokens that go back, gold included. If the
+          seat holds at most ten after T, the move is T itself. Otherwise the move ends at
+          exactly ten, by returning any tokens, those just taken included. All zeros is the
+          move of a seat holding ten that takes and returns the same gems.
+        $ref: '#/$defs/TokenDelta'
       reserve:
         description: Main. Reserve the card in this market slot. Needs fewer than three reserved cards; grants one gold if the bank has any.
         $ref: '#/$defs/MarketSlot'
@@ -146,45 +166,52 @@ $defs:
         description: Main. Reserve the unseen top card of this tier's deck, under the same conditions.
         $ref: '#/$defs/Tier'
       buy:
-        description: Main. Buy the card in this market slot.
+        description: Main. Buy the card in this market slot, with `pay`.
         $ref: '#/$defs/MarketSlot'
       buy_reserved:
-        description: Main. Buy the seat's own reserved card at this index of its reserved list.
+        description: Main. Buy the seat's own reserved card at this index of its reserved list, with `pay`.
         type: integer
         minimum: 0
         maximum: 2
       pay:
         description: |
-          With `buy` or `buy_reserved`: the tokens handed over, gold included. Gold may stand in
-          for a gem the seat holds. Without `pay` the server pays with as little gold as possible.
+          The tokens handed over for a purchase, gold included: exactly the price after bonuses.
+          Gold may stand in for a gem the seat holds.
         $ref: '#/$defs/Tokens'
       discard:
-        description: Return exactly the surplus over ten tokens. Any held token may go back, gold and gems taken this turn included.
+        description: |
+          Cleanup, alone or with a reservation. The tokens returned to end the turn at ten, which
+          is one token after a reservation. Present exactly when the seat holds more than ten.
         $ref: '#/$defs/Tokens'
       noble:
-        description: Which of the eligible nobles visits this turn.
+        description: Cleanup, alone or with a main action. Which of the eligible nobles visits this turn. Present exactly when several are eligible.
         $ref: '#/$defs/NobleId'
     oneOf:
-      - required: [take]
-      - required: [reserve]
-      - required: [reserve_deck]
-      - required: [buy]
-      - required: [buy_reserved]
-      - not:
-          anyOf:
-            - required: [take]
-            - required: [reserve]
-            - required: [reserve_deck]
-            - required: [buy]
-            - required: [buy_reserved]
-    dependentSchemas:
-      pay:
-        anyOf:
-          - required: [buy]
-          - required: [buy_reserved]
+      - {required: [take], propertyNames: {enum: [take, noble]}}
+      - {required: [reserve], propertyNames: {enum: [reserve, discard, noble]}}
+      - {required: [reserve_deck], propertyNames: {enum: [reserve_deck, discard, noble]}}
+      - {required: [buy, pay], propertyNames: {enum: [buy, pay, noble]}}
+      - {required: [buy_reserved, pay], propertyNames: {enum: [buy_reserved, pay, noble]}}
+      - {minProperties: 1, propertyNames: {enum: [discard, noble]}}
+    examples:
+      - {take: [1, 1, 1, 0, 0, 0]}
+      - {take: [0, 0, 0, 2, 0, 0]}
+      - {take: [1, 1, 0, 0, -1, -1]}
+      - {take: [0, 0, 0, 0, 0, 0]}
+      - {reserve: 5}
+      - {reserve_deck: 2}
+      - {buy: 2, pay: [0, 0, 1, 0, 2, 1]}
+      - {buy_reserved: 0, pay: [3, 0, 0, 2, 0, 0]}
+      - {discard: [0, 1, 0, 0, 0, 0]}
+      - {discard: [0, 0, 0, 0, 0, 1], noble: 4}
+      - {noble: 4}
+      - {reserve: 5, discard: [0, 0, 0, 0, 0, 1]}
+      - {reserve_deck: 2, discard: [0, 1, 0, 0, 0, 0], noble: 4}
+      - {buy: 2, pay: [0, 0, 1, 0, 2, 1], noble: 4}
+      - {take: [1, 1, 1, 0, 0, 0], noble: 4}
 
   DecisionKind:
-    description: 'main: the turn starts and needs a main action. cleanup: the main action is done and a discard or a noble choice is open.'
+    description: 'main: the turn starts; the answer is a main move. cleanup: the main action and its reveal are done and a token must go back or one of several nobles be chosen; the answer is a cleanup move.'
     enum: [main, cleanup]
 
   Reserved:
@@ -280,7 +307,7 @@ $defs:
       seat: {$ref: '#/$defs/Seat'}
       decision: {type: integer, minimum: 0}
       auto:
-        description: Applied by the server because the seat had one option.
+        description: Applied by the server because the seat had one legal move.
         type: boolean
       standin:
         description: Chosen by the stand-in policy for an eliminated seat.
@@ -290,8 +317,10 @@ $defs:
         type: integer
         minimum: 0
       gems:
-        description: Tokens taken (take), returned (discard), paid (buy) or gold gained (reserve).
-        $ref: '#/$defs/Tokens'
+        description: |
+          How the seat's tokens changed: the net change of a take, the gold of a reservation,
+          and as negative counts the payment of a purchase and the return of a discard.
+        $ref: '#/$defs/TokenDelta'
       card:
         description: Null for a card reserved unseen, or for a refill that found the deck empty.
         oneOf: [{$ref: '#/$defs/CardId'}, {type: 'null'}]
@@ -549,25 +578,15 @@ $defs:
       time_left_ms:
         description: What remains of this turn's allowance at the moment of sending.
         type: integer
-      surplus:
-        description: Cleanup only. Tokens the seat must return now; 0 if none.
-        type: integer
-        minimum: 0
-      nobles:
-        description: Cleanup only. The nobles to choose from; empty if there is no choice.
-        type: array
-        items: {$ref: '#/$defs/NobleId'}
       legal:
         description: |
-          Main only, unless the bot sent `legal: false` in ready. Every legal main action, each
-          once and with no payment, discard or noble attached: those follow from the token
-          arrays and from `surplus` and `nobles`. The binary form carries the same set as a
-          64-bit mask.
+          Every legal move of this decision, each once, in ascending order of the binary form; a
+          main move is listed without cleanup. The server accepts a listed move, or a listed
+          main move joined with a cleanup move that is legal after it. At least two: a decision
+          with one legal move is never opened. Absent if the bot sent `legal: false` in ready.
         type: array
-        minItems: 1
+        minItems: 2
         items: {$ref: '#/$defs/Move'}
-    if: {properties: {kind: {const: cleanup}}}
-    then: {required: [surplus, nobles]}
     examples:
       - type: request
         game_id: 860
@@ -582,48 +601,78 @@ $defs:
           final_round: false
           bank: [2, 3, 1, 4, 2, 4]
           nobles: [2, 4, 8]
-          market: [17, 25, 13, 2, 47, 55, 62, 51, 77, 72, null, 74]
-          decks: [30, 24, 0]
+          market: [17, 25, 13, 2, 47, 55, 62, 51, 77, 72, 79, 74]
+          decks: [33, 25, 15]
           players:
-            - {tokens: [1, 0, 2, 0, 1, 0], bonuses: [1, 0, 0, 1, 0], prestige: 1, cards: [5, 21], nobles: [], reserved: [{tier: 2, card: 57}], eliminated: false}
-            - {tokens: [1, 1, 1, 0, 1, 1], bonuses: [0, 1, 0, 0, 0], prestige: 0, cards: [9], nobles: [], reserved: [{tier: 3, card: 80}], eliminated: false}
+            - {tokens: [1, 0, 1, 0, 0, 0], bonuses: [1, 0, 0, 0, 1], prestige: 0, cards: [5, 21], nobles: [], reserved: [{tier: 2, card: 57}], eliminated: false}
+            - {tokens: [1, 1, 2, 0, 2, 1], bonuses: [0, 1, 0, 0, 0], prestige: 0, cards: [9], nobles: [], reserved: [{tier: 3, card: 80}], eliminated: false}
         events:
-          - {type: buy, turn: 10, seat: 0, decision: 13, card: 21, tier: 1, slot: 2, source: market, gems: [0, 1, 1, 0, 0, 0], elapsed_ms: 412}
+          - {type: buy, turn: 10, seat: 0, decision: 13, card: 21, tier: 1, slot: 2, source: market, gems: [0, -2, 0, 0, -1, 0], elapsed_ms: 412}
           - {type: refill, turn: 10, tier: 1, slot: 2, card: 13}
         clocks_ms: [118240, 119050]
         time_left_ms: 122050
         legal:
-          - {take: [1, 1, 1, 0, 0, 0]}
           - {take: [0, 0, 0, 2, 0, 0]}
+          - {take: [0, 0, 1, 1, 1, 0]}
+          - {take: [0, 1, 0, 1, 1, 0]}
+          - {take: [0, 1, 1, 0, 1, 0]}
+          - {take: [0, 1, 1, 1, 0, 0]}
+          - {take: [1, 0, 0, 1, 1, 0]}
+          - {take: [1, 0, 1, 0, 1, 0]}
+          - {take: [1, 0, 1, 1, 0, 0]}
+          - {take: [1, 1, 0, 0, 1, 0]}
+          - {take: [1, 1, 0, 1, 0, 0]}
+          - {take: [1, 1, 1, 0, 0, 0]}
           - {reserve: 0}
+          - {reserve: 1}
+          - {reserve: 2}
+          - {reserve: 3}
+          - {reserve: 4}
+          - {reserve: 5}
+          - {reserve: 6}
+          - {reserve: 7}
+          - {reserve: 8}
+          - {reserve: 9}
+          - {reserve: 10}
+          - {reserve: 11}
           - {reserve_deck: 1}
-          - {buy: 2}
-          - {buy_reserved: 0}
+          - {reserve_deck: 2}
+          - {reserve_deck: 3}
+          - {buy: 0, pay: [0, 0, 2, 0, 1, 1]}
+          - {buy: 1, pay: [1, 0, 0, 0, 2, 1]}
+          - {buy: 2, pay: [0, 0, 1, 0, 2, 1]}
+          - {buy: 2, pay: [0, 0, 2, 0, 1, 1]}
+          - {buy: 2, pay: [0, 0, 2, 0, 2, 0]}
       - type: request
         game_id: 860
-        decision: 15
+        decision: 31
         kind: cleanup
         observation:
           viewer: 1
-          turn: 11
+          turn: 23
           turn_cap: 160
           to_move: 1
           pending: cleanup
           final_round: false
-          bank: [2, 3, 1, 4, 2, 3]
+          bank: [1, 1, 1, 3, 2, 3]
           nobles: [2, 4, 8]
-          market: [40, 25, 13, 2, 47, 55, 62, 51, 77, 72, null, 74]
-          decks: [29, 24, 0]
+          market: [17, 25, 13, 2, 47, 40, 62, 51, 77, 72, 79, 74]
+          decks: [33, 24, 15]
           players:
-            - {tokens: [1, 0, 2, 0, 1, 0], bonuses: [1, 0, 0, 1, 0], prestige: 1, cards: [5, 21], nobles: [], reserved: [{tier: 2, card: 57}], eliminated: false}
-            - {tokens: [2, 3, 2, 1, 1, 2], bonuses: [0, 1, 0, 0, 0], prestige: 0, cards: [9], nobles: [], reserved: [{tier: 3, card: 80}, {tier: 1, card: 17}], eliminated: false}
+            - {tokens: [1, 0, 1, 0, 1, 0], bonuses: [1, 0, 0, 0, 1], prestige: 0, cards: [5, 21], nobles: [], reserved: [{tier: 2, card: 57}], eliminated: false}
+            - {tokens: [2, 3, 2, 1, 1, 2], bonuses: [0, 1, 0, 0, 0], prestige: 0, cards: [9], nobles: [], reserved: [{tier: 3, card: 80}, {tier: 2, card: 55}], eliminated: false}
         events:
-          - {type: reserve, turn: 11, seat: 1, decision: 14, card: 17, tier: 1, slot: 0, source: market, gems: [0, 0, 0, 0, 0, 1], elapsed_ms: 380}
-          - {type: refill, turn: 11, tier: 1, slot: 0, card: 40}
+          - {type: reserve, turn: 23, seat: 1, decision: 30, card: 55, tier: 2, slot: 5, source: market, gems: [0, 0, 0, 0, 0, 1], elapsed_ms: 380}
+          - {type: refill, turn: 23, tier: 2, slot: 5, card: 40}
         clocks_ms: [118240, 119050]
         time_left_ms: 121670
-        surplus: 1
-        nobles: []
+        legal:
+          - {discard: [0, 0, 0, 0, 0, 1]}
+          - {discard: [0, 0, 0, 0, 1, 0]}
+          - {discard: [0, 0, 0, 1, 0, 0]}
+          - {discard: [0, 0, 1, 0, 0, 0]}
+          - {discard: [0, 1, 0, 0, 0, 0]}
+          - {discard: [1, 0, 0, 0, 0, 0]}
 
   Update:
     description: |
@@ -786,7 +835,7 @@ $defs:
         description: Also receive `update` while other seats decide. Default false.
         type: boolean
       legal:
-        description: Include `legal` in JSON main requests. Default true.
+        description: Include `legal` in requests. Default true.
         type: boolean
     examples:
       - {type: ready, mode: ranked}
@@ -811,16 +860,16 @@ $defs:
       move: {$ref: '#/$defs/Move'}
       report: {$ref: '#/$defs/Report'}
     examples:
-      - {type: act, game_id: 860, decision: 14, move: {take: [1, 1, 1, 0, 0, 0], discard: [0, 0, 0, 0, 1, 0]}}
-      - {type: act, game_id: 860, decision: 15, move: {discard: [0, 1, 0, 0, 0, 0]}}
+      - {type: act, game_id: 860, decision: 14, move: {take: [1, 1, 1, 0, 0, 0]}}
+      - {type: act, game_id: 860, decision: 31, move: {discard: [0, 1, 0, 0, 0, 0]}}
       - type: act
         game_id: 860
-        decision: 16
-        move: {buy: 2, pay: [0, 0, 1, 0, 1, 1], noble: 4}
+        decision: 14
+        move: {buy: 2, pay: [0, 0, 1, 0, 2, 1]}
         report:
           first_place: [0.38, 0.62]
           candidates:
-            - {move: {buy: 2}, value: 0.62, visits: 311}
+            - {move: {buy: 2, pay: [0, 0, 1, 0, 2, 1]}, value: 0.62, visits: 311}
             - {move: {reserve_deck: 2}, value: 0.55, visits: 120}
           nodes: 512
           note: tempo over denial
