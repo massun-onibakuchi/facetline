@@ -11,21 +11,33 @@ info:
     from this file. Bots play over the WebSocket protocol in `bot-protocol.schema.yaml`, whose
     game values (`Observation`, `Event`, `Move`, `Result`) this API reuses.
 
-    **Public** operations need no account, are safe to cache and carry `ETag` and `Cache-Control`.
-    They never reveal who sits in a live ranked game, who is queued or who is connected.
-    **Management** operations (`/v1/me/...`) act for the signed-in account, by session cookie or
-    personal API token. **Admin** operations need a staff account and are written to the audit log.
+    The path prefix alone decides who may call an operation and whether its answer is shared.
+
+    **Public** (every other path): needs no account, is shared by the CDN and carries `ETag` and
+    `Cache-Control`. Cookies and `Authorization` are ignored, unknown query parameters are
+    refused with 400, and any origin may read the answer (`Access-Control-Allow-Origin: *`).
+    The two event streams are the exception to sharing: they are `no-store`.
+    Public answers never reveal who sits in a live ranked game, who is queued, who is connected,
+    or that a practice game exists.
+    **Management** (`/v1/me`): acts for the signed-in account, by session cookie or personal API
+    token; the role listed with `token` is the access the token must have been created with, and
+    `write` includes `read`. **Admin** (`/v1/admin`): needs a session whose account has the listed
+    role, where `admin` includes `staff`, behind the edge's own staff sign-in; every call is
+    written to the audit log, and nobody decides a matter that concerns their own account or a
+    game their own bot sat in. Answers under `/v1/me`, `/v1/admin` and `/v1/auth` are
+    `private, no-store` and are not readable from other origins.
 
     Seats are 0-based. Times are RFC 3339 in UTC. Ratings are points on one scale per ladder and are
     never comparable across ladders. Lists page with an opaque `cursor`; `next` is null on the last
     page. Errors are RFC 9457 problem documents whose `code` is stable and whose text is not.
-    Rate limits are reported in `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`.
+    Rate limits are reported in `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a
+    refused request gets 429 with `Retry-After`.
 
     Requests that change state with a session cookie must send `X-Gemgate-CSRF: 1` and come from
-    the web origin. Records, replay bundles, reports, catalogs and archives are immutable files on
-    the data host; the operations for them answer with a redirect.
+    the web origin, which is this one. Records, replay bundles, reports, catalogs and archives are
+    immutable files on the data host; the operations for them answer with a redirect.
 servers:
-  - url: https://api.gemgate.example
+  - url: https://gemgate.example
 tags:
   - {name: status, description: Health and counts.}
   - {name: ladders, description: 'Standings and rating data per ladder. Answers come from stored rating runs.'}
@@ -134,7 +146,10 @@ paths:
       tags: [ladders]
       operationId: getRatingHistory
       summary: Official rating snapshots over time for up to four bots.
-      description: Draws stored snapshots. The period selects a time range and recomputes nothing. Without `bot`, the top three listed bots.
+      description: |
+        Draws stored snapshots. The period selects a time range and recomputes nothing. Without
+        `bot`, the top three listed bots. Points are hourly for the last 30 days and the last
+        estimate of each UTC day before that.
       parameters:
         - {$ref: '#/components/parameters/Ladder'}
         - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 4, items: {type: integer}}}
@@ -214,9 +229,11 @@ paths:
         `sync` carries an `Arena` on connection. `tile` carries one `Game` when a table starts,
         its score or decision number changes, or it finishes; at most one per table per second.
         `activity` carries the per-ladder counts. A comment line keeps the stream alive every 15 s.
+        Beyond the server's stream capacity the answer is 503 `stream_capacity`; poll `/v1/arena`.
       responses:
         '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
 
   /v1/games:
     get:
@@ -255,9 +272,7 @@ paths:
     get:
       tags: [games]
       operationId: getGame
-      summary: One game with its seats, result and file locations.
-      description: A practice game is visible to its bot's owner only.
-      security: [{}, {session: []}, {token: []}]
+      summary: One ranked or calibration game with its seats, result and file locations.
       parameters:
         - {$ref: '#/components/parameters/GameId'}
       responses:
@@ -270,7 +285,6 @@ paths:
       operationId: getGameRecord
       summary: The gemgate-record-v1 record of a finished game.
       description: Setup, every decision with its charged time, eliminations and the result. Replays to the same result with the engine.
-      security: [{}, {session: []}, {token: []}]
       parameters:
         - {$ref: '#/components/parameters/GameId'}
       responses:
@@ -282,7 +296,6 @@ paths:
       tags: [games]
       operationId: getGameReplay
       summary: The replay bundle of a finished game (`ReplayBundle`).
-      security: [{}, {session: []}, {token: []}]
       parameters:
         - {$ref: '#/components/parameters/GameId'}
       responses:
@@ -294,8 +307,7 @@ paths:
       tags: [games]
       operationId: getGameReports
       summary: Self-reported analysis the bots attached to their decisions (`GameReports`).
-      description: Published only once the game is over. 404 while it is live or if no seat reported. Reports of a practice game are visible to its bot's owner only.
-      security: [{}, {session: []}, {token: []}]
+      description: Published only once the game is over and kept for 400 days. 404 while it is live, after that time, or if no seat reported.
       parameters:
         - {$ref: '#/components/parameters/GameId'}
       responses:
@@ -310,28 +322,34 @@ paths:
       description: |
         `snapshot` carries a `LiveSnapshot` on connection. `step` carries a `Step` for every
         public step, the last one included, and `finish` carries the `GameDetail` with identities
-        and rating changes. The SSE id is the step's `rev`; with `Last-Event-ID` the stream
+        and rating changes. `clocks` carries a `Clocks` when the clocks stop or resume without a
+        step; it has no id. The SSE id is the step's `rev`; with `Last-Event-ID` the stream
         resumes after it, or restarts with a snapshot if that step has left the buffer. A client
-        that sees a gap in `rev` reconnects. The stream closes after `finish`.
+        that sees a gap in `rev` reconnects. The stream closes after `finish`. Beyond the
+        server's stream capacity the answer is 503 `stream_capacity`; poll `/snapshot` instead,
+        whose cost does not grow with the number of viewers. Practice games are not streamed.
       parameters:
         - {$ref: '#/components/parameters/GameId'}
         - {name: Last-Event-ID, in: header, description: The `rev` last received., schema: {type: integer, minimum: 0}}
       responses:
         '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
 
   /v1/games/{game_id}/snapshot:
     get:
       tags: [games]
       operationId: getGameSnapshot
       summary: Current public position of a live game, for clients without SSE.
-      description: Shared by the CDN for one second. With `since` equal to the current `rev` the answer is 304. Available until a few minutes after the game ends; the replay bundle takes over from there.
+      description: |
+        Shared by the CDN for one second. A request whose `If-None-Match` carries the current
+        `ETag` gets 304; the tag changes with every step and whenever the clocks stop or resume.
+        Available until a few minutes after the game ends; the replay bundle takes over from there.
       parameters:
         - {$ref: '#/components/parameters/GameId'}
-        - {name: since, in: query, description: The `rev` the client already has., schema: {type: integer, minimum: 0}}
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/LiveSnapshot'}}}}
-        '304': {description: Nothing newer than `since`.}
+        '304': {description: Nothing new.}
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /records/{game_id}.json:
@@ -363,7 +381,7 @@ paths:
     get:
       tags: [games]
       operationId: getReportsFile
-      summary: Thought reports file. Exists only after the game ended and if a seat reported.
+      summary: Thought reports file. Exists once the game ended, if a seat reported, for 400 days.
       parameters:
         - {$ref: '#/components/parameters/GameId'}
       responses:
@@ -398,7 +416,10 @@ paths:
       tags: [bots]
       operationId: listBotGames
       summary: The bot's finished ranked games.
-      description: The whole filtered set is sorted before paging; game id breaks ties and missing values sort last.
+      description: |
+        The whole filtered set is sorted before paging; game id breaks ties and missing values sort
+        last. A query that would exceed the server's time limit answers 503 `busy`; narrow it with
+        `from` and `to`.
       parameters:
         - {$ref: '#/components/parameters/BotId'}
         - {name: opponent, in: query, description: Games shared with any of these bots, explode: true, schema: {type: array, maxItems: 8, items: {type: integer}}}
@@ -429,12 +450,13 @@ paths:
                   games: {type: array, items: {$ref: '#/components/schemas/BotGame'}}
                   next: {$ref: '#/components/schemas/Next'}
         '4XX': {$ref: '#/components/responses/Problem'}
+        '503': {$ref: '#/components/responses/Busy'}
 
   /v1/bots/{bot_id}/ratings:
     get:
       tags: [bots]
       operationId: getBotRatings
-      summary: Official snapshots at their estimate times and the quick rating after each valid game.
+      summary: Official snapshots at their estimate times and the quick rating along the bot's valid games.
       parameters:
         - {$ref: '#/components/parameters/BotId'}
         - {$ref: '#/components/parameters/Period'}
@@ -646,7 +668,7 @@ paths:
       tags: [account]
       operationId: getMe
       summary: The signed-in account, its limits and sanctions.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [read]}]
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Me'}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
@@ -707,9 +729,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [name]
+              required: [name, access]
               properties:
                 name: {type: string, minLength: 1, maxLength: 64}
+                access: {$ref: '#/components/schemas/TokenAccess'}
+                expires_in_days: {type: integer, minimum: 1, maximum: 365, default: 90}
       responses:
         '201':
           description: Created
@@ -741,7 +765,7 @@ paths:
       tags: [account]
       operationId: listMyBots
       summary: The account's bots, retired ones included.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [read]}]
       responses:
         '200':
           description: OK
@@ -757,7 +781,7 @@ paths:
       tags: [account]
       operationId: createBot
       summary: Register a bot on one ladder. The connection token is returned once.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [write]}]
       requestBody:
         required: true
         content:
@@ -782,7 +806,7 @@ paths:
       operationId: updateBot
       summary: Change name, description or URL, or pause and resume.
       description: A name changes at most once in 30 days and its history stays public.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [write]}]
       parameters:
         - {$ref: '#/components/parameters/BotId'}
       requestBody:
@@ -799,7 +823,7 @@ paths:
       tags: [account]
       operationId: rotateBotToken
       summary: Issue a new connection token. The old one stops working at once.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [write]}]
       parameters:
         - {$ref: '#/components/parameters/BotId'}
       responses:
@@ -819,7 +843,8 @@ paths:
       tags: [account]
       operationId: retireBot
       summary: Retire a bot for good. Its slot frees; history and records stay.
-      security: [{session: []}, {token: []}]
+      description: Cannot be undone, so an API token cannot do it.
+      security: [{session: []}]
       parameters:
         - {$ref: '#/components/parameters/BotId'}
       responses:
@@ -831,7 +856,7 @@ paths:
       tags: [account]
       operationId: getBotConduct
       summary: Eliminations with reasons, automatic penalties and when the bot may queue again.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [read]}]
       parameters:
         - {$ref: '#/components/parameters/BotId'}
       responses:
@@ -843,7 +868,7 @@ paths:
       tags: [account]
       operationId: listPracticeGames
       summary: The bot's practice games of the last 30 days.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [read]}]
       parameters:
         - {$ref: '#/components/parameters/BotId'}
         - {$ref: '#/components/parameters/Cursor'}
@@ -860,12 +885,38 @@ paths:
                   next: {$ref: '#/components/schemas/Next'}
         '4XX': {$ref: '#/components/responses/Problem'}
 
+  /v1/me/games/{game_id}:
+    get:
+      tags: [account]
+      operationId: getMyPracticeGame
+      summary: One practice game of the account's bots.
+      security: [{session: []}, {token: [read]}]
+      parameters:
+        - {$ref: '#/components/parameters/GameId'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/GameDetail'}}}}
+        '4XX': {$ref: '#/components/responses/Problem'}
+
+  /v1/me/games/{game_id}/files/{file}:
+    get:
+      tags: [account]
+      operationId: getMyPracticeGameFile
+      summary: The record, replay bundle or reports of a practice game, in the format of the public files.
+      description: Redirects to a link that works for a few minutes.
+      security: [{session: []}, {token: [read]}]
+      parameters:
+        - {$ref: '#/components/parameters/GameId'}
+        - {name: file, in: path, required: true, schema: {enum: [record, replay, reports]}}
+      responses:
+        '302': {$ref: '#/components/responses/DataRedirect'}
+        '4XX': {$ref: '#/components/responses/Problem'}
+
   /v1/me/notifications:
     get:
       tags: [account]
       operationId: listNotifications
       summary: Notifications for the account, newest first.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [read]}]
       parameters:
         - {$ref: '#/components/parameters/Cursor'}
       responses:
@@ -887,7 +938,7 @@ paths:
       tags: [account]
       operationId: markNotificationsRead
       summary: Mark notifications up to an id as read.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [write]}]
       requestBody:
         required: true
         content:
@@ -906,7 +957,7 @@ paths:
       tags: [account]
       operationId: listWebhooks
       summary: Webhooks that receive the account's notifications.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [read]}]
       responses:
         '200':
           description: OK
@@ -923,7 +974,7 @@ paths:
       operationId: createWebhook
       summary: Add a webhook. The signing secret is returned once.
       description: Deliveries are JSON `Notification` bodies signed with HMAC-SHA256 in `X-Gemgate-Signature`. Only public https hosts are accepted.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [write]}]
       requestBody:
         required: true
         content:
@@ -953,7 +1004,7 @@ paths:
       tags: [account]
       operationId: deleteWebhook
       summary: Remove a webhook.
-      security: [{session: []}, {token: []}]
+      security: [{session: []}, {token: [write]}]
       parameters:
         - {name: webhook_id, in: path, required: true, schema: {type: integer}}
       responses:
@@ -981,7 +1032,7 @@ paths:
         '204': {description: Submitted.}
         '4XX': {$ref: '#/components/responses/Problem'}
 
-  /v1/reports:
+  /v1/me/reports:
     post:
       tags: [account]
       operationId: createReport
@@ -1002,12 +1053,44 @@ paths:
         '202': {description: Received.}
         '4XX': {$ref: '#/components/responses/Problem'}
 
+  /v1/admin/cases/{case_id}/closure:
+    put:
+      tags: [admin]
+      operationId: closeCase
+      summary: Close a case.
+      security: [{session: [staff]}]
+      parameters:
+        - {name: case_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        '204': {description: Closed.}
+        '4XX': {$ref: '#/components/responses/Problem'}
+
   /v1/admin/cases:
+    get:
+      tags: [admin]
+      operationId: listCases
+      summary: Moderation cases, newest first.
+      security: [{session: [staff]}]
+      parameters:
+        - {name: open, in: query, description: Only cases that are still open, schema: {type: boolean, default: true}}
+        - {$ref: '#/components/parameters/Cursor'}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cases, next]
+                properties:
+                  cases: {type: array, items: {$ref: '#/components/schemas/Case'}}
+                  next: {$ref: '#/components/schemas/Next'}
+        '4XX': {$ref: '#/components/responses/Problem'}
     post:
       tags: [admin]
       operationId: openCase
       summary: Open a moderation case that voids and sanctions refer to.
-      security: [{session: []}]
+      security: [{session: [staff]}]
       requestBody:
         required: true
         content:
@@ -1016,7 +1099,7 @@ paths:
               type: object
               required: [category, summary]
               properties:
-                category: {enum: [thrown_games, multi_account, collusion, content, attack, other]}
+                category: {$ref: '#/components/schemas/CaseCategory'}
                 summary: {type: string}
       responses:
         '201':
@@ -1042,7 +1125,7 @@ paths:
         also leave the quick-rating input, and the result log is replayed from the earliest of
         them; the recomputation is published. Older games stay in that input. Ratings are never
         edited.
-      security: [{session: []}]
+      security: [{session: [staff]}]
       requestBody:
         required: true
         content:
@@ -1062,12 +1145,44 @@ paths:
                   recomputations: {type: array, items: {type: integer}}
         '4XX': {$ref: '#/components/responses/Problem'}
 
+  /v1/admin/voids/reversals:
+    post:
+      tags: [admin]
+      operationId: reverseVoids
+      summary: Take back voids that turned out to be wrong.
+      description: |
+        The games return to statistics, listing conditions and official ratings. The deadline that
+        governs a void governs its reversal: a game returns to the quick-rating input only while
+        its result is not final. After that its membership stays as it is, in or out.
+      security: [{session: [staff]}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [case_id, game_ids]
+              properties:
+                case_id: {type: integer}
+                game_ids: {type: array, minItems: 1, items: {type: integer}}
+      responses:
+        '202':
+          description: Reversed; recomputation queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [recomputations]
+                properties:
+                  recomputations: {type: array, items: {type: integer}}
+        '4XX': {$ref: '#/components/responses/Problem'}
+
   /v1/admin/sanctions:
     post:
       tags: [admin]
       operationId: issueSanction
-      summary: Warn or ban an account. The account is notified with the reason and the games concerned.
-      security: [{session: []}]
+      summary: Warn an account or ban it from ranked play for a time. The account is notified with the reason and the games concerned.
+      security: [{session: [staff]}]
       requestBody:
         required: true
         content:
@@ -1078,8 +1193,29 @@ paths:
               properties:
                 account_id: {type: integer}
                 case_id: {type: integer}
-                level: {$ref: '#/components/schemas/SanctionLevel'}
+                level: {enum: [warning, ranked_ban]}
                 days: {type: integer, minimum: 1, description: Length of a ranked ban.}
+                public_note: {type: string}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Sanction'}}}}
+        '4XX': {$ref: '#/components/responses/Problem'}
+
+  /v1/admin/permanent-bans:
+    post:
+      tags: [admin]
+      operationId: banForGood
+      summary: Ban an account for good. Its connections close; games in progress run to their end.
+      security: [{session: [admin]}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [account_id, case_id]
+              properties:
+                account_id: {type: integer}
+                case_id: {type: integer}
                 public_note: {type: string}
       responses:
         '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/Sanction'}}}}
@@ -1090,7 +1226,7 @@ paths:
       tags: [admin]
       operationId: revokeSanction
       summary: Revoke a sanction.
-      security: [{session: []}]
+      security: [{session: [staff]}]
       parameters:
         - {name: sanction_id, in: path, required: true, schema: {type: integer}}
       responses:
@@ -1102,7 +1238,7 @@ paths:
       tags: [admin]
       operationId: getModerationQueue
       summary: Open flags, user reports, listing reviews and appeals.
-      security: [{session: []}]
+      security: [{session: [staff]}]
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/ModerationQueue'}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
@@ -1116,7 +1252,7 @@ paths:
         flag and report: `dismissed` or `escalated` with a case. listing-review: `cleared` lists the
         bot again, `upheld` keeps it off the standings. appeal: `upheld`, `revoked`, or `reduced`
         with the ban's new `ends_at`; the previous terms stay in the audit log.
-      security: [{session: []}]
+      security: [{session: [staff]}]
       parameters:
         - {name: kind, in: path, required: true, schema: {enum: [flag, report, listing-review, appeal]}}
         - {name: item_id, in: path, required: true, schema: {type: integer}}
@@ -1141,7 +1277,7 @@ paths:
       tags: [admin]
       operationId: forceRenameBot
       summary: Replace an unacceptable bot name.
-      security: [{session: []}]
+      security: [{session: [staff]}]
       parameters:
         - {$ref: '#/components/parameters/BotId'}
       requestBody:
@@ -1166,8 +1302,9 @@ paths:
       description: |
         `description` and `url` clear the bot's self-reported fields. `report_notes` rewrites the
         reports file of the game without the notes of the given seat and purges the old copy from
-        the CDN. This is the only way a published file changes.
-      security: [{session: []}]
+        the CDN; a job does it, usually within a minute. This is the only way a published file
+        changes.
+      security: [{session: [staff]}]
       requestBody:
         required: true
         content:
@@ -1182,15 +1319,42 @@ paths:
                 game_id: {type: integer}
                 seat: {type: integer, minimum: 0, maximum: 3}
       responses:
-        '204': {description: Removed.}
+        '202': {description: 'Removed, or queued for the published file.'}
+        '4XX': {$ref: '#/components/responses/Problem'}
+
+  /v1/admin/arena/state:
+    put:
+      tags: [admin]
+      operationId: setArenaState
+      summary: Stop forming tables, or resume. Games in progress run on.
+      security: [{session: [admin]}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state]
+              properties:
+                state: {enum: [open, draining]}
+      responses:
+        '202':
+          description: Queued for the arena.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [command_id]
+                properties:
+                  command_id: {type: integer}
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /v1/admin/arena/commands:
     post:
       tags: [admin]
       operationId: commandArena
-      summary: Disqualify a seat of a live game, drop a bot's connection, drain or resume the arena.
-      security: [{session: []}]
+      summary: Disqualify a seat of a live game or drop a bot's connection.
+      security: [{session: [staff]}]
       requestBody:
         required: true
         content:
@@ -1199,7 +1363,7 @@ paths:
               type: object
               required: [kind]
               properties:
-                kind: {enum: [disqualify, drop_bot, drain, resume]}
+                kind: {enum: [disqualify, drop_bot]}
                 game_id: {type: integer}
                 seat: {type: integer, minimum: 0, maximum: 3}
                 bot_id: {type: integer}
@@ -1222,7 +1386,7 @@ paths:
       operationId: changeSetting
       summary: Schedule a new value for a setting.
       description: Public competition settings take effect no sooner than 7 days after the announcement, ruleset changes no sooner than 14 days.
-      security: [{session: []}]
+      security: [{session: [admin]}]
       parameters:
         - {name: key, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -1245,7 +1409,7 @@ paths:
       tags: [admin]
       operationId: publishAnnouncement
       summary: Publish an announcement in English and Japanese.
-      security: [{session: []}]
+      security: [{session: [staff]}]
       requestBody:
         required: true
         content:
@@ -1260,7 +1424,7 @@ paths:
       tags: [admin]
       operationId: listAuditLog
       summary: Staff actions, newest first.
-      security: [{session: []}]
+      security: [{session: [staff]}]
       parameters:
         - {name: target_kind, in: query, schema: {type: string}}
         - {name: target_id, in: query, schema: {type: string}}
@@ -1283,12 +1447,16 @@ components:
     session:
       type: apiKey
       in: cookie
-      name: gg_session
-      description: Web session set by GitHub sign-in. Secure, HttpOnly, SameSite=Lax.
+      name: __Host-gg_session
+      description: |
+        Web session set by GitHub sign-in. Secure, HttpOnly, SameSite=Lax, no Domain. The roles
+        listed with it are account roles.
     token:
       type: http
       scheme: bearer
-      description: Personal API token created under `/v1/me/tokens`. Not the bot connection token.
+      description: |
+        Personal API token created under `/v1/me/tokens`, prefixed `ggp_`. Not the bot connection
+        token, which is prefixed `ggb_` and opens nothing but the bot protocol.
 
   parameters:
     Ladder: {name: ladder, in: path, required: true, schema: {$ref: '#/components/schemas/LadderId'}}
@@ -1301,6 +1469,13 @@ components:
   responses:
     Problem:
       description: Error
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Busy:
+      description: The server sheds this request to protect the rest. `Retry-After` says when to try again.
+      headers:
+        Retry-After: {schema: {type: integer}}
       content:
         application/problem+json:
           schema: {$ref: '#/components/schemas/Problem'}
@@ -1424,7 +1599,9 @@ components:
       properties:
         server_time: {type: string, format: date-time}
         region: {type: string, description: Where the game server runs.}
-        arena: {enum: [open, draining, down]}
+        arena:
+          description: 'open: tables form. holding: clocks are held because most bots lost their connection at once. draining: no new tables. down: not serving.'
+          enum: [open, holding, draining, down]
         ladders: {type: array, items: {$ref: '#/components/schemas/LadderCounts'}}
         protocol: {type: string}
         build: {type: string}
@@ -1473,9 +1650,15 @@ components:
         quick: {$ref: '#/components/schemas/Quick'}
         games: {type: integer}
         listing: {$ref: '#/components/schemas/Listing'}
-        unmet:
-          type: array
-          items: {enum: [games, recent_games, house_games, general_games, review, inactive]}
+        unmet: {$ref: '#/components/schemas/Unmet'}
+
+    Unmet:
+      description: |
+        Listing conditions the bot does not meet. games, recent_games: too few in the window.
+        house_games, general_games: too few with that class of opponent. review: held for staff.
+        inactive: paused, retired or suspended.
+      type: array
+      items: {enum: [games, recent_games, house_games, general_games, review, inactive]}
 
     HouseRow:
       type: object
@@ -1571,16 +1754,16 @@ components:
     Recomputation:
       description: |
         One replay of a ladder's quick ratings from `from_seq` to the end of its result log,
-        after games not yet final were voided. `finished_at` is null while per-game values are
+        after games not yet final were voided or a void was reversed. `finished_at` is null while per-game values are
         still being rewritten.
       type: object
-      required: [id, ladder, reason, from_seq, games_voided, games_replayed, started_at, finished_at]
+      required: [id, ladder, reason, from_seq, games_changed, games_replayed, started_at, finished_at]
       properties:
         id: {type: integer}
         ladder: {$ref: '#/components/schemas/LadderId'}
-        reason: {enum: [violation, fault, repair]}
+        reason: {enum: [violation, fault, reversal, repair]}
         from_seq: {type: integer}
-        games_voided: {type: integer}
+        games_changed: {type: integer, description: Games that left the input or came back into it.}
         games_replayed: {type: integer}
         started_at: {type: string, format: date-time}
         finished_at: {type: [string, 'null'], format: date-time}
@@ -1600,7 +1783,7 @@ components:
         placement: {type: integer, minimum: 1, maximum: 4}
         purchased_cards: {type: integer}
         quick:
-          description: Quick rating around this game as currently computed. Absent for void and unrated games.
+          description: Quick rating around this game as currently computed. Absent for void games and for games outside the quick-rating input.
           type: object
           required: [before, after]
           properties:
@@ -1630,7 +1813,11 @@ components:
         termination:
           oneOf: [{$ref: './bot-protocol.schema.yaml#/$defs/Termination'}, {type: 'null'}]
         void: {enum: [fault, violation, null]}
-        void_after_final: {type: boolean, description: 'Voided after its result was final for quick ratings: the game still counts there and nowhere else.'}
+        quick_input:
+          description: |
+            The game is part of the quick-rating input. A void takes it out only while its result
+            is not final; after that nothing changes this value.
+          type: boolean
         upset_p: {type: [number, 'null']}
         comeback_deficit: {type: [integer, 'null']}
         players: {type: array, items: {$ref: '#/components/schemas/GameSeat'}}
@@ -1671,6 +1858,7 @@ components:
       properties:
         remaining_ms: {type: array, items: {type: integer}}
         running:
+          description: Null once the game is over and while the arena holds the clocks.
           oneOf: [{$ref: './bot-protocol.schema.yaml#/$defs/Seat'}, {type: 'null'}]
         as_of: {type: string, format: date-time}
 
@@ -1884,7 +2072,7 @@ components:
     BotProfile:
       description: Independent of every tab filter. `official` is null until a run includes the bot.
       type: object
-      required: [bot, description, url, status, created_at, name_history, quick, official, ranked, career, sanctions]
+      required: [bot, description, url, status, created_at, name_history, quick, official, unmet, ranked, career, sanctions]
       properties:
         bot: {$ref: '#/components/schemas/BotRef'}
         description: {type: string, description: Self-reported.}
@@ -1902,6 +2090,9 @@ components:
         quick: {$ref: '#/components/schemas/Quick'}
         official:
           oneOf: [{$ref: '#/components/schemas/Official'}, {type: 'null'}]
+        unmet:
+          $ref: '#/components/schemas/Unmet'
+          description: Why the bot has no rank; empty when it is listed or is a house bot.
         ranked: {type: integer, description: Ranked entries on the bot's ladder.}
         career:
           description: All valid finished ranked games of this registration.
@@ -1914,11 +2105,15 @@ components:
 
     BotRatings:
       type: object
-      required: [official, quick]
+      required: [official, quick, quick_games]
       properties:
         official: {type: array, items: {$ref: '#/components/schemas/RatingPoint'}}
         quick:
-          description: In result-log order, which is the order the rating was updated in.
+          description: |
+            Every game of the quick-rating input in the period, in result-log order, which is the
+            order the rating was updated in. At most 1,000
+            points: if more games fall in the period, equal stretches of them contribute their
+            highest, lowest and last value. Every point is a real game.
           type: array
           items:
             type: object
@@ -1929,6 +2124,7 @@ components:
               finished_at: {type: string, format: date-time}
               rating: {type: number}
               sigma: {type: number}
+        quick_games: {type: integer, description: Games of the quick-rating input in the period.}
 
     BotGame:
       type: object
@@ -1942,7 +2138,7 @@ components:
         purchased_cards: {type: integer}
         eliminated:
           oneOf: [{$ref: './bot-protocol.schema.yaml#/$defs/EliminationReason'}, {type: 'null'}]
-        quick_delta: {type: [number, 'null']}
+        quick_delta: {type: [number, 'null'], description: 'Null for void games, even one whose result was final and still counts in the quick rating.'}
 
     BotActivity:
       type: object
@@ -2147,12 +2343,32 @@ components:
               created_30d_max: {type: integer}
         sanctions: {type: array, items: {$ref: '#/components/schemas/Sanction'}}
 
+    TokenAccess:
+      description: 'read: every read under `/v1/me` except the list of tokens. write: also the changes that a token may make.'
+      enum: [read, write]
+
+    CaseCategory:
+      enum: [thrown_games, multi_account, collusion, content, attack, other]
+
+    Case:
+      type: object
+      required: [id, category, summary, opened_by, opened_at, closed_at]
+      properties:
+        id: {type: integer}
+        category: {$ref: '#/components/schemas/CaseCategory'}
+        summary: {type: string}
+        opened_by: {$ref: '#/components/schemas/Owner'}
+        opened_at: {type: string, format: date-time}
+        closed_at: {type: [string, 'null'], format: date-time}
+
     ApiToken:
       type: object
-      required: [id, name, created_at, last_used_at]
+      required: [id, name, access, created_at, expires_at, last_used_at]
       properties:
         id: {type: integer}
         name: {type: string}
+        access: {$ref: '#/components/schemas/TokenAccess'}
+        expires_at: {type: string, format: date-time}
         created_at: {type: string, format: date-time}
         last_used_at: {type: [string, 'null'], format: date-time}
 

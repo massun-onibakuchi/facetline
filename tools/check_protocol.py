@@ -54,6 +54,7 @@ refused = {
     "fourth reserved card": ("Act", act({"buy_reserved": 3, "pay": ZERO})),
     "act without decision number": ("Act", {"type": "act", "game_id": 1, "move": {"buy": 0, "pay": ZERO}}),
     "refusal without reason": ("Ack", {"type": "ack", "game_id": 1, "decision": 0, "accepted": False, "time_left_ms": 1, "violations": 0}),
+    "queue refusal without reason": ("Notice", {"type": "notice", "code": "queue_refused", "message": "no"}),
     "refill without slot": ("Request", request | {"events": [{"type": "refill", "turn": 1, "tier": 1, "card": 2}]}),
     "legal list of one move": ("Request", request | {"legal": [{"reserve": 0}]}),
     "nine report candidates": ("Act", act({"buy": 0, "pay": ZERO}) | {"report": {"candidates": [{"move": {"buy": 0, "pay": ZERO}}] * 9}}),
@@ -72,6 +73,7 @@ accepted = {
     "purchase with its noble": ("Act", act({"buy": 5, "pay": [0, 1, 0, 0, 2, 1], "noble": 9})),
     "take with a noble": ("Act", act({"take": [1, 1, 1, 0, 0, 0], "noble": 4})),
     "request without legal list": ("Request", {key: value for key, value in request.items() if key != "legal"}),
+    "notice without reason": ("Notice", {"type": "notice", "code": "maintenance", "message": "soon"}),
 }
 failures += [f"accepted: {label}" for label, (name, value) in refused.items() if not errors(name, value)]
 failures += [f"refused: {label}: {found[0]}" for label, (name, value) in accepted.items() if (found := errors(name, value))]
