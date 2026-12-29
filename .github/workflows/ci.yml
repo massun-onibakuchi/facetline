@@ -1,0 +1,79 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v3
+      - run: pnpm install --frozen-lockfile
+      - run: mise run check
+      # The generated client types are not committed by hand.
+      - run: git diff --exit-code
+
+  server:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:19
+        env: {POSTGRES_PASSWORD: postgres}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 30
+    env:
+      GEMGATE_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v3
+      - run: go test -race ./...
+
+  engine:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with: {submodules: true}
+      - uses: jdx/mise-action@v3
+      - run: mise run check:engine
+
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r test
+      - run: pnpm --filter @gemgate/app build
+      - run: node tools/check_budget.mjs
+
+  sdk:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v3
+        with: {install_args: go uv}
+      - run: go build -o bin/ ./server/cmd/gemgate
+      - run: uv run --python ${{ matrix.python }} pytest -q
+        working-directory: sdk/python
+        shell: bash
+        env:
+          GEMGATE: ${{ github.workspace }}/bin/gemgate
+
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - run: cp deploy/example.env deploy/.env && docker compose --file deploy/compose.yaml build arena postgres
+      - run: docker run --rm --volume "$PWD/deploy:/deploy:ro" --entrypoint promtool prom/prometheus:v3.9.1 check rules /deploy/alerts.yaml
+      - run: docker run --rm --volume "$PWD/deploy:/deploy:ro" grafana/alloy:v1.13.1 validate /deploy/monitor.alloy
