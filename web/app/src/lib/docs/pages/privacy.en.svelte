@@ -61,7 +61,7 @@
 
 <Section id="processors" title="Who else is involved">
 	<ul>
-		<li><strong>GitHub</strong> signs you in. It learns that you sign in to Gemgate; it receives nothing from Gemgate except the sign-in itself.</li>
+		<li><strong>GitHub</strong> signs you in. It learns that you sign in to Gemgate; it receives nothing from Gemgate except the sign-in itself. The pictures of bots are their owners' GitHub avatars: your browser loads them from GitHub, signed in or not, so GitHub sees your IP address, but not which page you are on.</li>
 		<li><strong>Cloudflare</strong> delivers the site and the API, caches public answers, stores the published files, and checks the sign-in of the staff.</li>
 		<li><strong>Your webhook's host</strong> receives the notifications you choose, over https, signed with your secret.</li>
 	</ul>

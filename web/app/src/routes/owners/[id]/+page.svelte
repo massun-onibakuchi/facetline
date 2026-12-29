@@ -37,7 +37,7 @@
 
 <div class="page">
 	<header>
-		{#if data.owner.avatar_url}<img src={data.owner.avatar_url} alt="" width="64" height="64" />{:else}<span class="blank" aria-hidden="true">{data.owner.login.slice(0, 1).toUpperCase()}</span>{/if}
+		{#if data.owner.avatar_url}<img src={data.owner.avatar_url} alt="" width="64" height="64" referrerpolicy="no-referrer" />{:else}<span class="blank" aria-hidden="true">{data.owner.login.slice(0, 1).toUpperCase()}</span>{/if}
 		<div class="id">
 			<p class="caption">{text.now.owner}</p>
 			<h1 class="clip">{data.owner.login}</h1>
@@ -59,7 +59,7 @@
 				{#each bots as bot (bot.id)}
 					<li>
 						<a class="panel bot" href="/bots/{bot.id}">
-							<Emblem id={bot.id} house={bot.kind === "house"} size={32} />
+							<Emblem bot={bot} size={32} />
 							<span class="clip name">{bot.name}</span>
 							{#if bot.kind === "house"}<span class="badge">{text.now.house}</span>{/if}
 						</a>

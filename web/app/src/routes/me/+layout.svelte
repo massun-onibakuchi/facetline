@@ -66,7 +66,7 @@
 {:else}
 	<div class="page">
 		<header class="who">
-			{#if data.me.account.avatar_url}<img src={data.me.account.avatar_url} alt={text.now.avatar} width="40" height="40" />{/if}
+			{#if data.me.account.avatar_url}<img src={data.me.account.avatar_url} alt={text.now.avatar} width="40" height="40" referrerpolicy="no-referrer" />{/if}
 			<div class="name">
 				<strong class="clip">{data.me.account.login}</strong>
 				{#if data.me.role === "staff" || data.me.role === "admin"}<span class="badge">{text.now.role[data.me.role]}</span>{/if}

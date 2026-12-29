@@ -78,7 +78,7 @@ createServer((request, response) => {
   }
   const login = (request.headers.authorization ?? '').replace('Bearer ', '');
   const id = createHash('sha256').update(login).digest().readUInt32BE() + 1;
-  send('application/json', JSON.stringify({ id, login, avatar_url: '', created_at: '2015-01-01T00:00:00Z' }));
+  send('application/json', JSON.stringify({ id, login, avatar_url: 'https://avatars.githubusercontent.com/u/583231?v=4', created_at: '2015-01-01T00:00:00Z' }));
 }).listen(7080, '127.0.0.1');
 
 const running = [...Object.entries(processes).map(([name, [args, env]]) => [name, binary, args, env]),

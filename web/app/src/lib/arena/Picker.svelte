@@ -101,7 +101,7 @@
 						{#if option.kind === "name"}
 							<span class="what">{text.now.name(option.text)}</span>
 						{:else if option.kind === "bot"}
-							<Emblem id={option.bot.id} house={option.bot.kind === "house"} size={20} />
+							<Emblem bot={option.bot} size={20} />
 							<span class="what clip">{option.bot.name}</span>
 							<span class="caption clip">{option.bot.kind === "house" ? text.now.house : text.now.bot} · {option.bot.ladder.toUpperCase()}{option.bot.kind === "user" ? ` · ${option.bot.owner.login}` : ""}</span>
 						{:else}

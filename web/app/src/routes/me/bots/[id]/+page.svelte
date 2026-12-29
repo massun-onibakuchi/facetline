@@ -103,7 +103,7 @@
 {#if bot}
 	<p class="back"><a class="link" href="/me">← {text.now.back}</a></p>
 	<header class="head">
-		<Emblem id={bot.bot.id} size={40} />
+		<Emblem bot={bot.bot} size={40} />
 		<h1 class="clip">{bot.bot.name}</h1>
 		<span class="badge">{bot.bot.ladder.toUpperCase()}</span>
 		<StatusBadge value={bot.status} />

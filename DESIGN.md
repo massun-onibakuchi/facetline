@@ -203,7 +203,7 @@ Panels use a thin divider and restrained surface contrast. Use raised for menus 
 
 ## Shapes
 
-Use the red angular G beside a white Gemgate wordmark. Use 8px controls, 12px panels, 4px badges and thin dividers. Reserve circles for chips, points and icon controls. Use distinct faceted bot emblems only where names are public. Use a square silhouette for permanent bonuses and a circular silhouette for spendable tokens.
+Use the red angular G beside a white Gemgate wordmark. Use 8px controls, 12px panels, 4px badges and thin dividers. Reserve circles for chips, points, avatars and icon controls. The picture of a bot is its owner's GitHub avatar in a circle. House bots, and bots whose avatar does not load, get a distinct faceted emblem. Show either only where names are public. Use a square silhouette for permanent bonuses and a circular silhouette for spendable tokens.
 
 ## Motion & Micro-interaction
 
@@ -292,7 +292,7 @@ Open a bot by stable ID from Standings or a finished game. Keep Standings active
 
 #### Identity and current standing
 
-Keep a compact profile header above **Overview / Activity / Statistics / Game history** (概要 / アクティビティ / 統計 / 対戦履歴). Use identity, metric strip, then tabs in this order on every profile screen, including Overview. This order overrides any differences between the images. Show the emblem, bot name, owner, fixed ladder badge, name history and public staff badge when supplied. A rename or software change does not reset history. Label author-provided information Self-reported. Show active sanctions and a disclosure with category and dates for each past sanction.
+Keep a compact profile header above **Overview / Activity / Statistics / Game history** (概要 / アクティビティ / 統計 / 対戦履歴). Use identity, metric strip, then tabs in this order on every profile screen, including Overview. This order overrides any differences between the images. Show the avatar, bot name, owner, fixed ladder badge, name history and public staff badge when supplied. A rename or software change does not reset history. Label author-provided information Self-reported. Show active sanctions and a disclosure with category and dates for each past sanction.
 
 | Always visible across tabs | Source and interaction |
 | --- | --- |
@@ -375,7 +375,7 @@ Use a slim breadcrumb with match ID, ladder, status, perspective selector and Sh
 
 Every seat shows identity, prestige, remaining time and reservation count. Show six Tokens and five Bonuses in separate aligned rows including zeros. Gold belongs only to Tokens. Mark the acting seat with a red border and text. Label eliminated seats and stand-in actions explicitly.
 
-**Live.** Show only public observations, seat numbers, clocks, action history and the table's average quick-rating band in 200-point increments. No bot names, personal emblems, owner links, individual ratings, hidden card identities or thought reports in live ranked content, accessible names, thumbnails or data payloads. Show reconnecting status and resync by decision number. At finish reveal identities and quick-rating changes.
+**Live.** Show only public observations, seat numbers, clocks, action history and the table's average quick-rating band in 200-point increments. No bot names, avatars, emblems, owner links, individual ratings, hidden card identities or thought reports in live ranked content, accessible names, thumbnails or data payloads. Show reconnecting status and resync by decision number. At finish reveal identities and quick-rating changes.
 
 **Replay.** Use a single decision ID for the board, seat totals, active clock, history highlight, scrubber, URL and graph cursor. Show the state immediately before the selected decision and label its action. Step through forced events in order and distinguish them from timed decisions. Include first, previous, play/pause, next, last, seek, speed and a move counter. Left/right arrows step when the viewer has focus. Share opens the same decision and allowed perspective. Offer public and seat views with postgame reveal options.
 

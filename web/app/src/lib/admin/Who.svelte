@@ -7,7 +7,7 @@
 </script>
 
 {#if bot}
-	<span class="who"><Emblem id={bot.id} house={bot.kind === "house"} size={18} /><a class="link" href="/bots/{bot.id}">{bot.name}</a><span class="caption">#{bot.id} · {bot.ladder.toUpperCase()}</span></span>
+	<span class="who"><Emblem bot={bot} size={18} /><a class="link" href="/bots/{bot.id}">{bot.name}</a><span class="caption">#{bot.id} · {bot.ladder.toUpperCase()}</span></span>
 {:else if owner}
 	<span class="who"><a class="link" href="/admin/accounts?account={owner.id}">{owner.login}</a><span class="caption">#{owner.id}</span></span>
 {/if}

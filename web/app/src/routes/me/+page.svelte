@@ -137,7 +137,7 @@
 						{#each ordered as bot (bot.bot.id)}
 							<li class={["panel", bot.status === "retired" && "retired"]}>
 								<div class="top">
-									<Emblem id={bot.bot.id} size={28} />
+									<Emblem bot={bot.bot} size={28} />
 									<h3 class="clip"><a class="link" href="/me/bots/{bot.bot.id}">{bot.bot.name}</a></h3>
 								</div>
 								<div class="tags">

@@ -32,7 +32,7 @@
 	<header>
 		<Pip {seat} size={14} />
 		{#if bot}
-			<a class="who clip" href="/bots/{bot.id}"><Emblem id={bot.id} house={bot.kind === "house"} size={22} /><span class="clip">{bot.name}</span></a>
+			<a class="who clip" href="/bots/{bot.id}"><Emblem bot={bot} size={22} /><span class="clip">{bot.name}</span></a>
 			<span class="no caption">{text.now.seat(seat + 1)}</span>
 		{:else}
 			<span class="who clip">{text.now.seat(seat + 1)}</span>

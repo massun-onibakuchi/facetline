@@ -91,7 +91,7 @@
 			<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
 			{text.now.back}
 		</a>
-		<Emblem id={bot.id} house={bot.kind === "house"} size={44} />
+		<Emblem bot={bot} size={44} />
 		<h1 class="name clip">{bot.name}</h1>
 		<span class="owner">@{bot.owner.login}{#if bot.owner.staff && bot.kind !== "house"} <span class="badge">{vocab.now.staff}</span>{/if}</span>
 		<span class="badge ladder" title={bot.ladder}>{ladder}</span>

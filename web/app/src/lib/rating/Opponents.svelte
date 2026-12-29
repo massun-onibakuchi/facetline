@@ -9,7 +9,7 @@
 
 <ul class="opponents">
 	{#each others as p (p.seat)}
-		<li><Emblem id={p.bot!.id} house={p.bot!.kind === "house"} size={20} /><a class="clip" href="/bots/{p.bot!.id}">{p.bot!.name}</a></li>
+		<li><Emblem bot={p.bot!} size={20} /><a class="clip" href="/bots/{p.bot!.id}">{p.bot!.name}</a></li>
 	{/each}
 </ul>
 

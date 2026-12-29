@@ -1,6 +1,26 @@
 <script lang="ts">
-	/** A bot's own faceted emblem, derived from its id. Never shown where names are not public. */
-	let { id, house = false, size = 24 }: { id: number; house?: boolean; size?: number } = $props();
+	import type { BotRef } from "@gemgate/client";
+
+	/**
+	 * The picture of a bot: its owner's GitHub avatar. House bots, and those whose avatar is missing or does not
+	 * load, get a faceted emblem derived from their id. Never shown where names are not public.
+	 */
+	let { bot, size = 24 }: { bot: BotRef; size?: number } = $props();
+	const id = $derived(bot.id), house = $derived(bot.kind === "house");
+	let broken = $state<string | null>(null);
+	const avatar = $derived.by(() => {
+		const url = house || !bot.owner.avatar_url ? null : URL.parse(bot.owner.avatar_url);
+		url?.searchParams.set("s", size > 32 ? "128" : "64"); // two sizes, so that pages share what is cached
+		return url && url.href !== broken ? url.href : null;
+	});
+
+	/** An `onerror` in the markup would be an inline script to the page's policy, and miss what failed before this ran. */
+	function watch(img: HTMLImageElement): () => void {
+		const fail = () => { broken = img.src; };
+		if (img.complete && !img.naturalWidth) fail();
+		img.addEventListener("error", fail);
+		return () => img.removeEventListener("error", fail);
+	}
 
 	const drawn = $derived.by(() => {
 		const hash = Math.imul(id ^ 0x9e3779b9, 0x85ebca6b) >>> 0, hue = hash % 360, sides = [4, 5, 6, 8][(hash >>> 9) % 4]!;
@@ -20,7 +40,15 @@
 	});
 </script>
 
-<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" style="flex:none">
-	{#each drawn.facets as facet, i (i)}<path d={facet.path} fill={facet.tone} />{/each}
-	<path d={drawn.table} fill={drawn.light} opacity=".85" />
-</svg>
+{#if avatar}
+	<img src={avatar} alt="" width={size} height={size} loading="lazy" decoding="async" referrerpolicy="no-referrer" {@attach watch} />
+{:else}
+	<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" style="flex:none">
+		{#each drawn.facets as facet, i (i)}<path d={facet.path} fill={facet.tone} />{/each}
+		<path d={drawn.table} fill={drawn.light} opacity=".85" />
+	</svg>
+{/if}
+
+<style>
+	img { flex: none; border-radius: 50%; background: var(--color-raised); object-fit: cover }
+</style>

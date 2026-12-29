@@ -54,7 +54,7 @@
 	{#if value}
 		<div class="chosen" role="group" aria-label={text.now.selected}>
 			<div class="top">
-				<Emblem id={value.bot.id} house={value.bot.kind === "house"} size={24} />
+				<Emblem bot={value.bot} size={24} />
 				<strong>{value.bot.name}</strong>
 				<span class="caption">#{value.bot.id} · {value.bot.ladder.toUpperCase()} · {text.now.owner} <a class="link" href="/admin/accounts?account={value.bot.owner.id}">{value.bot.owner.login}</a></span>
 			</div>

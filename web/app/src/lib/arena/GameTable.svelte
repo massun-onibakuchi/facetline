@@ -57,7 +57,7 @@
 								<li>
 									<span class="place" title={p.shared ? text.now.shared : undefined}>{p.placement ?? "–"}{p.shared ? "=" : ""}<span class="sr"> {p.placement ? text.now.place(p.placement) : ""}{p.shared ? `, ${text.now.shared}` : ""}</span></span>
 									{#if p.bot}
-										<Emblem id={p.bot.id} house={p.bot.kind === "house"} size={20} />
+										<Emblem bot={p.bot} size={20} />
 										<a class="link clip" href="/bots/{p.bot.id}">{p.bot.name}</a>
 									{/if}
 									<span class="num pts">{integer(lang, p.prestige)}<span class="sr"> {text.now.points}</span></span>

@@ -8,7 +8,7 @@
 </script>
 
 <span class="bot">
-	<Emblem id={bot.id} house={bot.kind === "house"} {size} />
+	<Emblem bot={bot} {size} />
 	<span class="names">
 		{#if link}<a class="name clip" {id} href="/bots/{bot.id}">{bot.name}</a>{:else}<span class="name clip">{bot.name}</span>{/if}
 		{#if owner}<span class="owner clip">@{bot.owner.login}</span>{/if}

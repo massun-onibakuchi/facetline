@@ -52,7 +52,7 @@
 				<p class="sr" role="status">{text.now.found(found.bots.length + (owners ? found.owners.length : 0))}</p>
 				<ul>
 					{#each found.bots as b (b.id)}
-						<li><a href={href("bot", b.id)}><Emblem id={b.id} house={b.kind === "house"} size={20} /><span class="clip">{b.name}</span><span class="muted clip">@{b.owner.login}</span></a></li>
+						<li><a href={href("bot", b.id)}><Emblem bot={b} size={20} /><span class="clip">{b.name}</span><span class="muted clip">@{b.owner.login}</span></a></li>
 					{/each}
 					{#if owners}
 						{#each found.owners as o (o.id)}

@@ -61,7 +61,7 @@
 
 <Section id="processors" title="関わるほかの当事者">
 	<ul>
-		<li><strong>GitHub</strong> がサインインを行います。あなたが Gemgate にサインインすることは知りますが、サインインそのもの以外に Gemgate から受け取るものはありません。</li>
+		<li><strong>GitHub</strong> がサインインを行います。あなたが Gemgate にサインインすることは知りますが、サインインそのもの以外に Gemgate から受け取るものはありません。bot の画像には持ち主の GitHub アバターを使います。サインインの有無にかかわらず、ブラウザが GitHub から直接読み込むので、GitHub には IP アドレスが伝わりますが、どのページを見ているかは伝わりません。</li>
 		<li><strong>Cloudflare</strong> が、サイトと API の配信、公開された答えのキャッシュ、公開ファイルの保存、運営のサインインの確認を行います。</li>
 		<li><strong>Webhook の送信先</strong>は、あなたが選んだ通知を、https で、あなたのシークレットによる署名つきで受け取ります。</li>
 	</ul>

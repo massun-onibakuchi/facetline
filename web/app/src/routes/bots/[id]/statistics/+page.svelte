@@ -131,7 +131,7 @@
 		{#if data.opponent !== undefined}
 			<span class="chip">
 				<span class="muted">{text.now.selected}</span>
-				{#if oppName}<Emblem id={oppName.id} house={oppName.kind === "house"} size={18} /><a class="clip" href="/bots/{oppName.id}">{oppName.name}</a>{:else}#{data.opponent}{/if}
+				{#if oppName}<Emblem bot={oppName} size={18} /><a class="clip" href="/bots/{oppName.id}">{oppName.name}</a>{:else}#{data.opponent}{/if}
 				<a class="x" href={here({ opponent: null })} aria-label={text.now.remove}>×</a>
 			</span>
 		{/if}
@@ -222,7 +222,7 @@
 						{#each s.opponents as o (o.bot.id)}
 							<tr>
 								<th scope="row">
-									<span class="oppname"><Emblem id={o.bot.id} house={o.bot.kind === "house"} size={20} /><a class="clip" href={gamesHref({ opponent: String(o.bot.id) })}>{o.bot.name}</a>{#if o.bot.kind === "house"}<span class="badge">{vocab.now.house}</span>{/if}</span>
+									<span class="oppname"><Emblem bot={o.bot} size={20} /><a class="clip" href={gamesHref({ opponent: String(o.bot.id) })}>{o.bot.name}</a>{#if o.bot.kind === "house"}<span class="badge">{vocab.now.house}</span>{/if}</span>
 								</th>
 								<td class="num">{integer(lang, o.games)}</td>
 								<td class="num">{percent(lang, o.ahead, o.games)} <span class="muted">{integer(lang, o.ahead)}</span></td>
@@ -284,7 +284,7 @@
 							<h3>{text.now.alike}</h3>
 							<ul class="alike">
 								{#each data.style.similar as b (b.id)}
-									<li><Emblem id={b.id} house={b.kind === "house"} size={24} /><a class="clip" href="/bots/{b.id}">{b.name}</a><span class="muted clip">@{b.owner.login}</span></li>
+									<li><Emblem bot={b} size={24} /><a class="clip" href="/bots/{b.id}">{b.name}</a><span class="muted clip">@{b.owner.login}</span></li>
 								{/each}
 							</ul>
 						</div>
