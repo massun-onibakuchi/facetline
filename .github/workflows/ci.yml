@@ -12,6 +12,7 @@ concurrency:
 jobs:
   contracts:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v3
@@ -22,6 +23,7 @@ jobs:
 
   server:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:19
@@ -37,6 +39,7 @@ jobs:
 
   engine:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with: {submodules: true}
@@ -45,6 +48,7 @@ jobs:
 
   web:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v3
@@ -55,6 +59,7 @@ jobs:
 
   sdk:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-15]
@@ -72,6 +77,7 @@ jobs:
 
   images:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - run: cp deploy/example.env deploy/.env && docker compose --file deploy/compose.yaml build arena postgres
