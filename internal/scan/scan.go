@@ -145,6 +145,14 @@ func isDigit(c byte) bool { return '0' <= c && c <= '9' }
 // Int consumes an integer. As in JSON Schema, a number with a zero fraction is one.
 func (s *Scanner) Int() (value int64, ok bool) {
 	start := s.Pos()
+	// Most move components are a single digit followed by punctuation.
+	if start+1 < len(s.text) && isDigit(s.text[start]) {
+		switch s.text[start+1] {
+		case ',', ']', '}':
+			s.at++
+			return int64(s.text[start] - '0'), true
+		}
+	}
 	whole, ok := s.number()
 	if !ok {
 		return 0, false

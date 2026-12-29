@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/binary"
 	"errors"
 	"math/bits"
 	"strconv"
@@ -40,24 +41,78 @@ func lookup[T ~uint8](names []string, text []byte, out *T) error {
 }
 
 // appendSmall appends a number that is usually below a hundred.
+func appendSmall(b []byte, n uint64) []byte {
+	if n < 10 {
+		return append(b, '0'+byte(n))
+	}
+	if n < 100 {
+		return append(b, '0'+byte(n/10), '0'+byte(n%10))
+	}
+	return strconv.AppendUint(b, n, 10)
+}
+
 func appendCounts(b []byte, counts []uint8) []byte {
+	if len(counts) == Colors && counts[0]|counts[1]|counts[2]|counts[3]|counts[4]|counts[5] < 8 {
+		return appendDigits(b, counts[0], counts[1], counts[2], counts[3], counts[4], counts[5])
+	}
+	if len(counts) == Gems && counts[0]|counts[1]|counts[2]|counts[3]|counts[4] < 8 {
+		return append(b, '[', '0'+counts[0], ',', '0'+counts[1], ',', '0'+counts[2], ',', '0'+counts[3], ',', '0'+counts[4], ']')
+	}
 	b = append(b, '[')
 	for i, n := range counts {
 		if i > 0 {
 			b = append(b, ',')
 		}
-		b = strconv.AppendUint(b, uint64(n), 10)
+		b = appendSmall(b, uint64(n))
 	}
 	return append(b, ']')
 }
 
+func appendDigits(b []byte, a, c, d, e, f, g byte) []byte {
+	return append(b, '[', '0'+a, ',', '0'+c, ',', '0'+d, ',', '0'+e, ',', '0'+f, ',', '0'+g, ']')
+}
+
+// triples holds the text of three neighbouring entries of a take, each from -3 to 2: a list of legal
+// moves is mostly takes.
+var triples = func() [6][6][6]string {
+	var text [6][6][6]string
+	for i := range text {
+		for j := range text[i] {
+			for k := range text[i][j] {
+				text[i][j][k] = strconv.Itoa(i-3) + "," + strconv.Itoa(j-3) + "," + strconv.Itoa(k-3)
+			}
+		}
+	}
+	return text
+}()
+
+func appendTake(b []byte, d *[Colors]int8) []byte {
+	a, c, e := byte(d[0]+3), byte(d[1]+3), byte(d[2]+3)
+	f, g, h := byte(d[3]+3), byte(d[4]+3), byte(d[5]+3)
+	if a >= 6 || c >= 6 || e >= 6 || f >= 6 || g >= 6 || h >= 6 {
+		return appendDeltas(b, d)
+	}
+	b = append(b, '[')
+	b = append(b, triples[a][c][e]...)
+	b = append(b, ',')
+	b = append(b, triples[f][g][h]...)
+	return append(b, ']')
+}
+
 func appendDeltas(b []byte, deltas *[Colors]int8) []byte {
+	if uint8(deltas[0]|deltas[1]|deltas[2]|deltas[3]|deltas[4]|deltas[5]) < 8 {
+		return appendDigits(b, byte(deltas[0]), byte(deltas[1]), byte(deltas[2]), byte(deltas[3]), byte(deltas[4]), byte(deltas[5]))
+	}
 	b = append(b, '[')
 	for i, n := range deltas {
 		if i > 0 {
 			b = append(b, ',')
 		}
-		b = strconv.AppendInt(b, int64(n), 10)
+		if n < 0 {
+			b = append(b, '-')
+			n = -n
+		}
+		b = appendSmall(b, uint64(uint8(n)))
 	}
 	return append(b, ']')
 }
@@ -66,12 +121,12 @@ func appendID(b []byte, id uint8) []byte {
 	if id == None {
 		return append(b, "null"...)
 	}
-	return strconv.AppendUint(b, uint64(id), 10)
+	return appendSmall(b, uint64(id))
 }
 
 func appendMember(b []byte, name string, value uint64) []byte {
 	b = append(b, name...)
-	return strconv.AppendUint(b, value, 10)
+	return appendSmall(b, value)
 }
 
 // AppendJSON appends the observation's JSON form.
@@ -101,7 +156,7 @@ func (o *Observation) AppendJSON(b []byte) []byte {
 		if i > 0 {
 			b = append(b, ',')
 		}
-		b = strconv.AppendUint(b, uint64(noble), 10)
+		b = appendSmall(b, uint64(noble))
 	}
 	b = append(b, `],"market":[`...)
 	for slot, card := range o.Market {
@@ -133,13 +188,14 @@ func (p *Player) appendJSON(b []byte) []byte {
 	b = appendMember(b, `,"prestige":`, uint64(p.Prestige))
 	b = append(b, `,"cards":[`...)
 	comma := false
-	for i, byte := range p.Cards {
-		for ; byte != 0; byte &= byte - 1 {
+	words := [2]uint64{binary.LittleEndian.Uint64(p.Cards[:]), uint64(binary.LittleEndian.Uint32(p.Cards[8:]))}
+	for i, word := range words {
+		for ; word != 0; word &= word - 1 {
 			if comma {
 				b = append(b, ',')
 			}
 			comma = true
-			b = strconv.AppendUint(b, uint64(i*8+bits.TrailingZeros8(byte)), 10)
+			b = appendSmall(b, uint64(i*64+bits.TrailingZeros64(word)))
 		}
 	}
 	b = append(b, `],"nobles":[`...)
@@ -149,7 +205,7 @@ func (p *Player) appendJSON(b []byte) []byte {
 			b = append(b, ',')
 		}
 		comma = true
-		b = strconv.AppendUint(b, uint64(bits.TrailingZeros16(set)), 10)
+		b = appendSmall(b, uint64(bits.TrailingZeros16(set)))
 	}
 	b = append(b, `],"reserved":[`...)
 	for i, tier := range p.ReservedTier {
@@ -220,41 +276,43 @@ func (e *Event) AppendJSON(b []byte) []byte {
 
 // AppendJSON appends the move's JSON form.
 func (m Move) AppendJSON(b []byte) []byte {
-	next := byte('{')
-	member := func(name string) {
-		b = append(b, next, '"')
-		b = append(b, name...)
-		b = append(b, '"', ':')
-		next = ','
-	}
-	gems := "discard"
+	b = append(b, '{')
 	switch m.Main {
 	case Take:
-		gems = "take"
-	case Reserve:
-		member("reserve")
-	case ReserveDeck:
-		member("reserve_deck")
-	case Buy:
-		member("buy")
-		gems = "pay"
-	case BuyReserved:
-		member("buy_reserved")
-		gems = "pay"
-	}
-	if m.Main > Take {
-		b = strconv.AppendUint(b, uint64(m.Arg), 10)
-	}
-	if gems != "discard" || m.Gems != ([Colors]int8{}) {
-		member(gems)
+		b = append(b, `"take":`...)
+		b = appendTake(b, &m.Gems)
+	case Buy, BuyReserved:
+		if m.Main == Buy {
+			b = append(b, `"buy":`...)
+		} else {
+			b = append(b, `"buy_reserved":`...)
+		}
+		b = appendSmall(b, uint64(m.Arg))
+		b = append(b, `,"pay":`...)
 		b = appendDeltas(b, &m.Gems)
+	default:
+		if m.Main == Reserve {
+			b = append(b, `"reserve":`...)
+		} else if m.Main == ReserveDeck {
+			b = append(b, `"reserve_deck":`...)
+		}
+		if m.Main > Take {
+			b = appendSmall(b, uint64(m.Arg))
+		}
+		if m.Gems != ([Colors]int8{}) {
+			if m.Main != MainNone {
+				b = append(b, ',')
+			}
+			b = append(b, `"discard":`...)
+			b = appendDeltas(b, &m.Gems)
+		}
 	}
 	if m.Noble != None {
-		member("noble")
-		b = strconv.AppendUint(b, uint64(m.Noble), 10)
-	}
-	if next == '{' {
-		b = append(b, '{')
+		if m.Main != MainNone || m.Gems != ([Colors]int8{}) {
+			b = append(b, ',')
+		}
+		b = append(b, `"noble":`...)
+		b = appendSmall(b, uint64(m.Noble))
 	}
 	return append(b, '}')
 }

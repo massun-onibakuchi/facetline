@@ -65,21 +65,27 @@ func (o *Observation) UnmarshalBinary(b []byte) error {
 	valid := 2 <= o.Seats && o.Seats <= MaxSeats && o.Pending <= PhaseCleanup &&
 		(o.ToMove < o.Seats || o.ToMove == None && o.Pending == PhaseOver)
 	for _, noble := range o.Nobles {
-		valid = valid && (noble < NobleCount || noble == None)
+		if noble != None && noble >= NobleCount {
+			valid = false
+		}
 	}
 	for _, card := range o.Market {
-		valid = valid && (card < CardCount || card == None)
+		if card != None && card >= CardCount {
+			valid = false
+		}
 	}
 	for i := range o.Players {
-		q := b[40+i*playerSize:]
+		q := (*[playerSize]byte)(b[40+i*playerSize:])
 		p := &o.Players[i]
 		*p = Player{
-			Tokens: [Colors]uint8(q), Bonuses: [Gems]uint8(q[6:]), Prestige: q[11], Eliminated: q[12] != 0,
+			Tokens: [Colors]uint8(q[:]), Bonuses: [Gems]uint8(q[6:]), Prestige: q[11], Eliminated: q[12] != 0,
 			ReservedTier: [reserveLimit]uint8(q[13:]), ReservedCard: [reserveLimit]uint8(q[16:]),
 			Nobles: binary.LittleEndian.Uint16(q[20:]), Cards: [12]uint8(q[24:]),
 		}
 		for j, card := range p.ReservedCard {
-			valid = valid && (card < CardCount || card == None) && p.ReservedTier[j] <= Tiers
+			if card != None && card >= CardCount || p.ReservedTier[j] > Tiers {
+				valid = false
+			}
 		}
 	}
 	if !valid {
@@ -108,9 +114,8 @@ func (e *Event) UnmarshalBinary(b []byte) error {
 		Type: EventType(b[0]), Seat: b[1], Flags: b[2], Tier: b[3], Slot: b[4], Card: b[5], Noble: b[6], Detail: b[7],
 		Turn: binary.LittleEndian.Uint16(b[14:]), Decision: binary.LittleEndian.Uint32(b[16:]), ElapsedMS: binary.LittleEndian.Uint32(b[20:]),
 	}
-	for c := range e.Gems {
-		e.Gems[c] = int8(b[8+c])
-	}
+	e.Gems[0], e.Gems[1], e.Gems[2] = int8(b[8]), int8(b[9]), int8(b[10])
+	e.Gems[3], e.Gems[4], e.Gems[5] = int8(b[11]), int8(b[12]), int8(b[13])
 	return nil
 }
 
@@ -121,38 +126,38 @@ func (m Move) AppendBinary(b []byte) []byte {
 		0, 0, 0, 0, 0, 0)
 }
 
+// moveBounds gives, per main action, the range of Arg and the range of every count, which starts at
+// minus offset and is limit wide.
+var moveBounds = [...]struct{ first, last, offset, limit byte }{
+	MainNone:    {None, None, 0, handLimit},
+	Take:        {None, None, 7, 9},
+	Reserve:     {0, Slots - 1, 0, handLimit},
+	ReserveDeck: {1, Tiers, 0, handLimit},
+	Buy:         {0, Slots - 1, 0, handLimit},
+	BuyReserved: {0, reserveLimit - 1, 0, handLimit},
+}
+
 // UnmarshalBinary accepts exactly the byte strings of moves the JSON form can express: zero padding,
 // and None or zeros in the fields the move does not use.
 func (m *Move) UnmarshalBinary(b []byte) error {
 	if len(b) != MoveSize || b[3] != 0 || [6]byte(b[10:]) != ([6]byte{}) {
 		return errBinary
 	}
-	parsed := Move{Main: Main(b[0]), Arg: b[1], Noble: b[2]}
-	low, high := int8(0), int8(handLimit)
-	valid := parsed.Noble < NobleCount || parsed.Noble == None
-	switch parsed.Main {
-	case MainNone:
-		valid = valid && parsed.Arg == None
-	case Take:
-		valid = valid && parsed.Arg == None
-		low, high = -7, 2
-	case Reserve, Buy:
-		valid = valid && parsed.Arg < Slots
-	case ReserveDeck:
-		valid = valid && 1 <= parsed.Arg && parsed.Arg <= Tiers
-	case BuyReserved:
-		valid = valid && parsed.Arg < reserveLimit
-	default:
-		valid = false
-	}
-	for c := range parsed.Gems {
-		n := int8(b[4+c])
-		parsed.Gems[c] = n
-		valid = valid && low <= n && n <= high
-	}
-	if !valid || parsed == Pass {
+	main, arg, noble := Main(b[0]), b[1], b[2]
+	if int(main) >= len(moveBounds) || noble != None && noble >= NobleCount {
 		return errBinary
 	}
-	*m = parsed
+	bounds := moveBounds[main]
+	if arg < bounds.first || arg > bounds.last || main == MainNone && noble == None && [Colors]byte(b[4:]) == [Colors]byte{} {
+		return errBinary
+	}
+	offset, limit := bounds.offset, bounds.limit
+	if b[4]+offset > limit || b[5]+offset > limit || b[6]+offset > limit ||
+		b[7]+offset > limit || b[8]+offset > limit || b[9]+offset > limit {
+		return errBinary
+	}
+	m.Main, m.Arg, m.Noble = main, arg, noble
+	m.Gems[0], m.Gems[1], m.Gems[2] = int8(b[4]), int8(b[5]), int8(b[6])
+	m.Gems[3], m.Gems[4], m.Gems[5] = int8(b[7]), int8(b[8]), int8(b[9])
 	return nil
 }

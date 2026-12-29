@@ -62,19 +62,20 @@ type Incoming struct {
 
 // Frame iterates over the messages of one WebSocket frame.
 type Frame struct {
-	text  scan.Scanner
-	bytes []byte
-	array bool
-	first bool
-	done  bool
+	text   scan.Scanner
+	bytes  []byte
+	binary bool
+	array  bool
+	first  bool
+	done   bool
 }
 
 // ReadFrame starts reading a frame: text, or binary if form is Binary.
 func ReadFrame(form Form, data []byte) Frame {
 	if form == Binary {
-		return Frame{bytes: data, done: len(data) == 0}
+		return Frame{bytes: data, binary: true, done: len(data) == 0}
 	}
-	f := Frame{text: scan.New(data), first: true}
+	f := Frame{text: scan.New(data), bytes: data, first: true}
 	f.array = f.text.Take('[')
 	return f
 }
@@ -86,8 +87,12 @@ func (f *Frame) Next(m *Incoming) bool {
 	if f.done {
 		return false
 	}
-	if f.bytes != nil {
+	if f.binary {
 		f.nextBinary(m)
+		return true
+	}
+	if !f.array && readAct(f.bytes, m) {
+		f.done = true
 		return true
 	}
 	if f.array {
@@ -104,6 +109,41 @@ func (f *Frame) Next(m *Incoming) bool {
 		*m = Incoming{Act: Act{GameID: m.Act.GameID}}
 	}
 	f.done = !f.array || m.Kind == Unreadable
+	return true
+}
+
+// readAct reads a lone act written the usual way: these members in this order, without white space
+// between them or a report. It leaves everything else, faulty acts included, to readText.
+func readAct(data []byte, m *Incoming) bool {
+	data, ok := bytes.CutPrefix(data, []byte(`{"type":"act","game_id":`))
+	if !ok {
+		return false
+	}
+	s := scan.New(data)
+	game, ok := s.Int()
+	if !ok {
+		return false
+	}
+	data, ok = bytes.CutPrefix(data[s.Pos():], []byte(`,"decision":`))
+	if !ok {
+		return false
+	}
+	s = scan.New(data)
+	decision, ok := s.Int()
+	if !ok || uint64(decision) > 1<<32-1 {
+		return false
+	}
+	data, ok = bytes.CutPrefix(data[s.Pos():], []byte(`,"move":`))
+	if !ok {
+		return false
+	}
+	s = scan.New(data)
+	move, ok := engine.ScanMove(&s)
+	if !ok || !s.Take('}') || !s.End() {
+		return false
+	}
+	m.Kind = KindAct
+	m.Act = Act{GameID: game, Decision: uint32(decision), Move: move}
 	return true
 }
 
@@ -153,7 +193,9 @@ func readText(s *scan.Scanner, m *Incoming) {
 	if !s.Take('{') {
 		return
 	}
-	var kind, mode, wire, move []byte
+	var kind Kind
+	var move []byte
+	var ranked bool
 	ready := Ready{Count: 1}
 	seen, bad := 0, 0
 	for first := true; ; {
@@ -173,7 +215,18 @@ func readText(s *scan.Scanner, m *Incoming) {
 		switch string(name) {
 		case "type":
 			member = memberType
-			kind, ok = s.Text()
+			var value []byte
+			value, ok = s.Text()
+			switch string(value) {
+			case "act":
+				kind = KindAct
+			case "ready":
+				kind = KindReady
+			case "ready_ack":
+				kind = KindReadyAck
+			default:
+				kind = Unknown
+			}
 		case "game_id":
 			member = memberGame
 			var id int64
@@ -194,7 +247,9 @@ func readText(s *scan.Scanner, m *Incoming) {
 			m.Act.Report, ok = s.Value()
 		case "mode":
 			member = memberMode
+			var mode []byte
 			mode, ok = s.Text()
+			ready.Practice, ranked = string(mode) == "practice", string(mode) == "ranked"
 		case "check":
 			member = memberCheck
 			var check []byte
@@ -208,7 +263,13 @@ func readText(s *scan.Scanner, m *Incoming) {
 			ready.Count = int(n)
 		case "wire":
 			member = memberWire
+			var wire []byte
 			wire, ok = s.Text()
+			if string(wire) == "binary" {
+				ready.Form = Binary
+			} else if string(wire) != "json" {
+				ok = false
+			}
 		case "updates":
 			member = memberUpdates
 			ready.Updates, ok = readBool(s)
@@ -240,8 +301,8 @@ func readText(s *scan.Scanner, m *Incoming) {
 	if seen&memberType == 0 {
 		return
 	}
-	switch string(kind) {
-	case "act":
+	switch kind {
+	case KindAct:
 		if bad&memberGame != 0 {
 			m.Act.GameID = 0
 		}
@@ -253,17 +314,13 @@ func readText(s *scan.Scanner, m *Incoming) {
 		if bad&memberReport != 0 {
 			m.Act.Report = []byte("null") // two reports are no report
 		}
-	case "ready":
-		ready.Practice = string(mode) == "practice"
-		if string(wire) == "binary" {
-			ready.Form = Binary
-		}
+	case KindReady:
 		const options = memberCount | memberWire | memberUpdates | memberLegal
-		if !ready.Practice && string(mode) != "ranked" || bad&options != 0 || wire != nil && ready.Form == JSON && string(wire) != "json" {
+		if !ready.Practice && !ranked || bad&options != 0 {
 			return
 		}
 		m.Kind, m.Ready = KindReady, ready
-	case "ready_ack":
+	case KindReadyAck:
 		if seen&memberCheck == 0 {
 			return
 		}

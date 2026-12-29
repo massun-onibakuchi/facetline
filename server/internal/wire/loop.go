@@ -5,6 +5,7 @@ package wire
 import (
 	"encoding/binary"
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/massun-onibakuchi/gemgate/engine"
@@ -228,21 +229,21 @@ func DecodeServer(frame []byte, m *ServerMessage, position *Position, ack *Ack) 
 			return nil, err
 		}
 		tail := body[positionSize:]
-		p.Events = p.Events[:0]
-		for ; events > 0; events-- {
-			var e engine.Event
-			if err := e.UnmarshalBinary(tail[:engine.EventSize]); err != nil {
+		p.Events = slices.Grow(p.Events[:0], events)[:events]
+		for i := range p.Events {
+			if err := p.Events[i].UnmarshalBinary(tail[:engine.EventSize]); err != nil {
+				p.Events = p.Events[:i]
 				return nil, err
 			}
-			p.Events, tail = append(p.Events, e), tail[engine.EventSize:]
+			tail = tail[engine.EventSize:]
 		}
-		p.Legal = p.Legal[:0]
-		for ; legal > 0; legal-- {
-			var move engine.Move
-			if err := move.UnmarshalBinary(tail[:engine.MoveSize]); err != nil {
+		p.Legal = slices.Grow(p.Legal[:0], legal)[:legal]
+		for i := range p.Legal {
+			if err := p.Legal[i].UnmarshalBinary(tail[:engine.MoveSize]); err != nil {
+				p.Legal = p.Legal[:i]
 				return nil, err
 			}
-			p.Legal, tail = append(p.Legal, move), tail[engine.MoveSize:]
+			tail = tail[engine.MoveSize:]
 		}
 		m.Position = p
 	case typeAck:
