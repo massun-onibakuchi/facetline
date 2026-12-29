@@ -1,5 +1,5 @@
--- What each process may do to the database. Applied after schema.sql and again on every deploy:
--- the file states the whole of it, so a grant that is removed here is gone after the next one.
+-- What each process may do to the database. Applied after the migrations on every deploy: the file
+-- states the whole of it, so a grant that is removed here is gone after the next one.
 --
 --   * arena writes results and nothing about people. It reads no key that identifies an account.
 --   * web writes what a signed-in person or staff asked for. It cannot write a result or a
@@ -10,8 +10,7 @@
 --   * Roles, house bots, ladders and rulesets change only through `gemgate admin` on the host,
 --     as the owner of the schema.
 --
--- House bots have no database access at all. Passwords are set by the deploy, not here. The queue
--- library's migration grants arena and web INSERT on its tables and jobs everything.
+-- House bots have no database access at all. Passwords are set by `gemgate admin migrate`, not here.
 -- tools/check_schema.mjs proves the refusals.
 
 BEGIN;
@@ -41,11 +40,11 @@ ALTER ROLE gemgate_jobs SET idle_in_transaction_session_timeout = '60s';
 -- ---------------------------------------------------------------------------------------------
 
 GRANT SELECT (id, login, github_created_at, role, staff_affiliated, deleted_at) ON accounts TO gemgate_arena;
-GRANT SELECT ON rulesets, ladders, bots, games, game_seats, bot_penalties, quick_ratings, sanctions,
-    settings_changes, announcements, arena_commands, connection_log TO gemgate_arena;
+GRANT SELECT ON rulesets, ladders, bots, games, game_seats, bot_penalties, quick_ratings,
+    quick_rating_log, sanctions, settings_changes, arena_commands, connection_log TO gemgate_arena;
 
 GRANT INSERT ON games, game_seats, record_spool, bot_penalties, quick_ratings, quick_rating_log,
-    connection_log TO gemgate_arena;
+    connection_log, jobs TO gemgate_arena;
 GRANT UPDATE (next_seq) ON ladders TO gemgate_arena;
 GRANT UPDATE (status, finished_at, termination, decisions, turns, seq, void_kind, voided_at, upset_p)
     ON games TO gemgate_arena;
@@ -96,7 +95,8 @@ CREATE POLICY bots_change ON bots FOR UPDATE TO gemgate_arena, gemgate_web USING
 GRANT UPDATE (void_kind, voided_at, void_case_id, quick_excluded) ON games TO gemgate_web;
 GRANT UPDATE (until) ON bot_penalties TO gemgate_web;
 GRANT INSERT ON cases, sanctions, appeals, user_reports, audit_log, arena_commands, settings_changes,
-    announcements, rating_recomputations TO gemgate_web;
+    announcements, rating_recomputations, jobs TO gemgate_web;
+GRANT SELECT (kind, key), UPDATE (requested_at) ON jobs TO gemgate_web;
 GRANT UPDATE (closed_at) ON cases TO gemgate_web;
 GRANT UPDATE (ends_at, revoked_at, revoked_by) ON sanctions TO gemgate_web;
 GRANT UPDATE (outcome, decided_by, decided_at, note) ON appeals, listing_reviews TO gemgate_web;
@@ -141,5 +141,7 @@ GRANT UPDATE (consecutive_failures, disabled_at) ON webhooks TO gemgate_jobs;
 
 -- Expiry. Of games only practice games can go: a trigger keeps the rest.
 GRANT DELETE ON games, web_sessions, api_tokens, connection_log, notifications, arena_commands TO gemgate_jobs;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON jobs, schedules TO gemgate_jobs;
 
 COMMIT;

@@ -1,5 +1,6 @@
--- Gemgate metadata database. PostgreSQL 19. Declarative source of truth: migrations are
--- generated as diffs of this file, and typed queries are generated against it.
+-- Gemgate metadata database. PostgreSQL 19. The files of this directory, applied in order, are the
+-- schema. `gemgate admin migrate` applies those a database does not have yet, each in its own
+-- transaction, and then grants.sql. A file that has been released never changes.
 --
 -- Conventions
 --   * Ids are bigint identities. Times are timestamptz in UTC. Ratings are points on the public
@@ -21,10 +22,6 @@
 --   * Which process may read or write what is part of the design: see grants.sql.
 --   * Growth, measured with this file: 1.5 KB per 3-seat game kept forever (games, game_seats,
 --     quick_rating_log), plus 0.4 KB kept for 400 days (game_seat_facts).
---   * The job queue's own tables belong to the queue library and its migrations, in schema
---     `queue`. Jobs are enqueued in the transaction that causes them and carry a unique key, so a
---     retried job or a repeated enqueue does its work once; webhook deliveries are such jobs, one
---     per notification and webhook.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
@@ -328,10 +325,11 @@ CREATE TABLE bot_penalties (
     bot_id      bigint NOT NULL REFERENCES bots,
     kind        penalty_kind NOT NULL,
     game_id     bigint REFERENCES games ON DELETE SET NULL,
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    until       timestamptz NOT NULL
+    -- When it happened. The arena may write a penalty again after a failure: the key keeps it one row.
+    created_at  timestamptz NOT NULL,
+    until       timestamptz NOT NULL,
+    UNIQUE (bot_id, created_at, kind)
 );
-CREATE INDEX bot_penalties_bot ON bot_penalties (bot_id, until DESC);
 
 -- ---------------------------------------------------------------------------------------------
 -- Ratings: pure functions of the valid result log
@@ -362,6 +360,9 @@ CREATE TABLE quick_rating_log (
     sigma_before  double precision NOT NULL,
     mu_after      double precision NOT NULL,
     sigma_after   double precision NOT NULL,
+    -- The bot's totals with this game, so that a recomputation can start anywhere in the log.
+    games         integer NOT NULL,
+    eliminations  integer NOT NULL,
     PRIMARY KEY (ladder_id, seq, seat),
     FOREIGN KEY (ladder_id, seq) REFERENCES games (ladder_id, seq)
 );
@@ -587,11 +588,38 @@ CREATE INDEX connection_log_age ON connection_log USING brin (connected_at);
 -- Operations
 -- ---------------------------------------------------------------------------------------------
 
--- Commands from the web tier to the arena process, announced with NOTIFY arena_commands.
+-- Work for the jobs process. A job is enqueued in the transaction that causes it, so neither exists
+-- without the other. kind and key name the work, of which one row is enough while it waits. Whoever
+-- asks for the same work again sets requested_at: if it is running already it runs once more, because
+-- it may have read too early. A finished job is deleted; a failed one waits for run_at and is tried
+-- again. One process at a time runs jobs (it holds an advisory lock), so a started_at found at its
+-- start is a leftover of a crash.
+CREATE TABLE jobs (
+    id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kind          text NOT NULL,
+    key           text NOT NULL,
+    payload       jsonb NOT NULL DEFAULT '{}',
+    requested_at  timestamptz NOT NULL DEFAULT now(),
+    run_at        timestamptz NOT NULL DEFAULT now(),
+    started_at    timestamptz,
+    attempts      integer NOT NULL DEFAULT 0,
+    last_error    text,
+    UNIQUE (kind, key)
+);
+CREATE INDEX jobs_due ON jobs (run_at, id) WHERE started_at IS NULL;
+
+-- When each periodic job last succeeded: what decides that it is due, and what the alarm for a job
+-- that silently stopped reads.
+CREATE TABLE schedules (
+    name          text PRIMARY KEY,
+    succeeded_at  timestamptz NOT NULL
+);
+
+-- Commands from the web tier to the arena process, which looks for them every second.
 CREATE TABLE arena_commands (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     kind        text NOT NULL CHECK (kind IN
-                    ('disqualify', 'drop_bot', 'drain', 'resume', 'reload_settings',
+                    ('disqualify', 'drop_bot', 'refresh_bot', 'drain', 'resume', 'reload_settings',
                      'refresh_histories')),
     payload     jsonb NOT NULL DEFAULT '{}',
     issued_by   bigint REFERENCES accounts,
@@ -657,7 +685,7 @@ CREATE TABLE webhooks (
     id                    bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     account_id            bigint NOT NULL REFERENCES accounts ON DELETE CASCADE,
     url                   text NOT NULL CHECK (url ~ '^https://'),
-    -- Signing secret, encrypted with the application key.
+    -- Signing secret, sealed with the public key of the jobs process, which alone can open it.
     secret_ciphertext     bytea NOT NULL,
     kinds                 text[] NOT NULL,
     created_at            timestamptz NOT NULL DEFAULT now(),

@@ -1,12 +1,12 @@
-// Executes db/schema.sql and db/grants.sql in an in-process PostgreSQL, so the check needs no
+// Applies db/migrations and db/grants.sql in an in-process PostgreSQL, so the check needs no
 // running server, and proves the boundaries between processes that the design relies on.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 
 const sql = (name) => readFileSync(new URL(`../db/${name}`, import.meta.url), 'utf8');
 const db = new PGlite({ extensions: { pg_trgm } });
-await db.exec(sql('schema.sql'));
+for (const name of readdirSync(new URL('../db/migrations/', import.meta.url)).sort()) await db.exec(sql(`migrations/${name}`));
 await db.exec(sql('grants.sql'));
 // Every deploy applies the grants again.
 await db.exec(sql('grants.sql'));
@@ -70,6 +70,12 @@ const cases = [
   ['jobs', `DELETE FROM api_tokens WHERE expires_at < now()`, null],
   ['jobs', `INSERT INTO listing_reviews (bot_id, house_z) VALUES (1, -5)`, null],
   ['jobs', `SELECT id FROM ladders WHERE id = '2p' FOR UPDATE`, null],
+  // Whoever causes work can ask for it; only jobs sees and settles it.
+  ['arena', `INSERT INTO jobs (kind, key) VALUES ('publish', '1') ON CONFLICT DO NOTHING`, null],
+  ['web', `INSERT INTO jobs (kind, key) VALUES ('publish', '1') ON CONFLICT DO NOTHING`, null],
+  ['web', `SELECT payload FROM jobs`, DENIED],
+  ['arena', `DELETE FROM jobs`, DENIED],
+  ['jobs', `DELETE FROM jobs`, null],
 ];
 
 const failures = [];

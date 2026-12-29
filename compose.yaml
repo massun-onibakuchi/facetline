@@ -1,6 +1,6 @@
-# Backing services for local development: the same PostgreSQL major as production with
-# db/schema.sql and db/grants.sql loaded, and an S3-compatible store standing in for the buckets.
-# Start with `mise run dev`. The server, web app and house bots run from source against these.
+# Backing services for local development: the same PostgreSQL major as production, and an
+# S3-compatible store standing in for the buckets. Start with `mise run dev`, which also applies the
+# migrations. The server, web app and house bots run from source against these.
 name: gemgate-dev
 
 services:
@@ -14,8 +14,6 @@ services:
       - 127.0.0.1:5432:5432
     volumes:
       - postgres:/var/lib/postgresql
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/10-schema.sql:ro
-      - ./db/grants.sql:/docker-entrypoint-initdb.d/20-grants.sql:ro
     healthcheck:
       test: [CMD-SHELL, pg_isready --username gemgate --dbname gemgate]
       interval: 2s

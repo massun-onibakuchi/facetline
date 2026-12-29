@@ -91,8 +91,8 @@ type concealment struct {
 }
 
 // Bundle replays a finished game's record and returns its referee and its replay bundle. A record
-// that does not replay to its own result has no bundle.
-func Bundle(record engine.Record, gameID int64, startedAt time.Time) (*engine.Referee, []byte, error) {
+// that does not replay to its own result has no bundle. watch, if not nil, sees the steps as well.
+func Bundle(record engine.Record, gameID int64, startedAt time.Time, watch func([]engine.Step)) (*engine.Referee, []byte, error) {
 	b := append([]byte(nil), `{"format":"`+Format+`","game_id":`...)
 	b = strconv.AppendInt(b, gameID, 10)
 	b = append(b, `,"ruleset":"`...)
@@ -104,6 +104,9 @@ func Bundle(record engine.Record, gameID int64, startedAt time.Time) (*engine.Re
 	var hidden []concealment
 	r, err := engine.Restore(record, nil, func(r *engine.Referee) {
 		steps := r.Steps()
+		if watch != nil {
+			watch(steps)
+		}
 		if len(steps) == 0 {
 			opening := r.Position(0)
 			b = AppendPosition(b, &opening, startedAt)

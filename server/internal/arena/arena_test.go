@@ -1,0 +1,371 @@
+package arena
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"math/rand/v2"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/massun-onibakuchi/gemgate/engine"
+	"github.com/massun-onibakuchi/gemgate/server/internal/botclient"
+	"github.com/massun-onibakuchi/gemgate/server/internal/house"
+	"github.com/massun-onibakuchi/gemgate/server/internal/pgtest"
+	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+)
+
+// hall is an arena under test, which can be stopped and started again at the same addresses.
+type hall struct {
+	t       *testing.T
+	db      *pgtest.DB
+	owner   *pgxpool.Pool
+	journal string
+
+	arena         *Arena
+	stop          context.CancelFunc
+	stopped       chan struct{}
+	public, house *httptest.Server
+	mu            sync.Mutex // guards arena while it is replaced
+}
+
+// open starts an arena in which house bots fill up a table at once. set changes further settings, as
+// pairs of names and JSON values.
+func open(t *testing.T, set ...string) *hall {
+	h := &hall{t: t, db: pgtest.Open(t), journal: t.TempDir()}
+	h.owner = h.db.As("")
+	set = append([]string{"match_house_after_s", "0", "calibration_per_day", "0"}, set...)
+	for i := 0; i < len(set); i += 2 {
+		h.exec(`INSERT INTO settings_changes (key, value, announced_at, effective_at) VALUES ($1, $2, now() - interval '1 hour', now() - interval '1 hour')`,
+			set[i], json.RawMessage(set[i+1]))
+	}
+	entrance := func(house bool) *httptest.Server {
+		return httptest.NewServer(handler(func() *Arena { h.mu.Lock(); defer h.mu.Unlock(); return h.arena }, house))
+	}
+	h.start()
+	h.public, h.house = entrance(false), entrance(true)
+	t.Cleanup(func() {
+		h.halt()
+		h.public.Close()
+		h.house.Close()
+	})
+	return h
+}
+
+func (h *hall) start() {
+	h.t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	a, err := New(ctx, Config{
+		DB: h.db.As("arena"), JournalDir: h.journal, PublicURL: "https://gemgate.test", DataURL: "https://data.gemgate.test",
+		Registry: prometheus.NewRegistry(),
+	})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.mu.Lock()
+	h.arena, h.stop, h.stopped = a, cancel, make(chan struct{})
+	h.mu.Unlock()
+	go func() { a.Run(); close(h.stopped) }()
+}
+
+func (h *hall) halt() {
+	h.stop()
+	<-h.stopped
+}
+
+func (h *hall) url(s *httptest.Server) string {
+	return "ws" + strings.TrimPrefix(s.URL, "http") + wire.Path
+}
+
+// bot registers a bot of a new account and returns its token.
+func (h *hall) bot(name, ladder string, validated bool) string {
+	h.t.Helper()
+	token := "ggb_" + name
+	hash := sha256.Sum256([]byte(token))
+	var since *time.Time
+	status := "pending"
+	if validated {
+		now := time.Now().Add(-time.Hour)
+		since, status = &now, "active"
+	}
+	_, err := h.owner.Exec(context.Background(), `
+		WITH owner AS (
+			INSERT INTO accounts (github_id, github_id_hmac, login, login_key, github_created_at)
+			VALUES (hashtext($1), $2, $1, $1, now() - interval '1 year') RETURNING id)
+		INSERT INTO bots (account_id, ladder_id, name, name_key, token_hash, status, validated_at)
+		SELECT id, $3, $1, $1, $2, $4::bot_status, $5 FROM owner`, name, hash[:], ladder, status, since)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return token
+}
+
+// houseBots connects the staircase.
+func (h *hall) houseBots() {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { house.Run(ctx, h.url(h.house), pgtest.HouseKey, 4); close(done) }()
+	h.t.Cleanup(func() { cancel(); <-done })
+}
+
+func (h *hall) query(sql string, args ...any) (n int) {
+	h.t.Helper()
+	if err := h.owner.QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		h.t.Fatal(err)
+	}
+	return n
+}
+
+func (h *hall) exec(sql string, args ...any) {
+	h.t.Helper()
+	if _, err := h.owner.Exec(context.Background(), sql, args...); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// eventually waits for a query to return at least want.
+func (h *hall) eventually(want int, sql string, args ...any) {
+	h.t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for h.query(sql, args...) < want {
+		if time.Now().After(deadline) {
+			h.t.Fatalf("%s: still %d, want %d", sql, h.query(sql, args...), want)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func anyMove(_ context.Context, p *wire.Position) engine.Move {
+	return p.Legal[rand.IntN(len(p.Legal))]
+}
+
+func TestPracticeValidatesABot(t *testing.T) {
+	h := open(t)
+	h.houseBots()
+	token := h.bot("newcomer", "3p", false)
+	var end wire.GameEnd
+	err := botclient.Run(t.Context(), botclient.Config{
+		URL: h.url(h.public), Token: token, Practice: true, Games: 1, Decide: anyMove, Ended: func(e *wire.GameEnd) { end = *e },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end.GameID == 0 || len(end.Seats) != 3 || end.Seats[0].Quick != nil {
+		t.Errorf("game_end is %+v", end)
+	}
+	if h.query(`SELECT count(*) FROM bots WHERE name = 'newcomer' AND status = 'active' AND validated_at IS NOT NULL`) != 1 {
+		t.Error("a clean practice game did not validate the bot")
+	}
+	if n := h.query(`SELECT count(*) FROM jobs WHERE kind = 'publish' OR kind = 'notify'`); n != 2 {
+		t.Errorf("%d jobs, want one to publish and one to notify", n)
+	}
+	if n := h.query(`SELECT count(*) FROM quick_ratings WHERE last_seq IS NOT NULL`); n != 0 {
+		t.Errorf("a practice game rated %d bots", n)
+	}
+}
+
+func TestRankedGames(t *testing.T) {
+	h := open(t)
+	var players sync.WaitGroup
+	for _, name := range []string{"ann", "bob", "cat", "dan"} {
+		token := h.bot(name, "2p", true)
+		players.Go(func() {
+			if err := botclient.Run(t.Context(), botclient.Config{URL: h.url(h.public), Token: token, Games: 3, Decide: anyMove}); err != nil {
+				t.Error(name, err)
+			}
+		})
+	}
+	players.Wait()
+	h.eventually(6, `SELECT count(*) FROM games WHERE status = 'finished' AND mode = 'ranked'`)
+	if n := h.query(`SELECT count(*) FROM games WHERE status = 'finished'`); n > 7 {
+		t.Errorf("%d games for four bots with three games each", n)
+	}
+	// The log has no holes, every seat of it is rated, and each rating is what its last game left.
+	for what, sql := range map[string]string{
+		"holes in the log": `SELECT max(seq) - count(*) FROM games WHERE seq IS NOT NULL`,
+		"unrated seats":    `SELECT 2 * (SELECT count(*) FROM games WHERE seq IS NOT NULL) - count(*) FROM quick_rating_log`,
+		"wrong ratings": `SELECT count(*) FROM quick_ratings q JOIN quick_rating_log l ON l.bot_id = q.bot_id AND l.seq = q.last_seq
+			WHERE l.mu_after <> q.mu OR l.sigma_after <> q.sigma`,
+		"records missing": `SELECT count(*) FROM games g WHERE status = 'finished' AND NOT EXISTS (SELECT FROM record_spool r WHERE r.game_id = g.id)`,
+	} {
+		if n := h.query(sql); n != 0 {
+			t.Errorf("%s: %d", what, n)
+		}
+	}
+}
+
+// A restart in the middle of games loses nothing: the bots come back and play on.
+func TestRestart(t *testing.T) {
+	h := open(t)
+	var players sync.WaitGroup
+	for _, name := range []string{"ann", "bob"} {
+		token := h.bot(name, "2p", true)
+		players.Go(func() {
+			err := botclient.Run(t.Context(), botclient.Config{URL: h.url(h.public), Token: token, Games: 1,
+				Decide: func(ctx context.Context, p *wire.Position) engine.Move {
+					time.Sleep(20 * time.Millisecond)
+					return anyMove(ctx, p)
+				}})
+			if err != nil {
+				t.Error(name, err)
+			}
+		})
+	}
+	h.eventually(1, `SELECT count(*) FROM games WHERE status = 'live'`)
+	time.Sleep(500 * time.Millisecond)
+	for range 2 {
+		h.halt()
+		h.start()
+		time.Sleep(300 * time.Millisecond)
+	}
+	players.Wait()
+	if n := h.query(`SELECT count(*) FROM games WHERE status = 'finished' AND termination <> 'arena_end'`); n != 1 {
+		t.Errorf("%d games ran to their end", n)
+	}
+	if n := h.query(`SELECT count(*) FROM games WHERE status <> 'finished'`); n != 0 {
+		t.Errorf("%d games were lost", n)
+	}
+}
+
+// The database can go away while games run: they go on, and their results arrive later.
+func TestDatabaseOutage(t *testing.T) {
+	h := open(t)
+	var players sync.WaitGroup
+	over := make(chan struct{}, 2)
+	slowly := func(ctx context.Context, p *wire.Position) engine.Move {
+		time.Sleep(5 * time.Millisecond) // the game must not be over before the database is
+		return anyMove(ctx, p)
+	}
+	for _, name := range []string{"ann", "bob"} {
+		token := h.bot(name, "2p", true)
+		players.Go(func() {
+			botclient.Run(t.Context(), botclient.Config{URL: h.url(h.public), Token: token, Games: 1, Decide: slowly, Ended: func(*wire.GameEnd) { over <- struct{}{} }})
+		})
+	}
+	h.eventually(1, `SELECT count(*) FROM games WHERE status = 'live'`)
+	h.exec(`REVOKE UPDATE ON ladders FROM gemgate_arena`)
+	h.exec(`REVOKE UPDATE (next_seq) ON ladders FROM gemgate_arena`)
+	select {
+	case <-over:
+		t.Error("a game ended before its result was stored")
+	case <-time.After(3 * time.Second):
+	}
+	h.exec(`GRANT UPDATE (next_seq) ON ladders TO gemgate_arena`)
+	players.Wait()
+	if n := h.query(`SELECT count(*) FROM games WHERE status = 'finished'`); n != 1 {
+		t.Errorf("%d results", n)
+	}
+}
+
+// A bot that goes away in the middle of a game loses its seat after the grace period and has to wait;
+// the public status does not tell before the game is over.
+func TestElimination(t *testing.T) {
+	h := open(t, "disconnect_grace_ms", "300")
+	h.houseBots()
+	token := h.bot("quitter", "3p", true)
+	ctx, leave := context.WithCancel(t.Context())
+	moves := 0
+	botclient.Run(ctx, botclient.Config{URL: h.url(h.public), Token: token, Decide: func(ctx context.Context, p *wire.Position) engine.Move {
+		if moves++; moves == 3 {
+			leave()
+		}
+		return anyMove(ctx, p)
+	}})
+	h.eventually(1, `SELECT count(*) FROM bot_penalties p JOIN bots b ON b.id = p.bot_id WHERE b.name = 'quitter' AND p.until > now()`)
+	h.eventually(1, `SELECT count(*) FROM games WHERE status = 'finished'`)
+	var placement, order int
+	var reason string
+	err := h.owner.QueryRow(t.Context(), `
+		SELECT s.placement, s.elimination_order, s.elimination_reason::text FROM game_seats s JOIN bots b ON b.id = s.bot_id WHERE b.name = 'quitter'`).
+		Scan(&placement, &order, &reason)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if placement != 3 || order != 1 || reason != "disconnect" {
+		t.Errorf("place %d, order %d, reason %s", placement, order, reason)
+	}
+	if n := h.query(`SELECT count(*) FROM bot_penalties WHERE game_id IS NOT NULL`); n != 1 {
+		t.Errorf("%d penalties know their game", n)
+	}
+}
+
+// Whoever gets hold of a house bot's token cannot use it from outside.
+func TestEntrances(t *testing.T) {
+	h := open(t)
+	token := house.Token(pgtest.HouseKey, house.Staircase(2)[0].ID, "2p")
+	if err := botclient.Run(t.Context(), botclient.Config{URL: h.url(h.public), Token: token, Games: 1, Decide: anyMove}); err == nil {
+		t.Error("the public entrance let a house bot in")
+	}
+	if err := botclient.Run(t.Context(), botclient.Config{URL: h.url(h.house), Token: h.bot("ann", "2p", true), Games: 1, Decide: anyMove}); err == nil {
+		t.Error("the house entrance let a user's bot in")
+	}
+}
+
+func TestDisqualify(t *testing.T) {
+	h := open(t)
+	h.houseBots()
+	token := h.bot("cheat", "2p", true)
+	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
+	go botclient.Run(ctx, botclient.Config{URL: h.url(h.public), Token: token, Decide: func(ctx context.Context, p *wire.Position) engine.Move {
+		<-ctx.Done()
+		return p.Legal[0]
+	}})
+	h.eventually(1, `SELECT count(*) FROM games WHERE status = 'live' AND mode = 'ranked'`)
+	h.arena.mu.Lock()
+	var order struct {
+		GameID int64 `json:"game_id"`
+		Seat   int   `json:"seat"`
+	}
+	for id, g := range h.arena.games {
+		for i, s := range g.opening.Seats {
+			if s.Name == "cheat" {
+				order.GameID, order.Seat = id, i
+			}
+		}
+	}
+	h.arena.mu.Unlock()
+	payload, _ := json.Marshal(order)
+	h.exec(`INSERT INTO arena_commands (kind, payload) VALUES ('disqualify', $1)`, payload)
+	h.eventually(1, `SELECT count(*) FROM game_seats WHERE elimination_reason = 'disqualified' AND placement = 2`)
+	if n := h.query(`SELECT count(*) FROM bot_penalties`); n != 0 {
+		t.Errorf("%d automatic penalties for a decision of staff", n)
+	}
+}
+
+// When most owners lose their connection at once nobody is eliminated for it.
+func TestOutage(t *testing.T) {
+	h := open(t, "disconnect_grace_ms", "1500")
+	h.houseBots()
+	ctx, cut := context.WithCancel(t.Context())
+	defer cut()
+	slow := func(ctx context.Context, p *wire.Position) engine.Move {
+		time.Sleep(10 * time.Millisecond)
+		return anyMove(ctx, p)
+	}
+	var tokens []string
+	for _, name := range []string{"ann", "bob", "cat"} {
+		tokens = append(tokens, h.bot(name, "3p", true))
+		go botclient.Run(ctx, botclient.Config{URL: h.url(h.public), Token: tokens[len(tokens)-1], Decide: slow})
+	}
+	h.eventually(1, `SELECT count(*) FROM games WHERE status = 'live'`)
+	time.Sleep(300 * time.Millisecond)
+	cut()
+	time.Sleep(3 * time.Second)
+	var players sync.WaitGroup
+	for _, token := range tokens {
+		players.Go(func() {
+			botclient.Run(t.Context(), botclient.Config{URL: h.url(h.public), Token: token, Games: 1, Decide: slow})
+		})
+	}
+	players.Wait()
+	if n := h.query(`SELECT count(*) FROM game_seats WHERE elimination_order > 0`); n != 0 {
+		t.Errorf("%d seats were given up", n)
+	}
+}

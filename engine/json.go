@@ -39,6 +39,7 @@ func lookup[T ~uint8](names []string, text []byte, out *T) error {
 	return errUnknownName
 }
 
+// appendSmall appends a number that is usually below a hundred.
 func appendCounts(b []byte, counts []uint8) []byte {
 	b = append(b, '[')
 	for i, n := range counts {
