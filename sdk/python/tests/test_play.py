@@ -162,15 +162,18 @@ gemgate.run(Order())
 
 
 class Recorded:
-    """A link that remembers what is sent."""
+    """A link that brings the given messages, ends, and remembers what is sent."""
 
     binary = False
 
-    def __init__(self) -> None:
+    def __init__(self, *messages: dict[str, object]) -> None:
+        self.messages = list(messages)
         self.sent: list[dict[str, object]] = []
 
     def receive(self, timeout: float | None) -> str | bytes | None:
-        raise EOFError
+        if not self.messages:
+            raise EOFError
+        return json.dumps(self.messages.pop(0))
 
     def send(self, frame: str | bytes) -> None:
         self.sent.append(json.loads(frame))
@@ -197,6 +200,15 @@ def test_a_resumed_bot_asks_again() -> None:
     session.handle({"type": "notice", "code": "status_changed", "status": "active", "message": ""}, [])
     session.ask()
     assert len(link.sent) == 3
+
+
+def test_the_last_game_ends_the_session() -> None:
+    """The server may leave right after the last result. Taken for a lost connection, that means trying forever."""
+    end = {"type": "game_end", "game_id": 7, "result": {"placements": [1, 2]}, "urls": {"game": ""}}
+    session = Session(gemgate.Bot(), Recorded(end), "ranked", 1, 1)
+    session.playing = {7: 0}
+    session.serve()
+    assert session.done
 
 
 def test_both_forms_say_the_same() -> None:

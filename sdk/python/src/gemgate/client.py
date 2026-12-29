@@ -154,6 +154,8 @@ class Session:
             over = False
             while frame is not None:
                 self.read(frame, requests)
+                if self.done:
+                    return  # the other side may be gone by now, and that is no loss
                 try:
                     frame = self.link.receive(0)
                 except EOFError:

@@ -21,11 +21,21 @@ class Greedy(gemgate.Bot):
             card = CARDS[source]
             bonus = COLORS.index(card["bonus"])
             wanted = sum(1 for n in o["nobles"] if NOBLES[n]["requires"][bonus] > me["bonuses"][bonus])
-            value += 40 + 12 * card["prestige"] + 3 * wanted - 1.5 * me["bonuses"][bonus] - sum(move["pay"]) - 2 * move["pay"][5]
+            value += (
+                40
+                + 12 * card["prestige"]
+                + 3 * wanted
+                - 1.5 * me["bonuses"][bonus]
+                - sum(move["pay"])
+                - 2 * move["pay"][5]
+            )
             if me["prestige"] + card["prestige"] >= 15:
                 value += 1000
         elif "take" in move:
-            after: gemgate.Player = {**me, "tokens": [have + change for have, change in zip(me["tokens"], move["take"])]}
+            after: gemgate.Player = {
+                **me,
+                "tokens": [have + change for have, change in zip(me["tokens"], move["take"])],
+            }
             value += sum(move["take"])
             for card_id in [*o["market"], *(r["card"] for r in me["reserved"])]:
                 if card_id is not None:
@@ -46,7 +56,10 @@ class Greedy(gemgate.Bot):
         return max(request.legal, key=lambda move: self.value(move, o, me))
 
     def report(self, request: gemgate.Request, move: gemgate.Move) -> gemgate.Report:
-        strength = [math.exp((p["prestige"] + sum(p["bonuses"])) / 4) if not p["eliminated"] else 0 for p in request.observation["players"]]
+        strength = [
+            math.exp((p["prestige"] + sum(p["bonuses"])) / 4) if not p["eliminated"] else 0
+            for p in request.observation["players"]
+        ]
         return {"first_place": [round(s / sum(strength), 3) for s in strength]}
 
 
