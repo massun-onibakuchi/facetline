@@ -1,0 +1,54 @@
+"""Values every legal move by what it brings this turn, plays the best, and reports its guess of who wins."""
+
+import math
+
+import gemgate
+from gemgate import CARDS, COLORS, NOBLES
+
+
+def missing(cost: list[int], player: gemgate.Player) -> int:
+    """How many tokens a player still needs for a card. Gold stands in for any gem."""
+    short = sum(max(0, price - player["bonuses"][c] - player["tokens"][c]) for c, price in enumerate(cost))
+    return max(0, short - player["tokens"][5])
+
+
+class Greedy(gemgate.Bot):
+    def value(self, move: gemgate.Move, o: gemgate.Observation, me: gemgate.Player) -> float:
+        value = 0.0
+        if "buy" in move or "buy_reserved" in move:
+            source = o["market"][move["buy"]] if "buy" in move else me["reserved"][move["buy_reserved"]]["card"]
+            assert source is not None
+            card = CARDS[source]
+            bonus = COLORS.index(card["bonus"])
+            wanted = sum(1 for n in o["nobles"] if NOBLES[n]["requires"][bonus] > me["bonuses"][bonus])
+            value += 40 + 12 * card["prestige"] + 3 * wanted - 1.5 * me["bonuses"][bonus] - sum(move["pay"]) - 2 * move["pay"][5]
+            if me["prestige"] + card["prestige"] >= 15:
+                value += 1000
+        elif "take" in move:
+            after: gemgate.Player = {**me, "tokens": [have + change for have, change in zip(me["tokens"], move["take"])]}
+            value += sum(move["take"])
+            for card_id in [*o["market"], *(r["card"] for r in me["reserved"])]:
+                if card_id is not None:
+                    card = CARDS[card_id]
+                    closer = missing(card["cost"], me) - missing(card["cost"], after)
+                    value += closer * (1 + 1.5 * card["prestige"]) / (1 + missing(card["cost"], after))
+        elif "reserve" in move:
+            target = o["market"][move["reserve"]]
+            assert target is not None
+            value += CARDS[target]["prestige"] - missing(CARDS[target]["cost"], me) / 2 + (1 if o["bank"][5] else 0)
+        elif "noble" in move:
+            value += 1
+        return value
+
+    def decide(self, request: gemgate.Request) -> gemgate.Move:
+        o = request.observation
+        me = o["players"][request.seat]
+        return max(request.legal, key=lambda move: self.value(move, o, me))
+
+    def report(self, request: gemgate.Request, move: gemgate.Move) -> gemgate.Report:
+        strength = [math.exp((p["prestige"] + sum(p["bonuses"])) / 4) if not p["eliminated"] else 0 for p in request.observation["players"]]
+        return {"first_place": [round(s / sum(strength), 3) for s in strength]}
+
+
+if __name__ == "__main__":
+    gemgate.run(Greedy())
