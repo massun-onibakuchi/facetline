@@ -53,13 +53,11 @@ export function cardMarks(g: Ctx, p: Palette, c: CatalogCard): void {
   c.cost.forEach((n, i) => {
     if (n <= 0) return;
     const bg = p.gem[i]!;
-    roundRect(g, x, BAR + 5, 117, 100, 22); g.fillStyle = bg; g.fill();
+    roundRect(g, x, BAR + 5, 104, 100, 22); g.fillStyle = bg; g.fill();
     g.lineWidth = 3.5; g.strokeStyle = p.ivory; g.stroke();
-    g.fillStyle = p.ivory; g.beginPath(); g.arc(x + 29, BAR + 55, 24, 0, 6.283); g.fill();
-    drawGem(g, i, x + 29, BAR + 55, 18, p);
-    g.font = figures(94); g.textAlign = "center"; g.fillStyle = readableOn(bg, p);
-    g.fillText(String(n), x + 84, BAR + 89);
-    x += 120;
+    g.font = figures(112); g.textAlign = "center"; g.fillStyle = readableOn(bg, p);
+    g.fillText(String(n), x + 52, BAR + 95);
+    x += 116;
   });
 }
 
@@ -112,8 +110,7 @@ export function nobleMarks(g: Ctx, p: Palette, n: CatalogNoble): void {
   need.forEach(([i, c], k) => {
     const x = s / 2 + (k - (need.length - 1) / 2) * 73 - 35;
     roundRect(g, x, s - 88, 70, 67, 9); g.fillStyle = p.gem[i]!; g.fill(); g.lineWidth = 2; g.strokeStyle = p.ivory; g.stroke();
-    drawGem(g, i, x + 17, s - 54, 13, p);
-    g.font = figures(60); g.textAlign = "center"; g.fillStyle = readableOn(p.gem[i]!, p); g.fillText(String(c), x + 48, s - 33);
+    g.font = figures(74); g.textAlign = "center"; g.fillStyle = readableOn(p.gem[i]!, p); g.fillText(String(c), x + 35, s - 28);
   });
   g.save(); g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 6; g.shadowOffsetY = 2;
   g.beginPath(); g.arc(48, 48, 36, 0, 6.283); g.fillStyle = "#f0d078"; g.fill(); g.restore();

@@ -4,9 +4,10 @@
 	import { summarize } from "@gemgate/viewer";
 	import { percent, seconds } from "#lib/format.ts";
 	import { page } from "$app/state";
+	import Act from "./Act.svelte";
 	import Pip from "./Pip.svelte";
 	import { moveSummary } from "./moves.ts";
-	import { sentence, summary, text } from "./words.ts";
+	import { text } from "./words.ts";
 
 	let { st, catalog, players, named, onseek }: {
 		st: ViewerState;
@@ -31,10 +32,7 @@
 		const box = list.getBoundingClientRect(), at = row.getBoundingClientRect();
 		list.scrollTop += at.top - box.top - (box.height - at.height) / 2;
 	});
-	function candidate(move: Move): string {
-		const s = replay && shownReport ? moveSummary(move, replay.position(st.at).observation, shownReport.seat) : null;
-		return s ? summary(lang, s, catalog) : JSON.stringify(move);
-	}
+	const candidate = (move: Move) => (replay && shownReport ? moveSummary(move, replay.position(st.at).observation, shownReport.seat) : null);
 	const shownReport = $derived(st.marked && replay ? replay.report(st.at) : undefined);
 </script>
 
@@ -56,7 +54,7 @@
 							</td>
 							<td><span class="who"><Pip seat={row.seat} /><span class="clip name">{who(row.seat)}</span></span></td>
 							<td>
-								{sentence(lang, summarize(row, replay ? replay.revealed(row, st.view) : null), catalog)}
+								<Act parts={summarize(row, replay ? replay.revealed(row, st.view) : null)} {catalog} />
 								{#if row.kind === "forced"}<span class="badge">{text.now.auto}</span>{/if}
 								{#if row.standin}<span class="badge">{text.now.standin}</span>{/if}
 								{#if replay?.report(row.rev - 1)}<span class="badge" title={text.now.selfReported}>R</span>{/if}
@@ -72,7 +70,8 @@
 								{#if shownReport.candidates?.length}
 									<table class="table cands"><thead><tr><th>{text.now.candidates}</th><th class="num">{text.now.value}</th><th class="num">{text.now.visits}</th></tr></thead>
 										<tbody>{#each shownReport.candidates as c, i (i)}
-											<tr><td>{candidate(c.move)}</td><td class="num">{c.value ?? "–"}</td><td class="num">{c.visits ?? "–"}</td></tr>
+											{const s = $derived(candidate(c.move))}
+											<tr><td>{#if s}<Act parts={[s]} {catalog} />{:else}{JSON.stringify(c.move)}{/if}</td><td class="num">{c.value ?? "–"}</td><td class="num">{c.visits ?? "–"}</td></tr>
 										{/each}</tbody>
 									</table>
 								{/if}
@@ -88,7 +87,7 @@
 </div>
 
 <style>
-	.moves { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-height: 0; height: 100% }
+	.moves { container-type: inline-size; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-height: 0; height: 100% }
 	.list { overflow: auto; min-height: 0; max-height: 100%; border-top: 1px solid var(--color-divider); position: relative }
 	.pad { padding: 16px 0 }
 	table { table-layout: auto }
@@ -101,7 +100,11 @@
 	tr.quiet td { color: var(--color-secondary) }
 	.pick { min-width: 36px; min-height: 28px; font: inherit; color: inherit; font-variant-numeric: tabular-nums }
 	.who { display: inline-flex; align-items: center; gap: 8px; max-width: 14ch }
-	@media (max-width: 520px) { .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } td, th { padding-inline: 6px !important } }
+	@container (max-width: 420px) {
+		.who { max-width: 10ch; gap: 5px }
+		.pick { min-width: 24px }
+		td, th { padding-inline: 4px !important }
+	}
 	.detail { cursor: default; background: var(--color-selected) }
 	.detail td { height: auto !important; padding: 8px 12px 12px; display: table-cell }
 	.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 }

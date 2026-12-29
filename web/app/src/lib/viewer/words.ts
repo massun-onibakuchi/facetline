@@ -2,8 +2,9 @@ import type { Catalog, EliminationReason, Termination } from "@gemgate/client";
 import type { Summary, ViewerState } from "@gemgate/viewer";
 import { type Locale, words } from "#lib/text.ts";
 
+export const COLORS = ["white", "blue", "green", "red", "black", "gold"] as const;
 export const GEMS = {
-  en: ["white", "blue", "green", "red", "black", "gold"],
+  en: COLORS,
   ja: ["白", "青", "緑", "赤", "黒", "金"],
 } as const;
 
@@ -108,7 +109,7 @@ export function gemList(lang: Lang, gems: readonly number[]): string {
 export function cardWords(lang: Lang, catalog: Catalog | null, id: number | null, tier: number): string {
   const card = id === null ? undefined : catalog?.cards.find((c) => c.id === id);
   if (!card) return lang === "ja" ? `段${tier}のカード` : `a tier ${tier} card`;
-  const bonus = names(lang)[["white", "blue", "green", "red", "black"].indexOf(card.bonus)]!;
+  const bonus = names(lang)[COLORS.indexOf(card.bonus)]!;
   return lang === "ja" ? `段${card.tier}の${bonus}カード（${card.prestige}点）` : `a tier ${card.tier} ${bonus} card (${card.prestige} ${card.prestige === 1 ? "point" : "points"})`;
 }
 

@@ -169,7 +169,7 @@ This brief is the visual contract for Gemgate PRD VIEW-1 through VIEW-12, BOARD-
 - Reserve primary red for the active underline, live dot, playback progress and range marks. Use action red behind white button text. A single solid action should lead each region.
 - Use white for names, current ratings and scores. Use secondary for supporting values and muted for axes, handles and times. Divider separates content. Outline identifies interactive boundaries.
 - Pair gains and losses with explicit signs. Assign chart series in token order and retain each identity throughout a view. Label each line with its name or marker shape. Keep series colors independent of gem colors.
-- Show gem types in white, blue, green, red, black, gold order. Pair each color with a distinct symbol and localized name. Use dark ink on ivory, white and gold. Set counts on an opaque contrast plate over textured objects.
+- Show gem types in white, blue, green, red, black, gold order. Pair each color with a distinct symbol and localized name. Costs on cards and nobles and gems in the move list are the exception: a figure on the color alone, so that it can be large, with names in the details, tooltip and accessible name. Use dark ink on ivory, white and gold. Set counts on an opaque contrast plate over textured objects.
 - Meet WCAG 2.2 AA. Aim for at least 4.5:1 for regular text and 3:1 for large text and essential controls. A 2px focus ring with a 2px gap remains visible over the active state.
 
 ## Typography
