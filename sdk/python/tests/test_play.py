@@ -127,6 +127,40 @@ with open(__file__ + ".seen", "w") as seen:
     assert again[-1]["result"] == live[-1]["result"] and len(live) > 10
 
 
+def test_a_bot_goes_through_a_record_in_order(tmp_path: Path) -> None:
+    subprocess.run(
+        [GEMGATE, "local", "-policy", "greedy-v1", "-policy", "uniform-v1", "-games", "1", "-out", str(tmp_path)],
+        check=True,
+    )
+    messages = tmp_path / "messages.jsonl"
+    with messages.open("w") as file:
+        subprocess.run([GEMGATE, "replay", "-seat", "0", str(tmp_path / "000001.record.json")], stdout=file, check=True)
+    program = tmp_path / "order.py"
+    program.write_text(
+        """
+import gemgate
+
+class Order(gemgate.Bot):
+    seen = []
+    def game_start(self, game): self.seen.append("start")
+    def decide(self, request):
+        self.seen.append(request.decision)
+        return request.legal[0]
+    def game_end(self, game): self.seen.append("end"); print(*self.seen)
+
+gemgate.run(Order())
+"""
+    )
+    with messages.open() as file:
+        played = subprocess.run(
+            [sys.executable, str(program)], stdin=file, env={**os.environ, "GEMGATE_LINES": "1"}, capture_output=True, text=True, check=True
+        )  # fmt: skip
+    asked = [json.loads(line) for line in messages.read_text().splitlines()]
+    decisions = [str(m["decision"]) for m in asked if m["type"] == "request"]
+    assert played.stderr.split() == ["start", *decisions, "end"]
+    assert [json.loads(line)["decision"] for line in played.stdout.splitlines()] == [int(d) for d in decisions]
+
+
 class Recorded:
     """A link that remembers what is sent."""
 

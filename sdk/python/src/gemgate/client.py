@@ -151,11 +151,17 @@ class Session:
             # Whatever has arrived is read before anything is thought about, so that a batch is as large
             # as it can be and a ready check is answered in time.
             requests: list[Any] = []
+            over = False
             while frame is not None:
                 self.read(frame, requests)
-                frame = self.link.receive(0)
+                try:
+                    frame = self.link.receive(0)
+                except EOFError:
+                    frame, over = None, True
             if requests:
                 self.answer(requests)
+            if over:
+                raise EOFError
             if self.again is None:
                 self.ask()
 
@@ -166,6 +172,11 @@ class Session:
 
     def handle(self, message: dict[str, Any], requests: list[Any]) -> None:
         kind = message["type"]
+        if any(isinstance(r, Request) and r.game_id == message.get("game_id") for r in requests):
+            # The game goes on before it was answered: this is a record, or the answer comes too late. Either
+            # way the bot gets to see one thing after the other.
+            self.answer(requests)
+            requests.clear()
         if kind == "request":
             requests.append(
                 Request(
