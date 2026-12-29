@@ -23,8 +23,8 @@ This is a monorepo containing the core SDK packages, frontend and backend.
   requested.
 - **Engine ownership.** `engine/` (Go) is the game's source of truth: rules, legal actions,
   clocks, eliminations, placements, records and observations. Put rule changes there and
-  nowhere else. `extern/splendor-game` (C++) is the differential-test oracle and the house
-  bots' internal simulator, never a runtime dependency of the server.
+  nowhere else. `extern/splendor-game` (C++) is the differential-test oracle, never a
+  runtime dependency of the server.
 - **Small surfaces.** Modules are private by default, organized
   around one business capability. No test-only helpers on a public API.
 - **High Performance** Core logic implemented for lightning-fast state transitions and rollouts.

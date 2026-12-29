@@ -69,7 +69,6 @@ rounded:
   full: 999px
 motion:
   feedback: {duration: 120ms, timingFunction: ease-out}
-  move: {duration: 220ms, timingFunction: ease-in-out}
 components:
   arena-tile: {backgroundColor: "{colors.surface}", textColor: "{colors.text}", rounded: "{rounded.lg}", padding: "{spacing.lg}"}
   arena-score: {backgroundColor: "{colors.surface}", textColor: "{colors.text}", typography: "{typography.score}"}
@@ -198,7 +197,7 @@ Panels use a thin divider and restrained surface contrast. Use raised for menus 
 - Use a Three.js perspective camera looking down from the near edge. Start with 35° vertical field of view and a sightline 38° off the tabletop normal. Center the market, keep yaw close to zero and fit the entire board with a small safe margin. The near edge appears wider. Never crop the far nobles or the front stacks.
 - Build a low, beveled wooden rim around dark matte felt. Lay separate rounded card meshes flat with visible ivory edges. Give the three decks layered edges and height. Put the nobles along the far edge, decks to the left, three tiers of four market slots in the middle and six bank positions across the near edge. Leave empty slots visible.
 - Model each token as a short cylinder with a beveled rim and a colored faceted inset. Stack one object per available token. Keep the label legible at zero. Pair height with an exact count. Test overlap at maximum bank size. Give cards crisp point, bonus and cost marks over original or licensed art.
-- Light from upper left with warm diffuse key, soft neutral fill, subtle reflections and contact shadows. Preserve face readability across the whole scene. Avoid bloom, depth blur and glare. Use the same scene for live and replay.
+- Light from upper left with warm diffuse key, soft neutral fill, subtle reflections and contact shadows. Preserve face readability across the whole scene. Avoid bloom, depth blur and glare. In Cinematic a vignette may darken the edges of a close frame. Use the same scene for live and replay.
 - Keep seat information, clocks, chart and transport in front-facing HTML outside the camera transform. Anchor any projected labels to their mesh. A camera adjustment must reveal changing side faces, occlusion and parallax while labels remain upright.
 - Load Three.js separately from the shell. Reuse geometry, instance chips, cap pixel ratio and render on changes. Reduce shadow resolution before reducing legibility. Keep a semantic description synchronized. Use DOM/SVG board rendering only when WebGL is unavailable or its context is lost. Preserve the current decision and perspective on recovery.
 
@@ -208,7 +207,7 @@ Use the red angular G beside a white Gemgate wordmark. Use 8px controls, 12px pa
 
 ## Motion & Micro-interaction
 
-Use feedback timing on hover, focus and selection. A single forward step may animate a chip transfer or card replacement over 220ms. During scrubbing, apply the selected snapshot immediately and discard stale frames. Keep the camera steady. Respect reduced motion by eliminating camera travel, tweening and autoplay. Pause playback on a manual seek. Preserve focus, scroll position and selected rows across live updates.
+Use feedback timing on hover, focus and selection. A single forward step moves the pieces the way they would move: chips are lifted, tumble along a ballistic arc, bounce and settle on their stack, cards flex, turn over and slide to rest, a noble glides away. An ordinary step settles within 0.4 to 1.0 seconds and ends in exactly the position after it. During scrubbing, apply the selected snapshot immediately and discard stale frames. Keep the camera steady by default. A viewer may switch on Cinematic: then the camera leads, it is in place before the action begins, the action plays slightly slower inside a composed frame, and the last frame is held for the next step before the camera returns. Compose with a longer lens, a level horizon and under 10 degrees of yaw, put the moving piece near a third with room to move into, and never film a frame in which nothing happens. Above double speed the wide view stays. Respect reduced motion by eliminating camera travel, tweening and autoplay. Pause playback on a manual seek. Preserve focus, scroll position and selected rows across live updates.
 
 ## Voice & Content Strategy
 

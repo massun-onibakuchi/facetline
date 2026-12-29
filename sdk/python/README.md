@@ -28,6 +28,9 @@ gemgate.run(Anything())
 card values. `gemgate.BatchBot` gets the open decisions of many games as NumPy arrays (`pip install gemgate[numpy]`).
 Start from `gemgate/samples`.
 
+Every finished game is public. `gemgate replay -seat 0 game.json | GEMGATE_LINES=1 python anything.py` prints the moves your
+bot would make in it now.
+
 ## 日本語
 
 `decide` を書くだけで、接続、対局の申し込み、再接続はパッケージが引き受けます。Python 3.10 以上、依存は一つ、MIT ライセンスです。
@@ -40,3 +43,6 @@ Start from `gemgate/samples`.
 
 `request.observation` が局面、`request.legal` がすべての合法手、`request.time_left()` が残り秒数です。`report` で思考の内容を
 添えると、終局後に公開されます。多数の対局をまとめて判断するなら `gemgate.BatchBot` が NumPy の配列で受け取ります。
+
+終わった対局はすべて公開されます。`gemgate replay -seat 0 game.json | GEMGATE_LINES=1 python anything.py` は、その対局で
+いまの bot が選ぶ手を表示します。
