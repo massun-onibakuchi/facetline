@@ -265,7 +265,9 @@ class Session:
     def wait(self, until: str | None, otherwise: float = 0) -> None:
         """Asks for games again at the given time."""
         if until is not None:
-            at = datetime.fromisoformat(until.replace("Z", "+00:00"))
+            at = datetime.fromisoformat(
+                re.sub(r"(\.\d+)?Z$", "+00:00", until)
+            )  # Python 3.10 reads few kinds of fractions
             otherwise = (at - datetime.now(timezone.utc)).total_seconds() + 1
         if otherwise > 0:
             self.again = time.monotonic() + otherwise
