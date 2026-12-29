@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -122,6 +123,9 @@ func (v visit) Message(m *wire.Incoming, at time.Time) {
 		slog.Warn("a message could not be read", "player", v.name)
 		h.mu.Lock()
 		game := h.games[m.Act.GameID]
+		if game == nil {
+			game = v.only()
+		}
 		h.mu.Unlock()
 		if game != nil {
 			game.table.Unreadable(v.link, at)
@@ -129,6 +133,20 @@ func (v visit) Message(m *wire.Incoming, at time.Time) {
 			v.link.Send(wire.JSON, wire.Encode(&wire.Notice{Type: "notice", Code: "unreadable", Message: "A message could not be read."}), nil)
 		}
 	}
+}
+
+// only returns the game the guest plays, if it is a single one: that is what an unreadable message must
+// have been about.
+func (g *guest) only() (one *match) {
+	for _, m := range g.hall.games {
+		if slices.Contains(m.Players, g.index) {
+			if one != nil {
+				return nil
+			}
+			one = m
+		}
+	}
+	return one
 }
 
 // check tries once whether the bot answers a ready_check. No table waits for the answer here, but in

@@ -46,8 +46,6 @@ class Batch:
 class BatchBot:
     """Override `decide`. Ask for several games at once where the server allows it: `run(bot, at_once=64)`."""
 
-    updates = False
-
     def decide(self, batch: Batch) -> Array:
         """Returns for every decision the index of the chosen one among its own legal moves."""
         raise NotImplementedError
@@ -57,10 +55,6 @@ class BatchBot:
     def game_end(self, game: GameEnd) -> None: ...
 
     def eliminated(self, message: dict[str, Any]) -> None: ...
-
-    def ack(self, ack: dict[str, Any]) -> None: ...
-
-    def update(self, update: dict[str, Any]) -> None: ...
 
 
 class BatchSession(Session):

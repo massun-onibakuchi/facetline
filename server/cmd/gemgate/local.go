@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/massun-onibakuchi/gemgate/engine"
 	"github.com/massun-onibakuchi/gemgate/server/internal/house"
@@ -27,7 +28,7 @@ Plays a series of games between bots, with the arena's rules, clocks and protoco
 many games as there are seats uses the same cards, with every player in every seat.
 
   gemgate local -bot 'mine=python bot.py' -policy greedy-v1 -games 200
-  gemgate local -bot 'new=./bot' -bot 'old=./bot-old' -at-once 8
+  gemgate local -bot 'new=./bot' -bot 'old="./my bots/old" --depth 4' -at-once 8
   gemgate local -remote mine -policy uniform-v1       then connect with the token "mine"
 
 Flags:
@@ -54,11 +55,14 @@ func runLocal(ctx context.Context, args []string) error {
 	}
 	f.Func("bot", "a player: `name=command` runs a program that reads and writes lines", func(value string) error {
 		name, command, ok := strings.Cut(value, "=")
-		words := strings.Fields(command)
-		if !ok || len(words) == 0 {
+		parts, err := words(command)
+		if err != nil {
+			return err
+		}
+		if !ok || len(parts) == 0 {
 			return errors.New("want name=command")
 		}
-		return add(local.Player{Name: name, Command: words})
+		return add(local.Player{Name: name, Command: parts})
 	})
 	f.Func("remote", "a player that connects by itself, with its `name` as the token", func(name string) error {
 		return add(local.Player{Name: name})
@@ -120,12 +124,51 @@ func runLocal(ctx context.Context, args []string) error {
 	return errors.Join(err, failed)
 }
 
+// words splits a command at its spaces, except those within quotes. A backslash is a letter like any
+// other: Windows has them in its paths.
+func words(command string) (all []string, err error) {
+	var word strings.Builder
+	var quote rune
+	inside := false
+	for _, r := range command {
+		switch {
+		case quote != 0 && r == quote:
+			quote = 0
+		case quote == 0 && (r == '"' || r == '\''):
+			quote, inside = r, true
+		case quote == 0 && unicode.IsSpace(r):
+			if inside {
+				all = append(all, word.String())
+				word.Reset()
+			}
+			inside = false
+		default:
+			word.WriteRune(r)
+			inside = true
+		}
+	}
+	if quote != 0 {
+		return nil, fmt.Errorf("the command %q has a quote that does not end", command)
+	}
+	if inside {
+		all = append(all, word.String())
+	}
+	return all, nil
+}
+
 func save(dir string, g *local.Game) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	record := g.Referee.Record()
-	facts := fmt.Appendf(nil, `{"game_id":%d,"started_at":%q}`, g.Number, g.StartedAt.UTC().Format(time.RFC3339Nano))
+	facts := fmt.Appendf(nil, `{"game_id":%d,"mode":"practice","started_at":%q,"seats":[`, g.Number, g.StartedAt.UTC().Format(time.RFC3339Nano))
+	for i, player := range g.Players {
+		if i > 0 {
+			facts = append(facts, ',')
+		}
+		facts = fmt.Appendf(facts, `{"bot":%d}`, player+1)
+	}
+	facts = append(facts, "]}"...)
 	name := filepath.Join(dir, fmt.Sprintf("%06d", g.Number))
 	if err := os.WriteFile(name+".record.json", record.AppendJSON(nil, facts), 0o644); err != nil {
 		return err

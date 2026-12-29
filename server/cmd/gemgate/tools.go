@@ -43,8 +43,14 @@ func runCatalog(_ context.Context, args []string) error {
 func runReplay(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("replay", flag.ContinueOnError)
 	bundle := f.Bool("bundle", false, "write the replay bundle to standard output")
+	seat := f.Int("seat", -1, "write what the seat was told, a message per line; the first seat is 0")
 	f.Usage = func() {
-		fmt.Fprintln(os.Stderr, "Usage: gemgate replay [-bundle] <file, URL, or - for standard input>")
+		fmt.Fprint(os.Stderr, `Usage: gemgate replay [-bundle | -seat n] <file, URL, or - for standard input>
+
+Checks a record and prints its result. With -seat a bot can go through a game again as if it were
+played: GEMGATE_LINES=1 python bot.py < messages.jsonl prints the moves it would make now.
+
+`)
 		f.PrintDefaults()
 	}
 	if err := parse(f, args); err != nil {
@@ -64,11 +70,21 @@ func runReplay(ctx context.Context, args []string) error {
 	}
 	var facts struct {
 		Arena struct {
-			GameID    int64     `json:"game_id"`
+			replay.Facts
 			StartedAt time.Time `json:"started_at"`
 		} `json:"arena"`
 	}
 	if err := json.Unmarshal(text, &facts); err != nil {
+		return err
+	}
+	if *seat >= 0 {
+		if rules, ok := engine.LookupRuleset(record.Ruleset); ok && *seat >= rules.Seats {
+			return fmt.Errorf("the game had no seat %d", *seat)
+		}
+		messages, err := replay.Messages(record, facts.Arena.Facts, uint8(*seat))
+		if err == nil {
+			_, err = os.Stdout.Write(messages)
+		}
 		return err
 	}
 	ref, steps, err := replay.Bundle(record, facts.Arena.GameID, facts.Arena.StartedAt, nil)
@@ -82,10 +98,10 @@ func runReplay(ctx context.Context, args []string) error {
 	result := ref.Result()
 	fmt.Printf("%s: %d decisions, %d turns, ended by %s\n", record.Ruleset, ref.Decisions(), ref.Turns(), result.Termination)
 	for seat, place := range result.Placements {
-		fmt.Printf("seat %d: place %d, %d points, %d cards\n", seat+1, place, result.Prestige[seat], result.Purchased[seat])
+		fmt.Printf("seat %d: place %d, %d points, %d cards\n", seat, place, result.Prestige[seat], result.Purchased[seat])
 	}
 	for _, e := range ref.Eliminations() {
-		fmt.Printf("seat %d left at decision %d: %s\n", e.Seat+1, e.Decision, e.Reason)
+		fmt.Printf("seat %d left at decision %d: %s\n", e.Seat, e.Decision, e.Reason)
 	}
 	return nil
 }

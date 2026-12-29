@@ -13,6 +13,7 @@ import pytest
 import gemgate
 from gemgate import layout
 from gemgate.batch import _binary
+from gemgate.client import Session
 
 GEMGATE = os.environ.get("GEMGATE", "gemgate")
 SAMPLES = ["anything:Anything", "greedy:Greedy", "batched:Batched"]
@@ -67,6 +68,101 @@ def test_a_failing_bot_still_answers(tmp_path: Path) -> None:
     local = subprocess.run(command, capture_output=True, text=True, timeout=60, check=False)
     assert local.returncode == 0 and "2 of 2 games" in local.stderr, local.stderr
     assert "ZeroDivisionError" in local.stderr
+
+
+def test_a_program_gets_every_ending_and_no_token(tmp_path: Path) -> None:
+    program = tmp_path / "my bot.py"
+    program.write_text(
+        """
+import os
+import gemgate
+from gemgate.samples.anything import Anything
+
+class Counting(Anything):
+    def game_end(self, game):
+        with open(__file__ + ".seen", "a") as file:
+            file.write(f"{game['type']} {'GEMGATE_TOKEN' in os.environ}\\n")
+
+gemgate.run(Counting())
+"""
+    )
+    command = [GEMGATE, "local", "-bot", f"bot='{sys.executable}' '{program}'", "-policy", "uniform-v1", "-games", "3"]
+    subprocess.run(command, env={**os.environ, "GEMGATE_TOKEN": "secret"}, timeout=60, check=True)
+    assert Path(f"{program}.seen").read_text() == "game_end False\n" * 3
+
+
+def test_a_record_tells_what_the_seat_was_told(tmp_path: Path) -> None:
+    program = tmp_path / "raw.py"
+    program.write_text(
+        """
+import json, sys
+
+with open(__file__ + ".seen", "w") as seen:
+    for line in sys.stdin:
+        message = json.loads(line)
+        answer = {}
+        if message["type"] == "hello":
+            answer = {"type": "ready", "mode": "practice"}
+        elif message["type"] == "ready_check":
+            answer = {"type": "ready_ack", "check": message["check"]}
+        elif message["type"] in ("game_start", "request", "game_end"):
+            print(line.strip(), file=seen, flush=True)
+        if message["type"] == "request":
+            answer = {"type": "act", "game_id": message["game_id"], "decision": message["decision"], "move": message["legal"][-1]}
+        if answer:
+            print(json.dumps(answer), flush=True)
+"""
+    )
+    subprocess.run(
+        [GEMGATE, "local", "-bot", f"bot='{sys.executable}' '{program}'", "-policy", "greedy-v1", "-games", "1", "-out", str(tmp_path)],
+        timeout=60, check=True,
+    )  # fmt: skip
+    live = [json.loads(line) for line in Path(f"{program}.seen").read_text().splitlines()]
+    replayed = subprocess.run(
+        [GEMGATE, "replay", "-seat", str(live[0]["seat"]), str(tmp_path / "000001.record.json")], capture_output=True, text=True, check=True
+    )  # fmt: skip
+    again = [json.loads(line) for line in replayed.stdout.splitlines()]
+    del live[0]["opponents"]  # a record holds no names
+    assert again[:-1] == live[:-1]
+    assert again[-1]["result"] == live[-1]["result"] and len(live) > 10
+
+
+class Recorded:
+    """A link that remembers what is sent."""
+
+    binary = False
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, object]] = []
+
+    def receive(self, timeout: float | None) -> str | bytes | None:
+        raise EOFError
+
+    def send(self, frame: str | bytes) -> None:
+        self.sent.append(json.loads(frame))
+
+
+def test_a_resumed_bot_asks_again() -> None:
+    link = Recorded()
+    session = Session(gemgate.Bot(), link, "ranked", None, 1)
+    session.limit = 1
+    session.ask()
+    session.ask()
+    assert len(link.sent) == 1
+    session.handle({"type": "notice", "code": "status_changed", "status": "paused", "message": ""}, [])
+    session.ask()
+    refusal = {
+        "type": "notice",
+        "code": "queue_refused",
+        "reason": "cooldown",
+        "message": "",
+        "until": "2099-01-01T00:00:00.12345Z",
+    }
+    session.handle(refusal, [])
+    assert len(link.sent) == 2 and session.again is not None
+    session.handle({"type": "notice", "code": "status_changed", "status": "active", "message": ""}, [])
+    session.ask()
+    assert len(link.sent) == 3
 
 
 def test_both_forms_say_the_same() -> None:

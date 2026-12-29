@@ -7,6 +7,7 @@ import logging
 import os
 import queue
 import random
+import re
 import sys
 import threading
 import time
@@ -129,6 +130,7 @@ class Session:
         self, bot: Any, link: Link, mode: Literal["ranked", "practice"], games: int | None, at_once: int
     ) -> None:
         self.bot, self.link, self.mode, self.left, self.at_once = bot, link, mode, games, at_once
+        self.updates = isinstance(bot, Bot) and bot.updates
         self.playing: dict[int, int | None] = {}  # games in progress, and this bot's seat in them
         self.asked = 0
         self.unproven = False  # ranked play first needs a practice game
@@ -174,7 +176,8 @@ class Session:
         elif kind == "ack":
             if not message["accepted"]:
                 log.warning("move refused in game %s: %s", message["game_id"], message["error"])
-            self.bot.ack(message)
+            if isinstance(self.bot, Bot):
+                self.bot.ack(message)
         elif kind == "update":
             self.bot.update(message)
         elif kind == "ready_check":
@@ -225,7 +228,7 @@ class Session:
                 "mode": "practice" if practice else "ranked",
                 "count": free,
                 "wire": wire,
-                "updates": self.bot.updates,
+                "updates": self.updates,
             }
         )
 
@@ -248,6 +251,9 @@ class Session:
 
     def notice(self, notice: dict[str, Any]) -> None:
         log.info("%s", notice["message"])
+        if notice["code"] == "status_changed":
+            # A bot that was paused or suspended has lost its place in the queue. Asking again keeps one it still has.
+            self.asked, self.again = 0, None
         if notice["code"] != "queue_refused":
             return
         self.asked = 0

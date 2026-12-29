@@ -32,8 +32,9 @@ description: |
   `update` carries the events since the previous one, and an event states the change it makes:
   folding the events over the opening position gives every later position without knowing the
   rules. A bot may keep its own state that way, as MJAI bots do, or read the full `observation`
-  that comes with every request and keep none. `gemgate replay` prints a finished game's record
-  as the messages one seat received, so a log and a live game feed a bot the same way.
+  that comes with every request and keep none. `gemgate replay -seat 0` prints a finished game's
+  record as the game_start, requests and game_end that the seat received, so a log and a live game
+  feed a bot the same way.
 
   Queue. A `ready` stands until its games start, the connection closes or a ready_check goes
   unanswered; a later `ready` replaces one that still waits. A bot leaves the queue by closing its
@@ -524,7 +525,7 @@ $defs:
             minimum: 1
           message_bytes: {type: integer}
           messages_per_second:
-            description: Per game the bot is playing.
+            description: Per game the bot is playing. The answer to a request does not count, however fast it comes.
             type: integer
           ready_check_ms: {type: integer}
           disconnect_grace_ms: {type: integer}

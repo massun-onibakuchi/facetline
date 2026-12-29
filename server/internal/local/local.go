@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -87,7 +88,8 @@ func New(ctx context.Context, config Config) (*Hall, error) {
 	return h, nil
 }
 
-// Run plays the series. It returns when that is over, when ctx ends, or when a program fails.
+// Run plays the series. It returns when that is over and everybody knows, when ctx ends, or when a
+// program fails.
 func (h *Hall) Run() error {
 	ctx, cancel := context.WithCancel(h.ctx)
 	var programs sync.WaitGroup
@@ -100,6 +102,13 @@ func (h *Hall) Run() error {
 			s := newSparring(g, *p.Policy, h.config.Seed+uint64(i)+1)
 			g.link, g.wanted, g.options = s, h.config.Games, table.Options{Form: wire.Binary}
 		case p.Command != nil:
+			time.AfterFunc(5*time.Second, func() {
+				h.mu.Lock()
+				defer h.mu.Unlock()
+				if !g.checked && h.failure == nil {
+					slog.Warn(`waiting for the program to ask for games with {"type":"ready"}`, "player", p.Name)
+				}
+			})
 			programs.Go(func() {
 				if err := g.program(ctx, p.Command); ctx.Err() == nil {
 					h.fail(fmt.Errorf("%s ended: %w", p.Name, err))
@@ -107,6 +116,33 @@ func (h *Hall) Run() error {
 			})
 		}
 	}
+	if err := h.play(); err != nil {
+		return err
+	}
+	h.farewell()
+	return nil
+}
+
+// farewell lets the players read to the end, and gives them a moment to leave by themselves.
+func (h *Hall) farewell() {
+	away := func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return !slices.ContainsFunc(h.guests, func(g *guest) bool { _, ours := g.link.(*sparring); return g.link != nil && !ours })
+	}
+	h.mu.Lock()
+	for _, g := range h.guests {
+		if l, ok := g.link.(interface{ Finish() }); ok {
+			l.Finish()
+		}
+	}
+	h.mu.Unlock()
+	for until := time.Now().Add(2 * time.Second); !away() && time.Now().Before(until); {
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func (h *Hall) play() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for number := int64(1); number <= int64(h.config.Games); number++ {
@@ -225,11 +261,12 @@ func (m *match) Finished(t *table.Table) {
 		})
 	}
 	go func() {
+		t.Close(wire.Encode(&end))
+		<-t.Done() // so everybody's last message is on its way
 		m.hall.mu.Lock()
 		delete(m.hall.games, m.Number)
 		m.hall.config.Finished(&m.Game)
 		m.hall.changed.Broadcast()
 		m.hall.mu.Unlock()
-		t.Close(wire.Encode(&end))
 	}()
 }
