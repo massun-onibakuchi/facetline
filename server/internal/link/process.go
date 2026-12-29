@@ -110,7 +110,7 @@ func (p *Process) Lines(visit func(line []byte, at time.Time)) error {
 	late := time.AfterFunc(2*time.Second, func() { p.tree.kill(p.command) })
 	err := p.command.Wait()
 	late.Stop()
-	p.tree.ended()
+	p.tree.ended(p.command)
 	if reason := p.reason.Load(); reason != nil {
 		return *reason
 	}

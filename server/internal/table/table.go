@@ -4,6 +4,7 @@
 package table
 
 import (
+	"slices"
 	"time"
 
 	"github.com/massun-onibakuchi/gemgate/engine"
@@ -166,7 +167,9 @@ func (t *Table) Run(links []Link, held bool) {
 					more = false
 				}
 			}
-			t.expire(time.Now())
+			if !t.ended {
+				t.expire(time.Now())
+			}
 		}
 	}
 }
@@ -433,6 +436,17 @@ func (t *Table) act(link Link, act wire.Act, at time.Time) {
 func (t *Table) Attach(seats []uint8, link Link) {
 	t.post(func() {
 		now := time.Now()
+		if !slices.ContainsFunc(seats, func(i uint8) bool { return !t.ref.Eliminated(i) }) {
+			// The last of them was given up while the link was on its way here.
+			for _, e := range t.ref.Eliminations() {
+				if e.Seat == seats[0] {
+					link.Send(wire.JSON, wire.Encode(&wire.Eliminated{
+						Type: "eliminated", GameID: t.config.GameID, Seat: e.Seat, Reason: e.Reason, Decision: e.Decision,
+					}), nil)
+				}
+			}
+			return
+		}
 		for _, i := range seats {
 			if t.ref.Eliminated(i) {
 				continue

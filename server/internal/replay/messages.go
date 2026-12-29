@@ -2,6 +2,7 @@ package replay
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 
 	"github.com/massun-onibakuchi/gemgate/engine"
@@ -55,6 +56,9 @@ func Messages(record engine.Record, facts Facts, seat uint8) ([]byte, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	if !r.Over() {
+		return nil, errors.New("replay: the record ends in the middle of the game")
 	}
 	if !gone {
 		end := wire.GameEnd{Type: "game_end", GameID: facts.GameID, Result: json.RawMessage(engine.AppendResultJSON(nil, r.Result(), r.Eliminations()))}

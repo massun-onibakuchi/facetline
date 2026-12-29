@@ -265,9 +265,10 @@ func (s *Server) finishSignIn(w http.ResponseWriter, r *http.Request) error {
 	fmt.Fprint(h, user.ID)
 	var account int64
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		// On GitHub a login is one person's at a time. Whoever is still down under it here has given it up.
+		// On GitHub a login is one person's at a time. Whoever is still down under it here has given it up, and
+		// goes by a name that nobody can have there.
 		if _, err := tx.Exec(ctx, `
-			UPDATE accounts SET login = 'github-' || github_id, login_key = 'github-' || github_id
+			UPDATE accounts SET login = 'github:' || github_id, login_key = 'github:' || github_id
 			WHERE login_key = $1 AND github_id <> $2`, names.Key(user.Login), user.ID); err != nil {
 			return err
 		}

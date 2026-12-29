@@ -789,12 +789,17 @@ func (s *Server) createReport(r *http.Request, q *query, v *visitor) (any, error
 		return nil, refuse(http.StatusBadRequest, "bad_body", "Say whom or what the report is about, why, and what happened.")
 	}
 	const mostPerDay = 20
-	tag, err := s.db.Exec(ctx, `
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := lock(ctx, tx, v.id); err != nil {
+			return err
+		}
+		return changed(tx.Exec(ctx, `
 		INSERT INTO user_reports (reporter_account_id, target_kind, target_id, category, body)
 		SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT FROM `+target+` id = $3)
 			AND (SELECT count(*) FROM user_reports WHERE reporter_account_id = $1 AND created_at > now() - interval '1 day') < $6`,
-		v.id, report.Target.Kind, report.Target.ID, report.Category, report.Body, mostPerDay)
-	if err := changed(tag, err); err != nil {
+			v.id, report.Target.Kind, report.Target.ID, report.Category, report.Body, mostPerDay))
+	})
+	if err != nil {
 		return nil, err
 	}
 	return answer{status: http.StatusAccepted}, nil

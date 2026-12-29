@@ -295,9 +295,29 @@ func (a *Arena) loadMeetings(ctx context.Context) error {
 // reloadRecords reads again what games count for and against the bots, after games were voided.
 func (a *Arena) reloadRecords(ctx context.Context) error {
 	a.mu.Lock()
-	idle := map[*bot]*profile{}
 	for _, b := range a.bots {
-		if b.outdated = true; b.busy == 0 {
+		b.outdated = true
+	}
+	a.mu.Unlock()
+	return a.catchUp(ctx)
+}
+
+// catchUp reads what is outdated about the bots that sit in no game: the database does not know yet
+// what a game in progress counts for, not even against a bot that has been eliminated from it.
+func (a *Arena) catchUp(ctx context.Context) error {
+	playing := func() map[int64]bool {
+		all := map[int64]bool{}
+		for _, g := range a.games {
+			for _, s := range g.opening.Seats {
+				all[s.Bot] = true
+			}
+		}
+		return all
+	}
+	a.mu.Lock()
+	idle, busy := map[*bot]*profile{}, playing()
+	for _, b := range a.bots {
+		if b.outdated && b.busy == 0 && !busy[b.id] {
 			idle[b] = b.profile
 		}
 	}
@@ -308,7 +328,7 @@ func (a *Arena) reloadRecords(ctx context.Context) error {
 			return err
 		}
 		a.mu.Lock()
-		if b.busy == 0 { // else its game comes first, and then this once more
+		if b.busy == 0 && !playing()[b.id] { // else its game comes first, and then this once more
 			b.record.Dropped, b.record.Revalidations, b.meetings, b.outdated = record.Dropped, record.Revalidations, meetings, false
 		}
 		a.mu.Unlock()

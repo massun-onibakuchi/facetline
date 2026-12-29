@@ -235,6 +235,33 @@ func TestMoveJustInTime(t *testing.T) {
 	}
 }
 
+// A table that was told to stop gives nobody up any more, even if a deadline passed before it got to that.
+func TestStopAtTheDeadline(t *testing.T) {
+	f := start(t, 2, engine.TimeControl{InitialMS: 60}, Options{})
+	f.peers[0].next("request")
+	busy := make(chan struct{})
+	f.post(func() { <-busy })
+	f.Stop()
+	time.Sleep(100 * time.Millisecond)
+	close(busy)
+	<-f.Done()
+	if len(f.eliminations) > 0 {
+		t.Error("a seat was given up after the stop")
+	}
+}
+
+// A bot whose seat was given up while it was connecting is told so.
+func TestReconnectAfterElimination(t *testing.T) {
+	f := start(t, 3, hour, Options{})
+	f.Forfeit(1, engine.Disqualified)
+	<-f.eliminations
+	back := newPeer(t)
+	f.Attach([]uint8{1}, back)
+	if m := back.next("eliminated"); m["reason"] != "disqualified" {
+		t.Errorf("got %v", m)
+	}
+}
+
 // While the arena is at fault nobody is eliminated for being away and no time passes; what the open
 // decision used since the bot was last heard of is given back.
 func TestHold(t *testing.T) {

@@ -270,6 +270,7 @@ func (g *game) Eliminated(_ *table.Table, e engine.Elimination, at time.Time) *t
 	}
 	p := b.record.Drop(at)
 	g.costs = append(g.costs, penalty{s.Bot, p})
+	a.punish(b, p)
 	return &p.Until
 }
 
@@ -299,12 +300,8 @@ func (g *game) Changed(_ *table.Table, c *table.Change) {
 		g.arena.metrics.journalErrors.Inc()
 		slog.Error("journal not written", "game", g.opening.GameID, "error", err)
 	}
-	if len(costs) > 0 {
-		g.arena.mu.Lock()
-		for _, p := range costs {
-			g.arena.punish(g.arena.bots[p.Bot], p.Penalty)
-		}
-		g.arena.mu.Unlock()
+	for _, p := range costs {
+		g.arena.savePenalty(p.Bot, p.Penalty)
 	}
 	if g.opening.Mode == practice {
 		return
@@ -360,10 +357,32 @@ func (g *game) Finished(t *table.Table) {
 		a.metrics.finishing.Observe(time.Since(started).Seconds())
 		a.metrics.finished.WithLabelValues(g.opening.Ladder, g.opening.Mode).Inc()
 		g.journal.remove()
-		a.dismiss(g, o, seats)
 		a.feed.Finish(g.opening.GameID)
+		// A bot that connects right now either is handed the game before its last message, or never hears
+		// of it.
+		for _, b := range a.sitters(g) {
+			b.serial.Lock()
+			defer b.serial.Unlock()
+		}
+		a.dismiss(g, o, seats)
 		t.Close(gameEnd(o, seats, ref.Eliminations(), a.config.PublicURL, a.config.DataURL))
 	})
+}
+
+// sitters lists the bots of a game once each, in the order in which their serial locks are taken.
+func (a *Arena) sitters(g *game) []*bot {
+	ids := make([]int64, len(g.opening.Seats))
+	for i, s := range g.opening.Seats {
+		ids[i] = s.Bot
+	}
+	slices.Sort(ids)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var all []*bot
+	for _, id := range slices.Compact(ids) {
+		all = append(all, a.bots[id])
+	}
+	return all
 }
 
 // dismiss frees the bots of a stored game and remembers what it changed about them.
@@ -371,6 +390,9 @@ func (a *Arena) dismiss(g *game, o *outcome, seats []settled) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	delete(a.games, g.opening.GameID)
+	for _, p := range g.penalties { // stored with the game
+		a.bots[p.Bot].saved(p.Penalty)
+	}
 	for i, s := range g.opening.Seats {
 		b := a.bots[s.Bot]
 		delete(b.games, g.opening.GameID)
@@ -388,9 +410,9 @@ func (a *Arena) dismiss(g *game, o *outcome, seats []settled) {
 			b.record.Validated()
 			a.later(func(ctx context.Context) { a.refresh(ctx, s.Bot) })
 		}
-		if b.outdated && b.busy == 0 {
+		if b.outdated {
 			a.later(func(ctx context.Context) {
-				if err := a.reloadRecords(ctx); err != nil {
+				if err := a.catchUp(ctx); err != nil {
 					slog.Warn("histories not read again", "error", err)
 				}
 			})

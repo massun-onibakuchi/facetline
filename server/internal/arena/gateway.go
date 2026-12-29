@@ -102,6 +102,10 @@ func (a *Arena) admit(e Entrance, w http.ResponseWriter, r *http.Request) {
 			slog.Warn("connection not logged", "bot", p.id, "error", err)
 		}
 		s.log <- id
+		// The token may have been revoked since it was looked up, by an order that found no link to close.
+		if now, err := a.store.byToken(ctx, &quick, hash[:]); errors.Is(err, pgx.ErrNoRows) || err == nil && now.gone {
+			l.Close(wire.CloseRevoked, "token revoked, bot retired or account banned")
+		}
 	})
 	l.Serve(s)
 }

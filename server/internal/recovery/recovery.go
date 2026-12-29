@@ -82,9 +82,17 @@ func Import(ctx context.Context, db *pgxpool.Pool, public, private Store) (*Outc
 			return nil, err
 		}
 	}
+	// In the order of each log, and across the ladders about in that of the ids, so that a run that
+	// breaks off leaves no hole further back than the next one looks.
 	slices.SortFunc(s.games, func(a, b *arena.Published) int {
 		return cmp.Or(cmp.Compare(a.Ladder, b.Ladder), cmp.Compare(a.Seq, b.Seq))
 	})
+	reached, turn := map[string]int64{}, map[*arena.Published]int64{}
+	for _, g := range s.games {
+		reached[g.Ladder] = max(reached[g.Ladder], g.GameID)
+		turn[g] = reached[g.Ladder]
+	}
+	slices.SortStableFunc(s.games, func(a, b *arena.Published) int { return cmp.Compare(turn[a], turn[b]) })
 	o := &Outcome{Lost: map[int64]error{}}
 	for _, g := range s.games {
 		switch err := arena.Import(ctx, db, g); {

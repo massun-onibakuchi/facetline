@@ -19,7 +19,12 @@ func (t *tree) started(command *exec.Cmd) (err error) {
 	limits := windows.JOBOBJECT_EXTENDED_LIMIT_INFORMATION{
 		BasicLimitInformation: windows.JOBOBJECT_BASIC_LIMIT_INFORMATION{LimitFlags: windows.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE},
 	}
-	if _, err := windows.SetInformationJobObject(t.job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
+	defer func() {
+		if err != nil {
+			windows.CloseHandle(t.job)
+		}
+	}()
+	if _, err = windows.SetInformationJobObject(t.job, windows.JobObjectExtendedLimitInformation, uintptr(unsafe.Pointer(&limits)), uint32(unsafe.Sizeof(limits))); err != nil {
 		return err
 	}
 	process, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(command.Process.Pid))
@@ -32,4 +37,4 @@ func (t *tree) started(command *exec.Cmd) (err error) {
 
 func (t *tree) kill(*exec.Cmd) { windows.TerminateJobObject(t.job, 1) }
 
-func (t *tree) ended() { windows.CloseHandle(t.job) }
+func (t *tree) ended(*exec.Cmd) { windows.CloseHandle(t.job) }

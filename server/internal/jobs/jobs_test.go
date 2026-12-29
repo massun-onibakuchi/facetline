@@ -424,6 +424,11 @@ func TestArchiveWaits(t *testing.T) {
 	}
 	o.exec(`UPDATE jobs SET run_at = now()`)
 	o.work("publish")
+	o.exec(`INSERT INTO games (ladder_id, ruleset_id, mode, seats, initial_ms, increment_ms, started_at) VALUES ('2p', 'gemgate-splendor-2p-v1', 'ranked', 2, 1, 1, $1)`, yesterday)
+	if n := archive(); n != 1 {
+		t.Errorf("%d days were archived while a game that began yesterday goes on", n)
+	}
+	o.exec(`UPDATE games SET status = 'aborted', void_kind = 'fault', voided_at = now() WHERE status = 'live'`)
 	if n := archive(); n != 2 {
 		t.Errorf("%d of 2 days were archived", n)
 	}

@@ -51,6 +51,7 @@ type job struct {
 	kind, key string
 	payload   json.RawMessage
 	requested time.Time
+	started   time.Time // which claim of the row this is
 	attempts  int
 }
 
@@ -200,8 +201,8 @@ func (w *Worker) claim(ctx context.Context, kinds []string) (*job, error) {
 		UPDATE jobs SET started_at = now(), attempts = attempts + 1
 		WHERE id = (SELECT id FROM jobs WHERE started_at IS NULL AND run_at <= now() AND kind = ANY($1)
 			ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
-		RETURNING id, kind, key, payload, requested_at, attempts`, kinds).
-		Scan(&j.id, &j.kind, &j.key, &j.payload, &j.requested, &j.attempts)
+		RETURNING id, kind, key, payload, requested_at, started_at, attempts`, kinds).
+		Scan(&j.id, &j.kind, &j.key, &j.payload, &j.requested, &j.started, &j.attempts)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -240,9 +241,9 @@ func (w *Worker) do(ctx context.Context, j *job, f func(context.Context, *job) e
 						return err
 					}
 				}
-				tag, err := tx.Exec(ctx, `DELETE FROM jobs WHERE id = $1 AND requested_at = $2`, j.id, j.requested)
+				tag, err := tx.Exec(ctx, `DELETE FROM jobs WHERE id = $1 AND started_at = $2 AND requested_at = $3`, j.id, j.started, j.requested)
 				if err == nil && tag.RowsAffected() == 0 {
-					_, err = tx.Exec(ctx, `UPDATE jobs SET started_at = NULL, attempts = 0, run_at = now() WHERE id = $1`, j.id)
+					_, err = tx.Exec(ctx, `UPDATE jobs SET started_at = NULL, attempts = 0, run_at = now() WHERE id = $1 AND started_at = $2`, j.id, j.started)
 				}
 				return err
 			})
@@ -251,7 +252,7 @@ func (w *Worker) do(ctx context.Context, j *job, f func(context.Context, *job) e
 		w.done.WithLabelValues(j.kind, "given_up").Inc()
 		slog.Error("job given up", "kind", j.kind, "key", j.key, "error", err)
 		settle = func(ctx context.Context) error {
-			_, err := w.db.Exec(ctx, `DELETE FROM jobs WHERE id = $1`, j.id)
+			_, err := w.db.Exec(ctx, `DELETE FROM jobs WHERE id = $1 AND started_at = $2`, j.id, j.started)
 			return err
 		}
 	default:
@@ -259,8 +260,8 @@ func (w *Worker) do(ctx context.Context, j *job, f func(context.Context, *job) e
 		wait, reason := min(time.Hour, 5*time.Second<<min(j.attempts-1, 10)), err.Error()
 		slog.Error("job failed", "kind", j.kind, "key", j.key, "attempt", j.attempts, "again_in", wait.String(), "error", err)
 		settle = func(ctx context.Context) error {
-			_, err := w.db.Exec(ctx, `UPDATE jobs SET started_at = NULL, run_at = now() + $2::interval, last_error = left($3, 1000) WHERE id = $1`,
-				j.id, wait, reason)
+			_, err := w.db.Exec(ctx, `UPDATE jobs SET started_at = NULL, run_at = now() + $2::interval, last_error = left($3, 1000) WHERE id = $1 AND started_at = $4`,
+				j.id, wait, reason, j.started)
 			return err
 		}
 	}

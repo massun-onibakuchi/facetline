@@ -298,6 +298,7 @@ func (a *Arena) conclude(c *check) {
 		a.metrics.missedChecks.Inc()
 		if p, penal := b.record.Miss(now); penal {
 			a.punish(b, p)
+			a.savePenalty(b.id, p)
 		}
 	}
 	if !complete {
@@ -338,20 +339,37 @@ func (b *bot) giveSeatBack() {
 	b.wait.left++
 }
 
-// punish stores a penalty in the background. Arena.mu is held.
+// punish applies a penalty, which savePenalty then has to store. Arena.mu is held.
 func (a *Arena) punish(b *bot, p conduct.Penalty) {
 	a.metrics.penalties.WithLabelValues(string(p.Kind)).Inc()
 	b.unsaved = append(b.unsaved, p)
 	b.adopt(b.profile)
-	id := b.id
+}
+
+// savePenalty stores a penalty in the background, unless the result of its game does it first.
+func (a *Arena) savePenalty(bot int64, p conduct.Penalty) {
 	a.later(func(ctx context.Context) {
-		if retry(ctx, "penalty", func(ctx context.Context) error { return a.store.penalize(ctx, id, p) }) != nil {
-			return
-		}
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		b.unsaved = slices.DeleteFunc(b.unsaved, func(u conduct.Penalty) bool { return u == p })
+		retry(ctx, "penalty", func(ctx context.Context) error {
+			a.mu.Lock()
+			due := slices.Contains(a.bots[bot].unsaved, p)
+			a.mu.Unlock()
+			if !due {
+				return nil
+			}
+			if err := a.store.penalize(ctx, bot, p); err != nil {
+				return err
+			}
+			a.mu.Lock()
+			defer a.mu.Unlock()
+			a.bots[bot].saved(p)
+			return nil
+		})
 	})
+}
+
+// saved notes that the database knows a penalty.
+func (b *bot) saved(p conduct.Penalty) {
+	b.unsaved = slices.DeleteFunc(b.unsaved, func(u conduct.Penalty) bool { return u == p })
 }
 
 // practice seats every bot that waits for a practice game, as far as there is room.

@@ -16,4 +16,5 @@ func (tree) started(*exec.Cmd) error { return nil }
 
 func (tree) kill(command *exec.Cmd) { syscall.Kill(-command.Process.Pid, syscall.SIGKILL) }
 
-func (tree) ended() {}
+// ended ends what a program that has ended by itself has left behind.
+func (t tree) ended(command *exec.Cmd) { t.kill(command) }
