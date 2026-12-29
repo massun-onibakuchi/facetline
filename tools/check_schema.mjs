@@ -22,7 +22,7 @@ await db.exec(`
            ('2p', 'r', 'ranked', 'finished', 2, 120000, 3000, now(), 'target_score', 60, 50, 2),
            ('2p', 'r', 'practice', 'finished', 2, 120000, 3000, now(), 'target_score', 60, 50, NULL);
   UPDATE games SET void_kind = 'violation', voided_at = now(), quick_excluded = true WHERE seq = 2;
-  INSERT INTO quick_rating_log VALUES ('2p', 1, 0, 1, 1500, 350, 1510, 340);`);
+  INSERT INTO quick_rating_log VALUES ('2p', 1, 0, 1, 1500, 350, 1510, 340, 1, 0);`);
 
 const DENIED = '42501';
 const KEPT = '23001';
@@ -73,6 +73,7 @@ const cases = [
   // Whoever causes work can ask for it; only jobs sees and settles it.
   ['arena', `INSERT INTO jobs (kind, key) VALUES ('publish', '1') ON CONFLICT DO NOTHING`, null],
   ['web', `INSERT INTO jobs (kind, key) VALUES ('publish', '1') ON CONFLICT DO NOTHING`, null],
+  ['web', `INSERT INTO jobs (kind, key) VALUES ('publish', '1') ON CONFLICT (kind, key) DO UPDATE SET requested_at = now()`, null],
   ['web', `SELECT payload FROM jobs`, DENIED],
   ['arena', `DELETE FROM jobs`, DENIED],
   ['jobs', `DELETE FROM jobs`, null],

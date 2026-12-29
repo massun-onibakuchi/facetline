@@ -5,7 +5,7 @@ name: gemgate-dev
 
 services:
   postgres:
-    image: postgres:19
+    image: docker.io/library/postgres:19
     environment:
       POSTGRES_USER: gemgate
       POSTGRES_PASSWORD: gemgate
@@ -21,13 +21,13 @@ services:
       retries: 30
 
   buckets:
-    image: busybox:1.37
+    image: docker.io/library/busybox:1.37
     command: [mkdir, -p, /data/gemgate-public, /data/gemgate-private]
     volumes:
       - objects:/data
 
   objects:
-    image: versity/versitygw:v1.12.0
+    image: docker.io/versity/versitygw:v1.12.0
     depends_on:
       buckets:
         condition: service_completed_successfully
