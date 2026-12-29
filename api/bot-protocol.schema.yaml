@@ -859,10 +859,12 @@ $defs:
 
   Notice:
     description: |
-      Out-of-band information. Safe to ignore. `queue_refused`: the `ready` was dropped; send it
+      Out-of-band information; no game depends on it. `queue_refused`: the `ready` was dropped; send it
       again, not before `until` if that is present. `queue_held`: the `ready` stands but no table
       forms for now. Both say why in `reason`. `unreadable`: a message that names no game could not
       be read; a bot that sits in exactly one game gets a `malformed` ack for that game instead.
+      `status_changed`: a bot that was paused or suspended has lost its place in the queue, and sends
+      `ready` again once it is active.
     type: object
     required: [type, code, message]
     properties:
