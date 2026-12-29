@@ -21,8 +21,10 @@ type Process struct {
 	seen    atomic.Int64
 }
 
-// StartProcess runs a program. Its standard error goes to ours.
+// StartProcess runs a program. Its standard error goes to ours. GEMGATE_LINES tells a program that
+// can also connect by itself that it has been started to read and write lines.
 func StartProcess(command *exec.Cmd) (*Process, error) {
+	command.Env = append(command.Environ(), "GEMGATE_LINES=1")
 	in, err := command.StdinPipe()
 	if err != nil {
 		return nil, err

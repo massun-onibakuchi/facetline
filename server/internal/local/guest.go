@@ -100,6 +100,10 @@ func (v visit) Message(m *wire.Incoming, at time.Time) {
 		ack := wire.Ack{GameID: m.Act.GameID, Decision: m.Act.Decision, Status: engine.GameOver}
 		v.link.Send(wire.JSON, wire.AppendAck(nil, wire.JSON, &ack), nil)
 	case wire.KindReady:
+		if _, lines := v.link.(*link.Process); lines && m.Ready.Form == wire.Binary {
+			h.fail(fmt.Errorf(`%s asks for "wire": "binary", which lines cannot carry`, v.name))
+			return
+		}
 		h.mu.Lock()
 		first := !v.checked
 		v.checked = true
