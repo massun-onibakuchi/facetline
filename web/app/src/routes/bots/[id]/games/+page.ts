@@ -31,10 +31,12 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
   const termination = ends.find((t) => t === url.searchParams.get("termination"));
   const opponentClass = (["house", "general"] as const).find((c) => c === url.searchParams.get("class"));
   const eliminated = url.searchParams.get("eliminated");
-  const trail = trailOf(url);
+  // A cursor holds for the query it came with, and a period ends now: a list keeps the moment it began.
+  const [start, ...trail] = trailOf(url);
+  const began = start && /^\d{13}$/.test(start) ? Number(start) : Date.now();
   const opponent = ids(url, "opponent"), owner = ids(url, "opponent_owner");
   const dayFrom = url.searchParams.get("from"), dayTo = url.searchParams.get("to");
-  const from = range === "custom" ? startOf(dayFrom) : range === "all" ? undefined : periodStart(range).toISOString();
+  const from = range === "custom" ? startOf(dayFrom) : range === "all" ? undefined : periodStart(range, new Date(began)).toISOString();
   const to = range === "custom" ? startOf(dayTo, 1) : undefined;
   const filters = {
     range, from: dayFrom ?? "", to: dayTo ?? "", sort, order, termination, opponentClass, opponent, owner,
@@ -59,5 +61,5 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
       return orFail(Promise.reject(problem));
     }),
   ]);
-  return { filters, chips, listing, trail, size: SIZE };
+  return { filters, chips, listing, trail, began, size: SIZE };
 };

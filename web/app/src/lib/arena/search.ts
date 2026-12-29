@@ -71,6 +71,9 @@ export const change = (s: Search, by: Partial<Search>): Search => {
 
 export const active = (s: Search): boolean => address(s) !== "/replays";
 
+/** The end of a UTC day: the API takes the first moment that is no longer meant. */
+const after = (date: string): string => new Date(Date.parse(date) + 86_400_000).toISOString();
+
 export function query(s: Search) {
   return {
     ladder: s.ladder ?? undefined,
@@ -78,7 +81,7 @@ export function query(s: Search) {
     owner: s.owners,
     q: s.q || undefined,
     from: s.from ? `${s.from}T00:00:00Z` : undefined,
-    to: s.to ? `${s.to}T23:59:59Z` : undefined,
+    to: s.to ? after(s.to) : undefined,
     termination: s.end ?? undefined,
     placement: s.place ?? undefined,
     highlight: s.highlight ?? undefined,

@@ -2,14 +2,14 @@
 	import type { Viewer, ViewerState } from "@gemgate/viewer";
 	import { SPEEDS } from "@gemgate/viewer";
 	import { page } from "$app/state";
-	import { text } from "./words.ts";
+	import { text, turnOf } from "./words.ts";
 
 	let { viewer, st, dense = false }: { viewer: Viewer; st: ViewerState; dense?: boolean } = $props();
 	const live = $derived(st.mode !== "replay");
 	const span = $derived(Math.max(st.last - st.first, 1));
 	const lastDecision = $derived(st.replay ? Math.max(st.replay.decisions - 1, 0) : 0);
 	const counter = $derived(
-		live ? text.now.turn(st.position?.observation.turn ?? 0)
+		live ? turnOf(st)
 			: st.marked ? (st.marked.decision !== null ? text.now.counter(st.marked.decision, lastDecision) : text.now.automatic)
 				: st.at === 0 ? text.now.atStart : text.now.atEnd,
 	);

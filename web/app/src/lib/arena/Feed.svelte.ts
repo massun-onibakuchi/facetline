@@ -3,6 +3,9 @@ import { type Filter, fits, query } from "./filter.ts";
 
 const byNewest = (a: Game, b: Game): number => b.id - a.id;
 
+/** How many tables a page that stays open keeps. Beyond, it reads the newest ones again and lets go of the rest. */
+const MOST = 100;
+
 /**
  * The tables of the grid and what is news to them. A change to a table that is on the grid is shown at
  * once and in place. A table that joins, or leaves, waits while the reader is looking at the grid,
@@ -19,6 +22,8 @@ export class Feed {
   /** Whether the reader leaves the grid alone: at the top of the page, with no focus or pointer in it. */
   calm = true;
   private leaving = new Set<number>();
+  /** There is more news than is worth keeping. */
+  private behind = false;
   /** Counts the grids shown, so that an answer for an earlier one is dropped. */
   generation = 0;
 
@@ -29,6 +34,7 @@ export class Feed {
     this.activity = arena.activity;
     this.waiting = [];
     this.leaving.clear();
+    this.behind = false;
     this.generation++;
   }
 
@@ -46,10 +52,14 @@ export class Feed {
     if (i >= 0) {
       const had = this.tiles[i]!;
       if (had.decision !== game.decision || had.status !== game.status || had.turn !== game.turn) this.tiles = this.tiles.with(i, game);
-      if (game.status !== "aborted" && fits(game, this.filter)) this.leaving.delete(game.id);
+      // What a name matches only the server knows, and it does not change.
+      if (game.status !== "aborted" && (this.filter.q || fits(game, this.filter))) this.leaving.delete(game.id);
       else this.leaving.add(game.id);
-    } else if (fits(game, this.filter) && !(this.next !== null && game.id < this.tiles[this.tiles.length - 1]!.id)) {
-      this.waiting = [...this.waiting.filter((w) => w.id !== game.id), game];
+    } else if (!fits(game, this.filter)) {
+      if (this.waiting.some((w) => w.id === game.id)) this.waiting = this.waiting.filter((w) => w.id !== game.id);
+    } else if (!(this.next !== null && game.id < this.tiles[this.tiles.length - 1]!.id)) {
+      if (this.waiting.length < MOST) this.waiting = [...this.waiting.filter((w) => w.id !== game.id), game];
+      else this.behind = true;
     }
     if (this.calm) this.release();
   };
@@ -63,10 +73,17 @@ export class Feed {
 
   counts = (activity: LadderCounts[]): void => { this.activity = activity; };
 
+  /** Shows the newest tables afresh. */
+  private async renew(): Promise<void> {
+    const at = this.generation;
+    const arena = await read(fetch, "/v1/arena", { query: { ...query(this.filter), limit: MOST } }).catch(() => null);
+    if (arena && at === this.generation) this.load(arena, this.filter);
+  }
+
   /** Reads the grid again, after a stretch without updates, and brings every table up to date. */
   async refresh(): Promise<void> {
     const at = this.generation;
-    const limit = Math.min(100, Math.max(30, this.tiles.length));
+    const limit = Math.min(MOST, Math.max(30, this.tiles.length));
     const arena = await read(fetch, "/v1/arena", { query: { ...query(this.filter), limit } }).catch(() => null);
     if (!arena || at !== this.generation) return;
     const found = new Set(arena.tiles.map((t) => t.id));
@@ -82,6 +99,7 @@ export class Feed {
   }
 
   release = (): void => {
+    if (this.behind || this.tiles.length + this.waiting.length > MOST + 30) return void this.renew();
     if (!this.waiting.length && !this.leaving.size) return;
     const all = new Map<number, Game>();
     for (const game of [...this.tiles, ...this.waiting]) if (!this.leaving.has(game.id)) all.set(game.id, game);

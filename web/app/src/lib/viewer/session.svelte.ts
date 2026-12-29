@@ -63,8 +63,8 @@ export class Session {
     const game = this.game;
     try {
       if (game.status === "aborted") { this.failure = "gone"; return; }
+      if (this.#source === "mine" && !game.published) { this.#waitPractice(query); return; }
       if (game.status === "live") {
-        if (this.#source === "mine") { this.#waitPractice(query); return; }
         this.#watch(game, query);
         void this.#loadCatalog(game.ruleset, null);
         return;
@@ -98,6 +98,7 @@ export class Session {
     }
   }
 
+  /** The reader stays where they are, unless they came for a position that only the replay can show. */
   async #handOver(viewer: Viewer, query: Query): Promise<void> {
     const until = Date.now() + PUBLISH_WAIT;
     let detail = this.game;
@@ -111,7 +112,8 @@ export class Session {
     try {
       const replay = await this.#fetchReplay(detail);
       viewer.adopt(replay);
-      viewer.apply({ ...query, decision: null, rev: null, end: false });
+      if (query.decision !== null || query.rev !== null || query.end) viewer.apply(query);
+      else { viewer.setView(query.view); viewer.setTarget(query.target); }
       await this.#loadCatalog(detail.ruleset, replay.bundle.catalog_sha256, detail.files.replay);
     } catch (problem) {
       if (!this.#aborter.signal.aborted) this.failure = "replay";
@@ -119,12 +121,12 @@ export class Session {
     }
   }
 
-  /** A practice game that is still being played is not streamed: it is asked about until it is over. */
+  /** A practice game is not streamed: it is asked about until its files exist. */
   #waitPractice(query: Query): void {
     const poll = setInterval(async () => {
       try {
         const detail = await read(fetch, "/v1/me/games/{game_id}", { params: { game_id: this.#id } });
-        if (detail.status === "live") return;
+        if (detail.status === "live" || detail.status === "finished" && !detail.published) return;
         clearInterval(poll);
         this.game = detail;
         this.failure = null;

@@ -1,5 +1,5 @@
 import type { Catalog, EliminationReason, Termination } from "@gemgate/client";
-import type { Summary } from "@gemgate/viewer";
+import type { Summary, ViewerState } from "@gemgate/viewer";
 import { type Locale, words } from "#lib/text.ts";
 
 export const GEMS = {
@@ -91,6 +91,12 @@ export const text = words(
     stillPlaying: "この練習対局は進行中です。終わるとここで開きます。",
   },
 );
+
+/** Which turn the shown position belongs to: the one just played, or the one still being settled. */
+export function turnOf(st: ViewerState): string {
+  const o = st.position?.observation;
+  return text.now.turn(o ? o.turn + (o.pending === "cleanup" ? 1 : 0) : 0);
+}
 
 type Lang = Locale;
 const names = (lang: Lang) => GEMS[lang];

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
 	import { navigating, page } from "$app/state";
-	import { untrack } from "svelte";
+	import { onDestroy, untrack } from "svelte";
 	import LineChart, { type Line, type Point } from "#lib/charts/LineChart.svelte";
 	import Marker from "#lib/charts/Marker.svelte";
 	import { integer } from "#lib/format.ts";
@@ -101,6 +101,7 @@
 	let field = $state<HTMLInputElement>();
 	$effect(() => { const q = data.q; if (document.activeElement !== field) query = q; });
 	let timer: ReturnType<typeof setTimeout> | undefined;
+	onDestroy(() => clearTimeout(timer));
 	function typed() {
 		clearTimeout(timer);
 		timer = setTimeout(() => void goto(here({ q: query, after: null }), { replace: true, reset: false }), 300);
@@ -110,7 +111,7 @@
 	const periodName = $derived(vocab.now.periodName[data.period]);
 	const run = $derived(data.current.run);
 	const stale = $derived(run !== null && data.window.to - Date.parse(run.as_of) > 26 * HOUR);
-	const best = $derived(data.official?.rows[0]);
+	const best = $derived(data.official?.rows.find((r) => r.official.rank === 1));
 	const description = $derived(text.now.description(ladder, best ? ` — ${best.bot.name} leads at ${integer(lang, best.official.rating)}` : ""));
 	const busy = $derived(navigating.to !== null);
 </script>

@@ -52,11 +52,13 @@ export function watchGame(id: number, on: GameWatcher): () => void {
     try {
       const now = await read(fetch, "/v1/games/{game_id}/snapshot", { params: { game_id: id } });
       if (now.rev > rev) { rev = now.rev; on.snapshot(now); } else on.clocks(now.clocks);
+      if (now.observation.to_move !== null) return;
     } catch (problem) {
       if (!(problem instanceof Problem) || problem.status !== 404) throw problem;
-      const game = await read(fetch, "/v1/games/{game_id}", { params: { game_id: id } });
-      if (game.status !== "live") end(game);
     }
+    // Nobody is to move, or the game is no longer among the live ones: how did it end?
+    const game = await read(fetch, "/v1/games/{game_id}", { params: { game_id: id } });
+    if (game.status !== "live") end(game);
   };
   const end = (game: Schemas["GameDetail"]): void => { stop(); on.finish(game); };
   stop = stream(`/v1/games/${id}/live`, {

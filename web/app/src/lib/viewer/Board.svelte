@@ -40,8 +40,9 @@
 	});
 
 	$effect(() => { if (viewer) viewer.settle = () => busy; });
-	$effect(() => { table?.setLocale(lang); });
-	$effect(() => { table?.setCinematic(cinematic); });
+	// What is asked for is read before the table is there, so that a later change is noticed.
+	$effect(() => { const locale = lang; if (ready) table?.setLocale(locale); });
+	$effect(() => { const on = cinematic; if (ready) table?.setCinematic(on); });
 
 	$effect(() => {
 		const s = st;

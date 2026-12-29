@@ -2,6 +2,7 @@
 	import { send } from "@gemgate/client";
 	import { goto, invalidate } from "$app/navigation";
 	import { page } from "$app/state";
+	import { within } from "#lib/account.svelte.ts";
 	import { words } from "#lib/text.ts";
 	import Problem from "#lib/ui/Problem.svelte";
 	import { task } from "#lib/ui/task.svelte.ts";
@@ -49,10 +50,7 @@
 	const me = $derived(data.me);
 	const done = $derived(me?.terms.accepted === me?.terms.current);
 	let read = $state(false);
-	const target = $derived.by(() => {
-		const to = page.url.searchParams.get("to") ?? "/me";
-		return to.startsWith("/") && !to.startsWith("//") ? to : "/me";
-	});
+	const target = $derived(within(page.url.origin, page.url.searchParams.get("to"), "/me"));
 	const accept = task(async () => {
 		if (!me) return;
 		await send("put", "/v1/me/terms", { body: { version: me.terms.current } });

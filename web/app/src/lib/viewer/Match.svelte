@@ -18,14 +18,14 @@
 	import Transport from "./Transport.svelte";
 	import { Session, type Source } from "./session.svelte.ts";
 	import { clock } from "#lib/format.ts";
-	import { sentence, text } from "./words.ts";
+	import { sentence, text, turnOf } from "./words.ts";
 
 	let { game, source, embedded = false }: { game: GameDetail; source: Source; embedded?: boolean } = $props();
 	const lang = $derived(page.data.lang);
 
 	const id = $derived(game.id);
 	const session = $derived.by(() => { void id; return untrack(() => new Session(game, source)); });
-	$effect(() => session.start(untrack(() => parseQuery(page.url.search))));
+	$effect(() => { const s = session; return untrack(() => s.start(parseQuery(page.url.search))); });
 
 	const st = $derived(session.state);
 	const viewer = $derived(st ? session.viewer : null);
@@ -53,12 +53,14 @@
 
 	// The address follows the cursor; a link or the back button moves the cursor.
 	let writer: ReturnType<typeof setTimeout> | undefined;
+	let known = untrack(() => page.url.search); // so that only a navigation counts as a wish, and not a refresh of the page
 	$effect(() => {
 		const q = query, s = st;
 		if (!s || s.mode !== "replay") return;
 		clearTimeout(writer);
 		writer = setTimeout(() => {
 			const want = q ? `?${q}` : "";
+			known = want;
 			if (page.url.search !== want) replaceState(`${page.url.pathname}${want}`, page.state);
 		}, s.playing ? 400 : 120);
 		return () => clearTimeout(writer);
@@ -66,6 +68,8 @@
 	$effect(() => {
 		const search = page.url.search;
 		untrack(() => {
+			if (search === known) return;
+			known = search;
 			const v = session.viewer;
 			if (v && v.state.mode === "replay" && search !== (v.query() ? `?${v.query()}` : "")) v.apply(parseQuery(search));
 		});
@@ -97,7 +101,7 @@
 		if (!row) return st.replay ? text.now.atEnd : "";
 		const act = sentence(lang, summarize(row, st.replay ? st.replay.revealed(row, st.view) : null), session.catalog);
 		const head = row.decision !== null ? text.now.cursorAt(row.decision) : text.now.automatic;
-		return `${st.mode === "replay" ? head : text.now.turn(row.rev)} · ${who(row.seat)} · ${act}`;
+		return `${st.mode === "replay" ? head : turnOf(st)} · ${who(row.seat)} · ${act}`;
 	});
 
 	const title = $derived(live ? `${text.now.game(id)} · ${text.now.ladder(game.ladder)} · ${text.now.live}` : `${text.now.game(id)} · ${text.now.ladder(game.ladder)} · ${now.players.map((p, i) => who(p.seat ?? i)).join(", ")}`);

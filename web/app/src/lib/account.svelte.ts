@@ -25,5 +25,11 @@ export function forget(): void {
   account.me = null;
 }
 
+/** An address within this site, as a path, or the other one. Browsers read some paths as other sites. */
+export function within(origin: string, to: string | null, otherwise: string): string {
+  const url = to === null ? null : URL.parse(to, origin);
+  return url?.origin === origin ? url.pathname + url.search + url.hash : otherwise;
+}
+
 /** Where to go to sign in and come back. */
 export const signIn = (to: string): string => `/v1/auth/github?return_to=${encodeURIComponent(`/welcome?to=${encodeURIComponent(to)}`)}`;

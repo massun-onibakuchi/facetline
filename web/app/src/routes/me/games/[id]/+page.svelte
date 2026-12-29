@@ -5,4 +5,4 @@
 	let { data }: PageProps = $props();
 </script>
 
-<Match game={data.game} source="mine" />
+{#if data.game}<Match game={data.game} source="mine" />{/if}

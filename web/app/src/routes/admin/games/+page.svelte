@@ -138,8 +138,8 @@
 	const meant = $derived(shown?.games.filter(valid) ?? []);
 	const open = $derived(data.finality === null ? [] : meant.filter((g) => recent(g, data.finality ?? 0)));
 	const voidNow = async () => {
-		const body = mode === "ids" ? { game_ids: meant.map((g) => g.id) } : { together: { accounts: numbers(accountsText), ...(ladder ? { ladder } : {}), from: new Date(from).toISOString(), to: new Date(to).toISOString() } };
-		const answer = await send("post", "/v1/admin/voids", { body: { case_id: caseId ?? 0, kind, ...body } });
+		// Those that were shown, whatever else may have come to match since.
+		const answer = await send("post", "/v1/admin/voids", { body: { case_id: caseId ?? 0, kind, game_ids: meant.map((g) => g.id) } });
 		outcome = text.now.done(answer.games_voided, answer.games_final, answer.recomputations.length ? answer.recomputations.map((id) => `#${id}`).join(", ") : text.now.noRuns);
 		shown = null;
 		await invalidate("app:voids");
@@ -162,7 +162,7 @@
 		back = null;
 		await invalidate("app:voids");
 	};
-	const add = (id: number) => (reverseText = numbers(`${reverseText} ${id}`).join(" "));
+	const add = (id: number) => { reverseText = numbers(`${reverseText} ${id}`).join(" "); back = null; };
 	const names = (g: Game) => g.players.map((p) => (p.bot ? `${p.bot.name} (${p.bot.owner.login})` : `#${p.seat + 1}`)).join(", ");
 	const quick = (g: Game, reversal: boolean) =>
 		data.finality === null ? text.now.quick.unknown : recent(g, data.finality) ? (reversal ? text.now.quick.returns : text.now.quick.leaves) : reversal ? text.now.quick.stays : text.now.quick.final;
@@ -198,7 +198,7 @@
 <div class="stack">
 	<section class="panel" aria-labelledby="void-title">
 		<h2 id="void-title">{text.now.voidTitle}</h2>
-		<form onsubmit={(event) => { event.preventDefault(); void look.run(); }}>
+		<form oninput={() => (shown = null)} onsubmit={(event) => { event.preventDefault(); void look.run(); }}>
 			<div class="grid">
 				<div class="field wide">
 					<span>{text.now.mode}</span>
@@ -257,7 +257,7 @@
 					{#if shown.games.length > meant.length}<p class="caption">{text.now.notMeant}</p>{/if}
 					<CaseSelect cases={data.cases} bind:value={caseId} />
 					<div>
-						<Confirm label={text.now.void(meant.length)} confirm={text.now.voidConfirm} disabled={caseId === null} onconfirm={voidNow}>
+						<Confirm label={text.now.void(meant.length)} confirm={text.now.voidConfirm} disabled={caseId === null || shown.more} onconfirm={voidNow}>
 							{text.now.voidWhat(meant.length, terms.now.void[kind])}
 						</Confirm>
 					</div>
@@ -270,7 +270,7 @@
 	<section class="panel" aria-labelledby="reverse-title">
 		<h2 id="reverse-title">{text.now.reverseTitle}</h2>
 		<p class="secondary">{text.now.reverseIntro}</p>
-		<form onsubmit={(event) => { event.preventDefault(); void lookBack.run(); }}>
+		<form oninput={() => (back = null)} onsubmit={(event) => { event.preventDefault(); void lookBack.run(); }}>
 			<label class="field wide">
 				<span>{text.now.reverseIds}</span>
 				<textarea class="input" rows="2" bind:value={reverseText} required></textarea>
