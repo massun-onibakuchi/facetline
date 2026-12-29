@@ -122,6 +122,10 @@ def play(seats: int, seed: int) -> dict | None:
         before = json.loads(episode.observation(None).to_json())
         keys = episode.choices()
         moves = [move(key, orders[seat], before["noble_ids"]) for key in keys]
+        if len({m.get("noble") for m in moves}) == 1:
+            # The only noble that qualifies is no choice. Its key names it all the same if tokens have to go back.
+            for m in moves:
+                m.pop("noble", None)
         buys = [i for i, m in enumerate(moves) if "pay" in m]
         # Uniform play rarely buys and seldom finishes; half the time a purchase is preferred.
         pick = rng.choice(buys) if buys and rng.random() < 0.5 else rng.randrange(len(keys))
