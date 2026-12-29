@@ -132,6 +132,9 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 		return nil, err
 	}
 	run, err := s.currentRun(ctx, ladder)
+	if follows {
+		run, err = s.run(ctx, after.Run)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -162,10 +165,6 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 	if run == nil {
 		return answer, nil
 	}
-	id := run.ID
-	if follows {
-		id = after.Run
-	}
 	rows, err := s.db.Query(ctx, `
 		WITH ranked AS (
 			SELECT o.*, b.account_id, b.name_key, a.login_key FROM official_ratings o JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id
@@ -178,7 +177,7 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 		SELECT (SELECT count(*) FROM ranked), (SELECT count(*) FROM wanted), (SELECT min(ci_low) FROM wanted), (SELECT max(ci_high) FROM wanted),
 			`+refSQL+`,`+officialSQL+`, o.games, o.placement_credits::float8[], o.eliminations, o.last_played_at, o.house_games, o.general_games, o.general_owners
 		FROM page o JOIN rating_runs r ON r.id = o.run_id JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id ORDER BY o.rank, o.bot_id`,
-		id, pattern(search), best != nil && *best, follows, after.Rank, after.Bot, limit+1)
+		run.ID, pattern(search), best != nil && *best, follows, after.Rank, after.Bot, limit+1)
 	if err != nil {
 		return nil, err
 	}
@@ -195,10 +194,15 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 	}); err != nil {
 		return nil, err
 	}
+	if len(answer.Rows) == 0 { // so the rows could not say how many are ranked
+		return answer, s.db.QueryRow(ctx, `
+			SELECT count(*) FROM official_ratings o JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id
+			WHERE o.run_id = $1 AND o.listing = 'listed' AND `+eligible, run.ID).Scan(&answer.Ranked)
+	}
 	if len(answer.Rows) > limit {
 		answer.Rows = answer.Rows[:limit]
 		last := answer.Rows[limit-1]
-		after.Run, after.Rank, after.Bot = id, *last.Official.Rank, last.Bot.ID
+		after.Run, after.Rank, after.Bot = run.ID, *last.Official.Rank, last.Bot.ID
 		answer.Next = q.next(after)
 	}
 	return answer, nil

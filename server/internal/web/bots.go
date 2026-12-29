@@ -80,7 +80,7 @@ func (s *Server) profile(ctx context.Context, id int64) (*botProfile, error) {
 	var v volume
 	err = s.db.QueryRow(ctx, `
 		SELECT `+refSQL+`, b.description, b.url, CASE WHEN b.status <> 'retired' AND banned.yes THEN 'suspended' ELSE b.status::text END, b.created_at,
-			q.mu, q.sigma, q.last_game_at, coalesce(q.games, 0) - void.games, coalesce(q.eliminations, 0) - void.eliminations,
+			q.mu, q.sigma, q.last_game_at, coalesce(q.games, 0) + late.games, coalesce(q.eliminations, 0) + late.eliminations,
 			`+eligible+`, l.anchor_bot_id IS NOT DISTINCT FROM b.id, o.rating, o.ci_low, o.ci_high, o.rank, o.rank_low, o.rank_high, coalesce(o.listing::text, ''),
 			(SELECT count(*) FROM official_ratings x JOIN bots b ON b.id = x.bot_id JOIN accounts a ON a.id = b.account_id
 			 WHERE x.run_id = $1 AND x.listing = 'listed' AND `+eligible+`),`+volumeSQL+`
@@ -88,10 +88,13 @@ func (s *Server) profile(ctx context.Context, id int64) (*botProfile, error) {
 		LEFT JOIN official_ratings o ON o.run_id = $1 AND o.bot_id = b.id
 		CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM sanctions s WHERE s.account_id = a.id AND s.level <> 'warning' AND s.revoked_at IS NULL
 			AND s.starts_at <= now() AND (s.ends_at IS NULL OR s.ends_at > now())) AS yes) banned
-		-- Games voided after their result was final are still in the quick rating's counts.
-		CROSS JOIN LATERAL (SELECT count(DISTINCT g.id) AS games, count(DISTINCT g.id) FILTER (WHERE t.elimination_order > 0) AS eliminations
+		-- The quick rating's counts miss what was decided after a result was final: they hold the games
+		-- voided since, and lack those whose void was taken back since.
+		CROSS JOIN LATERAL (SELECT coalesce(sum(x.sign), 0) AS games, coalesce(sum(x.sign) FILTER (WHERE x.out), 0) AS eliminations FROM (
+			SELECT CASE WHEN g.void_kind IS NULL THEN 1 ELSE -1 END AS sign, bool_or(t.elimination_order > 0) AS out
 			FROM games g JOIN game_seats t ON t.game_id = g.id AND t.bot_id = b.id
-			WHERE g.ladder_id = b.ladder_id AND g.void_kind IS NOT NULL AND NOT g.quick_excluded AND g.seq IS NOT NULL) void
+			WHERE g.ladder_id = b.ladder_id AND (g.void_kind IS NOT NULL OR g.quick_excluded) AND (g.void_kind IS NOT NULL) <> g.quick_excluded AND g.seq IS NOT NULL
+			GROUP BY g.id) x) late
 		WHERE b.id = $4`, runID, settings.Listing.Games, settings.Listing.RecentGames, id).
 		Scan(slices.Concat(p.Bot.ref(), []any{&p.Description, &p.URL, &p.Status, &p.CreatedAt, &mu, &sigma, &last, &p.Career.Games, &p.Career.Eliminations,
 			&may, &anchor, &rated, &low, &high, &rank, &rankLow, &rankHigh, &listing, &p.Ranked}, v.columns())...)
@@ -384,11 +387,12 @@ func (s *Server) getBotActivity(r *http.Request, q *query) (any, error) {
 		return nil, err
 	}
 	// Days, or weeks from Monday, of the viewer's calendar: a day has 23 to 25 hours.
-	start, days := from.In(zone), 1
-	start = time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, zone)
+	first, days := from.In(zone), 1
+	day := time.Date(first.Year(), first.Month(), first.Day(), 0, 0, 0, 0, time.UTC) // of the calendar, in no zone
 	if period == "1y" {
-		start, days = start.AddDate(0, 0, -(int(start.Weekday())+6)%7), 7
+		day, days = day.AddDate(0, 0, -(int(day.Weekday())+6)%7), 7
 	}
+	start := midnight(day, zone)
 	type bucket struct {
 		From    time.Time `json:"from"`
 		To      time.Time `json:"to"`
@@ -398,7 +402,8 @@ func (s *Server) getBotActivity(r *http.Request, q *query) (any, error) {
 	var buckets []bucket
 	var edges []time.Time
 	for at := start; at.Before(now); {
-		next := time.Date(at.Year(), at.Month(), at.Day()+days, 0, 0, 0, 0, zone)
+		day = day.AddDate(0, 0, days)
+		next := midnight(day, zone)
 		buckets = append(buckets, bucket{From: at, To: next, Partial: next.After(now) || at.Before(created) && next.After(created)})
 		edges = append(edges, at)
 		at = next
@@ -430,6 +435,19 @@ func (s *Server) getBotActivity(r *http.Request, q *query) (any, error) {
 	return map[string]any{
 		"tz": name, "covered_from": covered, "total_games": total, "active_days": activeDays, "last_finished_at": latest, "buckets": buckets,
 	}, nil
+}
+
+// midnight returns when a day of the calendar begins in a zone. Where the clocks are put forward at
+// midnight it begins at one o'clock, which is the moment of the change.
+func midnight(day time.Time, zone *time.Location) time.Time {
+	at := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, zone)
+	switch from, to := at.ZoneBounds(); {
+	case at.Day() != day.Day():
+		return to
+	case at.Hour() != 0:
+		return from
+	}
+	return at
 }
 
 func (s *Server) getBotStats(r *http.Request, q *query) (any, error) {

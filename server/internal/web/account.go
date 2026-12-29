@@ -100,19 +100,28 @@ func (s *Server) getMe(r *http.Request, q *query, v *visitor) (any, error) {
 	}, nil
 }
 
-// deleteMe takes a person out of the database. Their bots retire under names that say nothing, and
-// their games stay.
+// lock makes the changes of one account wait for each other: limits hold, and nothing is added to an
+// account that has been deleted since the request was let in.
+func lock(ctx context.Context, tx pgx.Tx, account int64) error {
+	return tx.QueryRow(ctx, `SELECT id FROM accounts WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, account).Scan(&account)
+}
+
+// deleteMe takes a person out of the database. Their bots retire under names that say nothing and that
+// nobody can register, and their games stay.
 func (s *Server) deleteMe(r *http.Request, q *query, v *visitor) (any, error) {
 	ctx := r.Context()
 	if err := q.done(); err != nil {
 		return nil, err
 	}
 	return nil, pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := lock(ctx, tx, v.id); err != nil {
+			return err
+		}
 		batch := &pgx.Batch{}
 		batch.Queue(`INSERT INTO arena_commands (kind, payload, issued_by) SELECT 'drop_bot', jsonb_build_object('bot_id', id), $1 FROM bots WHERE account_id = $1 AND status <> 'retired'`, v.id)
 		batch.Queue(`DELETE FROM bot_name_history WHERE bot_id IN (SELECT id FROM bots WHERE account_id = $1)`, v.id)
 		batch.Queue(`
-			UPDATE bots SET status = 'retired', retired_at = coalesce(retired_at, now()), name = 'Retired ' || id, name_key = 'retired ' || id, description = '', url = NULL,
+			UPDATE bots SET status = 'retired', retired_at = coalesce(retired_at, now()), name = 'Retired #' || id, name_key = 'retired #' || id, description = '', url = NULL,
 				token_hash = sha256(gen_random_uuid()::text::bytea) WHERE account_id = $1`, v.id)
 		for _, table := range []string{"web_sessions", "api_tokens", "webhooks", "notifications"} {
 			batch.Queue(`DELETE FROM `+table+` WHERE account_id = $1`, v.id)
@@ -176,15 +185,21 @@ func (s *Server) createAPIToken(r *http.Request, q *query, v *visitor) (any, err
 	const most = 10
 	secret := "ggp_" + random()
 	var t apiToken
-	err := s.db.QueryRow(r.Context(), `
-		INSERT INTO api_tokens (account_id, name, token_hash, access, expires_at)
-		SELECT $1, $2, $3, $4, now() + make_interval(days => $5)
-		WHERE (SELECT count(*) FROM api_tokens WHERE account_id = $1 AND revoked_at IS NULL AND expires_at > now()) < $6
-		RETURNING id, name, access, expires_at, created_at, last_used_at`, v.id, wanted.Name, hashed(secret), wanted.Access, wanted.Days, most).
-		Scan(&t.ID, &t.Name, &t.Access, &t.ExpiresAt, &t.CreatedAt, &t.LastUsedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, refuse(http.StatusConflict, "token_limit_reached", "An account has at most 10 tokens. Revoke one first.")
-	}
+	err := pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
+		if err := lock(r.Context(), tx, v.id); err != nil {
+			return err
+		}
+		err := tx.QueryRow(r.Context(), `
+			INSERT INTO api_tokens (account_id, name, token_hash, access, expires_at)
+			SELECT $1, $2, $3, $4, now() + make_interval(days => $5)
+			WHERE (SELECT count(*) FROM api_tokens WHERE account_id = $1 AND revoked_at IS NULL AND expires_at > now()) < $6
+			RETURNING id, name, access, expires_at, created_at, last_used_at`, v.id, wanted.Name, hashed(secret), wanted.Access, wanted.Days, most).
+			Scan(&t.ID, &t.Name, &t.Access, &t.ExpiresAt, &t.CreatedAt, &t.LastUsedAt)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return refuse(http.StatusConflict, "token_limit_reached", "An account has at most 10 tokens. Revoke one first.")
+		}
+		return err
+	})
 	return answer{http.StatusCreated, struct {
 		apiToken
 		Secret string `json:"secret"`
@@ -326,9 +341,11 @@ func (s *Server) createBot(r *http.Request, q *query, v *visitor) (any, error) {
 	token := "ggb_" + random()
 	var id int64
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		// Two requests at once must not both fit under the limit.
+		if err := lock(ctx, tx, v.id); err != nil {
+			return err
+		}
 		var terms *string
-		if err := tx.QueryRow(ctx, `SELECT terms_version FROM accounts WHERE id = $1 FOR UPDATE`, v.id).Scan(&terms); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT terms_version FROM accounts WHERE id = $1`, v.id).Scan(&terms); err != nil {
 			return err
 		}
 		if terms == nil || *terms != TermsVersion {
@@ -391,8 +408,7 @@ func (s *Server) updateBot(r *http.Request, q *query, v *visitor) (any, error) {
 		var proven bool
 		if err := tx.QueryRow(ctx, `
 			SELECT ladder_id, name, status::text, renamed_at, validated_at IS NOT NULL AND NOT EXISTS (
-				SELECT FROM bot_penalties p LEFT JOIN games g ON g.id = p.game_id
-				WHERE p.bot_id = b.id AND p.kind = 'revalidate' AND p.created_at > b.validated_at AND g.void_kind IS DISTINCT FROM 'fault')
+				SELECT FROM bot_penalties p WHERE p.bot_id = b.id AND p.kind = 'revalidate' AND p.created_at > b.validated_at)
 			FROM bots b WHERE id = $1 AND account_id = $2 FOR UPDATE`, id, v.id).Scan(&ladder, &name, &status, &renamed, &proven); err != nil {
 			return err
 		}
@@ -690,7 +706,7 @@ func (s *Server) createWebhook(r *http.Request, q *query, v *visitor) (any, erro
 	var id int64
 	// Without the right to read secrets nothing is returned but the id.
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `SELECT FROM accounts WHERE id = $1 FOR UPDATE`, v.id); err != nil {
+		if err := lock(ctx, tx, v.id); err != nil {
 			return err
 		}
 		var count int
@@ -766,7 +782,8 @@ func (s *Server) createReport(r *http.Request, q *query, v *visitor) (any, error
 	if err := errors.Join(q.done(), body(r, &report)); err != nil {
 		return nil, err
 	}
-	table, ok := map[string]string{"bot": "bots", "game": "games", "account": "accounts"}[report.Target.Kind]
+	// A practice game is its owner's secret, so that there is one is not given away either.
+	target, ok := map[string]string{"bot": "bots WHERE", "game": "games WHERE mode <> 'practice' AND", "account": "accounts WHERE"}[report.Target.Kind]
 	if n := utf8.RuneCountInString(report.Body); !ok || n == 0 || n > 2000 ||
 		!slices.Contains([]string{"thrown_games", "multi_account", "collusion", "content", "other"}, report.Category) {
 		return nil, refuse(http.StatusBadRequest, "bad_body", "Say whom or what the report is about, why, and what happened.")
@@ -774,7 +791,7 @@ func (s *Server) createReport(r *http.Request, q *query, v *visitor) (any, error
 	const mostPerDay = 20
 	tag, err := s.db.Exec(ctx, `
 		INSERT INTO user_reports (reporter_account_id, target_kind, target_id, category, body)
-		SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT FROM `+table+` WHERE id = $3)
+		SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT FROM `+target+` id = $3)
 			AND (SELECT count(*) FROM user_reports WHERE reporter_account_id = $1 AND created_at > now() - interval '1 day') < $6`,
 		v.id, report.Target.Kind, report.Target.ID, report.Category, report.Body, mostPerDay)
 	if err := changed(tag, err); err != nil {

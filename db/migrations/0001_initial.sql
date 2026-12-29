@@ -230,7 +230,7 @@ CREATE INDEX games_unpublished ON games (id) WHERE status = 'finished' AND publi
 CREATE INDEX games_finished_at ON games USING brin (finished_at);
 CREATE INDEX games_upsets ON games (ladder_id, id DESC) WHERE upset_p < 0.2 AND void_kind IS NULL;
 CREATE INDEX games_comebacks ON games (ladder_id, id DESC) WHERE comeback_deficit >= 6 AND void_kind IS NULL;
-CREATE INDEX games_void ON games (ladder_id, seq) WHERE void_kind IS NOT NULL;
+CREATE INDEX games_void ON games (ladder_id, seq) WHERE void_kind IS NOT NULL OR quick_excluded;
 
 -- Written once, at finish, from the referee's result. mode and finished_at repeat the game's so
 -- that a bot's history is one index scan.

@@ -170,7 +170,7 @@ func GrantRole(ctx context.Context, conn *pgx.Conn, login, role string) error {
 	return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 		var id int64
 		var before string
-		err := tx.QueryRow(ctx, `SELECT id, role::text FROM accounts WHERE login = $1 AND deleted_at IS NULL AND role <> 'system' FOR UPDATE`, login).Scan(&id, &before)
+		err := tx.QueryRow(ctx, `SELECT id, role::text FROM accounts WHERE login_key = $1 AND deleted_at IS NULL AND role <> 'system' FOR UPDATE`, names.Key(login)).Scan(&id, &before)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("nobody has signed in as %q", login)
 		}

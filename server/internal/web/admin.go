@@ -295,24 +295,29 @@ func (s *Server) voidGames(ctx context.Context, d *decision, q *query) (any, err
 	d.batch.Queue(`UPDATE games SET void_kind = $2::void_kind, voided_at = now(), void_case_id = $3, quick_excluded = quick_excluded OR id = ANY($4) WHERE id = ANY($1)`,
 		all, wanted.Kind, wanted.CaseID, append([]int64{}, open...))
 	if wanted.Kind == "fault" {
-		// Nobody pays for a fault of ours: its penalties end, and a bot that only they sent back to
-		// validation is active again.
-		d.batch.Queue(`UPDATE bot_penalties SET until = least(until, now()) WHERE game_id = ANY($1)`, all)
+		// Nobody pays for a fault of ours: its penalties go for good, and a bot that only they sent back
+		// to validation is active again.
 		d.batch.Queue(`
-			UPDATE bots b SET status = 'active' WHERE b.status = 'revalidate' AND b.validated_at IS NOT NULL
-				AND b.id IN (SELECT bot_id FROM bot_penalties WHERE game_id = ANY($1) AND kind = 'revalidate')
-				AND NOT EXISTS (SELECT FROM bot_penalties p LEFT JOIN games g ON g.id = p.game_id
-					WHERE p.bot_id = b.id AND p.kind = 'revalidate' AND p.created_at > b.validated_at AND g.void_kind IS DISTINCT FROM 'fault')`, all)
-		d.batch.Queue(`
+			WITH waived AS (DELETE FROM bot_penalties WHERE game_id = ANY($1) RETURNING bot_id, kind), freed AS (
+				UPDATE bots b SET status = 'active' WHERE b.status = 'revalidate' AND b.validated_at IS NOT NULL
+					AND b.id IN (SELECT bot_id FROM waived WHERE kind = 'revalidate')
+					AND NOT EXISTS (SELECT FROM bot_penalties p WHERE p.bot_id = b.id AND p.kind = 'revalidate' AND p.created_at > b.validated_at
+						AND (p.game_id IS NULL OR p.game_id <> ALL($1))))
 			INSERT INTO arena_commands (kind, payload, issued_by)
-			SELECT DISTINCT 'refresh_bot', jsonb_build_object('bot_id', bot_id), $2::bigint FROM bot_penalties WHERE game_id = ANY($1)`, all, d.by.id)
+			SELECT DISTINCT 'refresh_bot', jsonb_build_object('bot_id', bot_id), $2::bigint FROM waived`, all, d.by.id)
 	}
 	ids, err := d.recompute(ctx, wanted.Kind, games)
 	if err != nil {
 		return nil, err
 	}
 	for _, account := range owners {
-		d.notify(account, "games_voided", map[string]any{"games": len(all), "kind": wanted.Kind, "first_game_id": all[0]})
+		theirs := []int64{}
+		for _, g := range games {
+			if slices.Contains(g.owners, account) {
+				theirs = append(theirs, g.id)
+			}
+		}
+		d.notify(account, "games_voided", map[string]any{"games": len(theirs), "kind": wanted.Kind, "game_ids": theirs[:min(len(theirs), gamesTold)]})
 	}
 	d.audit("void_games", "case", wanted.CaseID, map[string]any{"kind": wanted.Kind, "games": all})
 	return answer{http.StatusAccepted, map[string]any{"games_voided": len(all), "games_final": len(all) - len(open), "recomputations": ids}}, nil
@@ -354,7 +359,10 @@ func (d *decision) relist(account int64) {
 		ON CONFLICT (kind, key) DO UPDATE SET requested_at = now()`, account)
 }
 
-// sanction issues one and tells the account.
+// gamesTold is how many games a notification names.
+const gamesTold = 100
+
+// sanction issues one and tells the account, with the games of its bots that the case has voided.
 func (d *decision) sanction(ctx context.Context, account, caseID int64, level string, days int, note string) (any, error) {
 	if err := d.disinterested(account); err != nil {
 		return nil, err
@@ -387,7 +395,17 @@ func (d *decision) sanction(ctx context.Context, account, caseID int64, level st
 	if err := d.QueryRow(ctx, sanctionSQL+`WHERE s.id = $1`, id).Scan(&x.ID, &x.Level, &x.Category, &x.StartsAt, &x.EndsAt, &x.InForce, &x.PublicNote); err != nil {
 		return nil, err
 	}
-	d.notify(account, "sanction", map[string]any{"sanction_id": id, "level": level, "category": x.Category, "ends_at": ends, "note": note})
+	rows, err := d.Query(ctx, `
+		SELECT g.id FROM games g WHERE g.void_kind IS NOT NULL AND g.void_case_id = $1
+			AND EXISTS (SELECT FROM game_seats t JOIN bots b ON b.id = t.bot_id WHERE t.game_id = g.id AND b.account_id = $2) ORDER BY g.id DESC LIMIT $3`, caseID, account, gamesTold)
+	if err != nil {
+		return nil, err
+	}
+	games, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, err
+	}
+	d.notify(account, "sanction", map[string]any{"sanction_id": id, "level": level, "category": x.Category, "ends_at": ends, "note": note, "game_ids": append([]int64{}, games...)})
 	d.audit("sanction", "account", account, map[string]any{"sanction": id, "level": level, "case": caseID, "ends_at": ends})
 	return answer{http.StatusCreated, x}, nil
 }

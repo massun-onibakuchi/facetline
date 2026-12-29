@@ -242,7 +242,7 @@ func (s *Server) listGames(r *http.Request, q *query) (any, error) {
 		}
 		picked = fmt.Sprintf(`
 			SELECT DISTINCT page.game_id, page.finished_at FROM (SELECT id FROM bots WHERE id = ANY($%d) OR account_id = ANY($%d)) who CROSS JOIN LATERAL (
-				SELECT s.game_id, s.finished_at FROM game_seats s JOIN games g ON g.id = s.game_id
+				SELECT DISTINCT s.game_id, s.finished_at FROM game_seats s JOIN games g ON g.id = s.game_id -- a house bot may have had two seats
 				WHERE s.bot_id = who.id AND %s AND %s ORDER BY s.finished_at DESC, s.game_id DESC LIMIT $%d) page
 			ORDER BY page.finished_at DESC, page.game_id DESC LIMIT $%d`, n-2, n-1, seat, strings.Join(where, " AND "), n, n)
 		picked = "SELECT game_id FROM (" + picked + ") newest"

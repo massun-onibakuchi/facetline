@@ -66,6 +66,33 @@ func TestStaffDecisions(t *testing.T) {
 	if n := len(town.get("/v1/ladders/{ladder}/recomputations", "/v1/ladders/2p/recomputations")["recomputations"].([]any)); n != 2 {
 		t.Errorf("%d recomputations are public", n)
 	}
+	// Once results are final a void leaves the quick rating alone, and the public count follows all the same.
+	career := func() any {
+		return town.get("/v1/bots/{bot_id}", fmt.Sprintf("/v1/bots/%d", botID))["career"].(map[string]any)["games"]
+	}
+	void(map[string]any{"game_ids": []int64{first}}, 202)
+	town.eventually(3, done)
+	town.exec(`UPDATE games SET finished_at = finished_at - interval '40 days' WHERE id = $1`, first)
+	mod.call(town, "POST", "/v1/admin/voids/reversals", "/v1/admin/voids/reversals", map[string]any{"case_id": matter, "game_ids": []int64{first}}, 202)
+	if n := career(); n != 3.0 {
+		t.Errorf("%v games in the career after a late reversal", n)
+	}
+	void(map[string]any{"game_ids": []int64{first}}, 202)
+	if n := career(); n != 2.0 {
+		t.Errorf("%v games in the career after a late void", n)
+	}
+	mod.call(town, "POST", "/v1/admin/voids/reversals", "/v1/admin/voids/reversals", map[string]any{"case_id": matter, "game_ids": []int64{first}}, 202)
+
+	// A fault of the arena costs nobody anything, also if it turns out to have been none.
+	town.exec(`INSERT INTO bot_penalties (bot_id, kind, game_id, created_at, until) VALUES ($1, 'revalidate', $2, now(), now() + interval '1 hour')`, botID, first)
+	town.exec(`UPDATE bots SET status = 'revalidate' WHERE id = $1`, botID)
+	mod.call(town, "POST", "/v1/admin/voids", "/v1/admin/voids", map[string]any{"case_id": matter, "kind": "fault", "game_ids": []int64{first}}, 202)
+	mod.call(town, "POST", "/v1/admin/voids/reversals", "/v1/admin/voids/reversals", map[string]any{"case_id": matter, "game_ids": []int64{first}}, 202)
+	if n := town.one(`SELECT count(*) FROM bots b WHERE id = $1 AND status = 'active' AND NOT EXISTS (SELECT FROM bot_penalties WHERE bot_id = b.id AND kind = 'revalidate')`, botID); n != 1 {
+		t.Error("the bot still pays for the fault")
+	}
+
+	town.exec(`UPDATE games SET finished_at = finished_at + interval '40 days' WHERE id = $1`, first)
 	together := map[string]any{"accounts": []int64{annID}, "ladder": "2p", "from": time.Now().Add(-time.Hour), "to": time.Now().Add(time.Hour)}
 	if answer := void(map[string]any{"together": together}, 202); answer["games_voided"] != 3.0 {
 		t.Errorf("the void of an account's games did %v", answer)
@@ -74,7 +101,7 @@ func TestStaffDecisions(t *testing.T) {
 	// Sanctions, an appeal, and its decision.
 	ban := map[string]any{"account_id": annID, "case_id": matter, "level": "ranked_ban", "days": 30, "public_note": "Thrown games."}
 	sanction := id(mod.call(town, "POST", "/v1/admin/sanctions", "/v1/admin/sanctions", ban, 201)["id"])
-	town.eventually(1, `SELECT count(*) FROM notifications WHERE kind = 'sanction' AND account_id = $1`, annID)
+	town.eventually(1, `SELECT count(*) FROM notifications WHERE kind = 'sanction' AND account_id = $1 AND jsonb_array_length(payload->'game_ids') = 3`, annID)
 	if me := ann.call(town, "GET", "/v1/me", "/v1/me", nil, 200); len(me["sanctions"].([]any)) != 1 {
 		t.Errorf("the account does not show its sanction: %v", me)
 	}
@@ -134,6 +161,7 @@ func TestStaffDecisions(t *testing.T) {
 	}
 	setting("rating_quick", map[string]any{"tau": 2}, time.Now().AddDate(0, 0, 1), 409)
 	setting("rating_quick", map[string]any{"tau": -2}, time.Now().AddDate(0, 1, 0), 400)
+	setting("match_bands", []any{}, time.Now().AddDate(0, 1, 0), 400)
 	setting("rating_quick", map[string]any{"tau": 2}, time.Now().AddDate(0, 1, 0), 204)
 	town.get("/v1/settings", "/v1/settings")
 

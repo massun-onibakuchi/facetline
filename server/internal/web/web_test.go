@@ -320,6 +320,14 @@ func TestLifeOfABot(t *testing.T) {
 	if rows := standings["rows"].([]any); len(rows) != 1 || standings["ranked"] != 1.0 {
 		t.Errorf("the standings are %v", standings)
 	}
+	if none := town.get("/v1/ladders/{ladder}/standings", "/v1/ladders/3p/standings?q=nobody"); none["ranked"] != 1.0 || none["total"] != 0.0 {
+		t.Errorf("a search without a match says %v", none)
+	}
+	// In Santiago the clocks go forward at midnight: that day begins at one o'clock.
+	days := town.get("/v1/bots/{bot_id}/activity", fmt.Sprintf("/v1/bots/%d/activity?period=1y&tz=America/Santiago", botID))
+	if n := len(days["buckets"].([]any)); days["total_games"] != 3.0 || n < 53 || n > 54 {
+		t.Errorf("a year in Santiago has %d weeks and %v games", n, days["total_games"])
+	}
 	profile := town.get("/v1/bots/{bot_id}", fmt.Sprintf("/v1/bots/%d", botID))
 	if profile["career"].(map[string]any)["games"] != 3.0 || len(profile["unmet"].([]any)) != 0 {
 		t.Errorf("the profile is %v", profile)

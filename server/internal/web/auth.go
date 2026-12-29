@@ -264,11 +264,19 @@ func (s *Server) finishSignIn(w http.ResponseWriter, r *http.Request) error {
 	h := hmac.New(sha256.New, s.AccountKey)
 	fmt.Fprint(h, user.ID)
 	var account int64
-	err = s.db.QueryRow(ctx, `
-		INSERT INTO accounts (github_id, github_id_hmac, login, login_key, avatar_url, github_created_at) VALUES ($1, $2, $3, $4, $5, $6)
-		ON CONFLICT (github_id_hmac) DO UPDATE SET github_id = excluded.github_id, login = excluded.login, login_key = excluded.login_key,
-			avatar_url = excluded.avatar_url, deleted_at = NULL
-		RETURNING id`, user.ID, h.Sum(nil), user.Login, names.Key(user.Login), user.AvatarURL, user.CreatedAt).Scan(&account)
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		// On GitHub a login is one person's at a time. Whoever is still down under it here has given it up.
+		if _, err := tx.Exec(ctx, `
+			UPDATE accounts SET login = 'github-' || github_id, login_key = 'github-' || github_id
+			WHERE login_key = $1 AND github_id <> $2`, names.Key(user.Login), user.ID); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `
+			INSERT INTO accounts (github_id, github_id_hmac, login, login_key, avatar_url, github_created_at) VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (github_id_hmac) DO UPDATE SET github_id = excluded.github_id, login = excluded.login, login_key = excluded.login_key,
+				avatar_url = excluded.avatar_url, deleted_at = NULL
+			RETURNING id`, user.ID, h.Sum(nil), user.Login, names.Key(user.Login), user.AvatarURL, user.CreatedAt).Scan(&account)
+	})
 	if err != nil {
 		return err
 	}

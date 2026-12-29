@@ -163,6 +163,13 @@ func (s *Server) currentRun(ctx context.Context, ladder string) (*ratingRun, err
 	return &ratingRun{*id, *asOf, *start, *games}, nil
 }
 
+// run is an earlier run by its id.
+func (s *Server) run(ctx context.Context, id int64) (*ratingRun, error) {
+	var r ratingRun
+	err := s.db.QueryRow(ctx, `SELECT id, as_of, window_start, games FROM rating_runs WHERE id = $1`, id).Scan(&r.ID, &r.AsOf, &r.WindowStart, &r.Games)
+	return &r, err
+}
+
 // contracts is the ruleset of a ladder in the form of the protocol.
 func (s *Server) contracts(seats int) wire.Ruleset {
 	return wire.Contracts(seats, s.DataURL+"/"+objects.CatalogKey(engine.CatalogSHA256))
