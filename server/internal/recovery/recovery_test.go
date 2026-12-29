@@ -92,7 +92,7 @@ func TestImport(t *testing.T) {
 
 	// The first run comes no further than one ladder, whose games have ids among those of the others.
 	some := &shelf{kept: map[string][]byte{}}
-	rows, err := owner.Query(ctx, `SELECT id FROM games WHERE ladder_id = '2p'`)
+	rows, err := owner.Query(ctx, `SELECT id FROM games WHERE ladder_id = '2p' AND published_at IS NOT NULL`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,8 +105,11 @@ func TestImport(t *testing.T) {
 	}
 	second := pgtest.Open(t).As("")
 	before, err := recovery.Import(ctx, second, some, private)
-	if err != nil || len(before.Stored) != len(ids) {
-		t.Fatalf("%v: %d of %d games of one ladder stored", err, len(before.Stored), len(ids))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before.Stored) != len(ids) {
+		t.Fatalf("%d of %d games of one ladder stored", len(before.Stored), len(ids))
 	}
 	outcome, err := recovery.Import(ctx, second, public, private)
 	if err != nil {
