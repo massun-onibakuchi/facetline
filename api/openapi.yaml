@@ -308,7 +308,7 @@ paths:
       operationId: streamGame
       summary: Server-sent events of a live game from the public view.
       description: |
-        `snapshot` carries a `LiveSnapshot` on connection. `step` carries a `LiveStep` for every
+        `snapshot` carries a `LiveSnapshot` on connection. `step` carries a `Step` for every
         public step, the last one included, and `finish` carries the `GameDetail` with identities
         and rating changes. The SSE id is the step's `rev`; with `Last-Event-ID` the stream
         resumes after it, or restarts with a snapshot if that step has left the buffer. A client
@@ -1663,7 +1663,9 @@ components:
         next: {$ref: '#/components/schemas/Next'}
 
     Clocks:
-      description: Time banks as of `as_of`. The running seat's bank counts down from then.
+      description: |
+        Time banks as of `as_of`. A bank includes the increment its seat received when the first
+        decision of its current turn opened. The running seat's bank counts down from `as_of`.
       type: object
       required: [remaining_ms, running, as_of]
       properties:
@@ -1672,27 +1674,42 @@ components:
           oneOf: [{$ref: './bot-protocol.schema.yaml#/$defs/Seat'}, {type: 'null'}]
         as_of: {type: string, format: date-time}
 
-    LiveStep:
+    PublicPosition:
       description: |
-        One public step of a game: an action with its immediate consequences, or an elimination.
-        `rev` numbers the steps of a game from 1; the position before any step is `rev` 0.
+        The public state of a game between two steps. `rev` counts the steps so far: 0 before the
+        first, when every bank is the initial time and seat 0 has its first increment.
       type: object
-      required: [rev, decision, observation, events, clocks]
+      required: [rev, open_decision, observation, clocks]
       properties:
         rev: {type: integer, minimum: 0}
-        decision: {type: [integer, 'null'], description: The decision open after this step; null once the game is over.}
-        observation:
-          description: The public position after this step.
-          $ref: './bot-protocol.schema.yaml#/$defs/Observation'
-        events:
-          description: The events of this step, in order.
-          type: array
-          items: {$ref: './bot-protocol.schema.yaml#/$defs/Event'}
+        open_decision: {type: [integer, 'null'], description: The decision open at this position; null once the game is over.}
+        observation: {$ref: './bot-protocol.schema.yaml#/$defs/Observation'}
         clocks: {$ref: '#/components/schemas/Clocks'}
+
+    Step:
+      description: |
+        One public step of a game: an action with its immediate consequences, or an elimination,
+        and the position after it. The live stream and the replay bundle carry the same steps.
+      allOf:
+        - $ref: '#/components/schemas/PublicPosition'
+        - type: object
+          required: [seat, decision, standin, elapsed_ms, events]
+          properties:
+            rev: {minimum: 1}
+            seat:
+              description: The seat that acted, or that was eliminated.
+              $ref: './bot-protocol.schema.yaml#/$defs/Seat'
+            decision: {type: [integer, 'null'], description: The decision this step resolved; null for a step the server played alone and for an elimination.}
+            standin: {type: boolean, description: The stand-in chose the move for an eliminated seat.}
+            elapsed_ms: {type: integer, minimum: 0, description: Time charged for the decision; 0 for steps without one.}
+            events:
+              description: The events of this step, in order.
+              type: array
+              items: {$ref: './bot-protocol.schema.yaml#/$defs/Event'}
 
     LiveSnapshot:
       allOf:
-        - $ref: '#/components/schemas/LiveStep'
+        - $ref: '#/components/schemas/PublicPosition'
         - type: object
           required: [game, history]
           properties:
@@ -1705,11 +1722,11 @@ components:
     ReplayBundle:
       description: |
         Everything a viewer needs to replay a finished game without knowing the rules
-        (`gemgate-replay-v1`). Derived from the record; holds no names. `initial` is the public
-        position at `rev` 0 and `steps[i]` is the step with `rev` i + 1, the same steps a live
-        stream carried. To show decision d, draw the position before the step whose `decision`
-        is d and label it with that step's events. A seat's own view is the public view plus the
-        entries of `concealed` for that seat; after the game every entry may be shown.
+        (`gemgate-replay-v1`). Derived from the record; holds no names. `initial` is the position
+        at `rev` 0 and `steps[i]` is the step with `rev` i + 1, the same steps a live stream
+        carried. To show decision d, draw the position before the step whose `decision` is d and
+        label it with that step's events. A seat's own view is the public view plus the entries
+        of `concealed` for that seat; after the game every entry may be shown.
       type: object
       required: [format, game_id, ruleset, catalog_sha256, initial, steps, concealed, result]
       properties:
@@ -1717,23 +1734,10 @@ components:
         game_id: {type: integer}
         ruleset: {type: string}
         catalog_sha256: {type: string}
-        initial: {$ref: './bot-protocol.schema.yaml#/$defs/Observation'}
+        initial: {$ref: '#/components/schemas/PublicPosition'}
         steps:
           type: array
-          items:
-            type: object
-            required: [rev, decision, seat, standin, elapsed_ms, clocks_ms, observation, events]
-            properties:
-              rev: {type: integer, minimum: 1}
-              decision: {type: [integer, 'null'], description: The decision this step resolved; null for a step the server played alone and for an elimination.}
-              seat: {$ref: './bot-protocol.schema.yaml#/$defs/Seat'}
-              standin: {type: boolean}
-              elapsed_ms: {type: integer, description: Time charged for the decision; 0 for steps without one.}
-              clocks_ms: {type: array, items: {type: integer}, description: Time banks after the step.}
-              observation:
-                description: The public position after the step.
-                $ref: './bot-protocol.schema.yaml#/$defs/Observation'
-              events: {type: array, items: {$ref: './bot-protocol.schema.yaml#/$defs/Event'}}
+          items: {$ref: '#/components/schemas/Step'}
         concealed:
           description: Cards reserved unseen, with the steps between which each stayed hidden.
           type: array
