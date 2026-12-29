@@ -157,10 +157,23 @@ func (t *Table) Run(links []Link, held bool) {
 		case f := <-t.inbox:
 			f()
 		case <-t.timer.C:
+			// What was read in time counts, however late this goroutine gets to look at it.
+			for more := true; more && !t.ended; {
+				select {
+				case f := <-t.inbox:
+					f()
+				default:
+					more = false
+				}
+			}
 			t.expire(time.Now())
 		}
 	}
 }
+
+// slack is how long after a deadline a seat is given up: a move read just in time needs a moment to
+// get here. It is judged by when it was read, so this gives nobody more time to think.
+const slack = 5 * time.Millisecond
 
 func (t *Table) reading(at time.Time) time.Duration { return at.Sub(t.epoch) }
 
@@ -170,7 +183,7 @@ func (t *Table) arm() {
 	if asked, _, ok := t.ref.Asked(); ok && !t.held {
 		now := time.Now()
 		if t.ref.Running() {
-			wait = t.ref.Left(t.reading(now))
+			wait = t.ref.Left(t.reading(now)) + slack
 		}
 		if t.seats[asked].link == nil {
 			wait = min(wait, t.awayUntil(asked).Sub(now))
@@ -213,7 +226,9 @@ type change struct {
 	at      time.Time
 	read    time.Time // when the move behind it was read, zero if there is none
 	reports []Report
-	ack     func() // sends the submitter's ack
+	ack     func()        // sends the submitter's ack
+	refusal engine.Status // why the submission that led to it was refused, if it was,
+	refused uint8         // and whose it was
 }
 
 // changed tells the host and then the seats what an event did.
@@ -223,6 +238,14 @@ func (t *Table) changed(before mark, c change) {
 	change := Change{
 		Decisions: record.Decisions[before.decisions:], Eliminations: record.Eliminations[before.eliminations:],
 		Reports: c.reports, Violation: -1, Steps: t.ref.Steps(), At: now,
+	}
+	if c.refusal != engine.Accepted {
+		change.Violation, change.Refusal = int(c.refused), c.refusal
+	}
+	if t.held {
+		for i := range change.Steps {
+			change.Steps[i].Position.Running = engine.None
+		}
 	}
 	penalties := make([]*time.Time, len(change.Eliminations))
 	for i, e := range change.Eliminations {
@@ -394,7 +417,7 @@ func (t *Table) act(link Link, act wire.Act, at time.Time) {
 		t.changed(before, change{at: time.Now(), read: at, reports: reports, ack: answer})
 	case s.violations >= t.config.Violations && (status == engine.Malformed || status == engine.IllegalMove):
 		t.ref.Forfeit(uint8(who), engine.Violation, reading)
-		t.changed(before, change{at: time.Now(), ack: answer})
+		t.changed(before, change{at: time.Now(), ack: answer, refusal: status, refused: uint8(who)})
 	case status == engine.Malformed || status == engine.IllegalMove:
 		t.host.Changed(t, &Change{Violation: who, Refusal: status, At: at})
 		answer()
@@ -411,12 +434,13 @@ func (t *Table) Attach(seats []uint8, link Link) {
 	t.post(func() {
 		now := time.Now()
 		for _, i := range seats {
-			if t.ref.Over() || t.ref.Eliminated(i) {
+			if t.ref.Eliminated(i) {
 				continue
 			}
 			t.seats[i].link = link
 			t.greet(i, true)
-			if asked, _, _ := t.ref.Asked(); asked == i {
+			// The result of a game that is over may take a while to be stored; game_end comes after that.
+			if asked, _, ok := t.ref.Asked(); ok && asked == i {
 				t.request(now)
 			} else {
 				t.position(i, false, now, nil)

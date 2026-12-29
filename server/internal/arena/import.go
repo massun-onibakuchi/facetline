@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -73,6 +74,9 @@ func Read(record, reports []byte) (*Published, error) {
 	return p, nil
 }
 
+// ErrForeign says that a published game cannot be stored in this database, however often it is tried.
+var ErrForeign = errors.New("arena: the game does not fit this database")
+
 // Import stores a published game in a database that has lost it: what a host finished in its last
 // moments exists only as files. The games of a ladder have to come in the order of its log. It is the
 // finish transaction once more, so that ratings go on as if nothing had happened.
@@ -99,7 +103,20 @@ func Import(ctx context.Context, db *pgxpool.Pool, p *Published) error {
 		o.reports = zip(p.reports)
 	}
 	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
+		ids := make([]int64, len(f.Seats))
+		for i, s := range f.Seats {
+			ids[i] = s.Bot
+		}
+		var strangers int
+		err := tx.QueryRow(ctx, `
+			SELECT count(*) FROM unnest($1::bigint[]) seat (bot) WHERE NOT EXISTS (SELECT FROM bots WHERE id = seat.bot AND ladder_id = $2)`, ids, f.Ladder).Scan(&strangers)
+		if err != nil {
+			return err
+		}
+		if strangers > 0 {
+			return fmt.Errorf("%w: it knows nothing of %d of the bots", ErrForeign, strangers)
+		}
+		_, err = tx.Exec(ctx, `
 			INSERT INTO games (id, ladder_id, ruleset_id, mode, seats, initial_ms, increment_ms, started_at) OVERRIDING SYSTEM VALUE
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
 			f.GameID, f.Ladder, p.record.Ruleset, f.Mode, len(f.Seats), control.InitialMS, control.IncrementMS, f.StartedAt)
@@ -120,7 +137,7 @@ func Import(ctx context.Context, db *pgxpool.Pool, p *Published) error {
 			return err
 		}
 		if tag.RowsAffected() == 0 {
-			return errors.New("arena: the ladder's log has gone on without this game")
+			return fmt.Errorf("%w: the ladder's log has gone on without it", ErrForeign)
 		}
 		return finishTx(ctx, tx, o, history.At(f.FinishedAt))
 	})

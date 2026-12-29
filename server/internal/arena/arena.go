@@ -57,18 +57,19 @@ type Arena struct {
 	background sync.WaitGroup
 	ctx        context.Context // ends when the arena stops
 
-	mu       sync.Mutex
-	settings settings.Settings
-	quick    settings.QuickHistory
-	ladders  []*ladder
-	bots     map[int64]*bot
-	games    map[int64]*game
-	forming  int            // tables on their way to become games
-	perIP    map[string]int // connections
-	links    int
-	draining bool
-	stopping bool
-	outage   outage
+	mu         sync.Mutex
+	settings   settings.Settings
+	quick      settings.QuickHistory
+	ladders    []*ladder
+	bots       map[int64]*bot
+	games      map[int64]*game
+	forming    int            // tables on their way to become games
+	rehearsals map[int64]int  // the practice tables among them, by owner
+	perIP      map[string]int // connections
+	links      int
+	draining   bool
+	stopping   bool
+	outage     outage
 }
 
 // ladder is one ladder's queue-side state.
@@ -94,6 +95,8 @@ type bot struct {
 	asks     int      // counts ready messages, so that only the last one counts
 	chosen   table.Options
 	unsaved  []conduct.Penalty // on their way to the database
+	key      []byte            // hash of the token its link was opened with
+	outdated bool              // games were voided while it played, so record and meetings have to be read again
 }
 
 // adopt takes over what the database says about the bot, except that it may not know the latest
@@ -131,7 +134,7 @@ type check struct {
 func New(ctx context.Context, config Config) (*Arena, error) {
 	a := &Arena{
 		config: config, store: store{config.DB}, ctx: ctx,
-		bots: map[int64]*bot{}, games: map[int64]*game{}, perIP: map[string]int{}, badKeys: newBadKeys(),
+		bots: map[int64]*bot{}, games: map[int64]*game{}, rehearsals: map[int64]int{}, perIP: map[string]int{}, badKeys: newBadKeys(),
 	}
 	a.metrics = newMetrics(config.Registry, a)
 	a.feed = feed.NewPublisher(a.metrics.readersDropped.Inc)
@@ -154,8 +157,14 @@ func New(ctx context.Context, config Config) (*Arena, error) {
 // Feed serves the stream of public events to the web processes.
 func (a *Arena) Feed() http.Handler { return a.feed }
 
-// Run works until the context ends, then puts every game down safely.
+// Run works until the context ends, then puts every game down safely. Bots should be able to connect
+// by then: the clocks of the games taken up start here.
 func (a *Arena) Run() {
+	a.mu.Lock()
+	for _, g := range a.games {
+		go g.table.Run(nil, false)
+	}
+	a.mu.Unlock()
 	second := time.NewTicker(time.Second)
 	minute := time.NewTicker(time.Minute)
 	defer second.Stop()
@@ -286,21 +295,21 @@ func (a *Arena) loadMeetings(ctx context.Context) error {
 // reloadRecords reads again what games count for and against the bots, after games were voided.
 func (a *Arena) reloadRecords(ctx context.Context) error {
 	a.mu.Lock()
-	var idle []*bot
+	idle := map[*bot]*profile{}
 	for _, b := range a.bots {
-		if b.busy == 0 {
-			idle = append(idle, b)
+		if b.outdated = true; b.busy == 0 {
+			idle[b] = b.profile
 		}
 	}
 	a.mu.Unlock()
-	for _, b := range idle {
-		record, meetings, err := a.past(ctx, b.profile)
+	for b, p := range idle {
+		record, meetings, err := a.past(ctx, p)
 		if err != nil {
 			return err
 		}
 		a.mu.Lock()
-		if b.busy == 0 {
-			b.record.Dropped, b.record.Revalidations, b.meetings = record.Dropped, record.Revalidations, meetings
+		if b.busy == 0 { // else its game comes first, and then this once more
+			b.record.Dropped, b.record.Revalidations, b.meetings, b.outdated = record.Dropped, record.Revalidations, meetings, false
 		}
 		a.mu.Unlock()
 	}
@@ -376,17 +385,30 @@ func (a *Arena) obey(ctx context.Context, c command) error {
 		if g == nil || int(c.payload.Seat) >= len(g.opening.Seats) {
 			return errors.New("no such live game or seat")
 		}
+		// Only here is it known who plays, so only here can it be seen that staff would judge their own game.
+		for _, s := range g.opening.Seats {
+			if s.Owner == c.by {
+				return errors.New("refused: a bot of whoever gave the order plays in this game")
+			}
+		}
 		g.table.Forfeit(c.payload.Seat, engine.Disqualified)
 	case "drop_bot":
 		a.mu.Lock()
-		b := a.bots[c.payload.BotID]
+		b, quick := a.bots[c.payload.BotID], a.settings.Quick
 		var l *link.WebSocket
+		var key []byte
 		if b != nil {
-			l = b.link
+			l, key = b.link, b.key
 		}
 		a.mu.Unlock()
 		if l == nil {
 			return errors.New("not connected")
+		}
+		// The owner may have connected with the new token already.
+		if p, err := a.store.byToken(ctx, &quick, key); err == nil && !p.gone {
+			return errors.New("connected with a token that is still good")
+		} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
 		}
 		l.Close(wire.CloseRevoked, "token revoked, bot retired or account banned")
 	case "refresh_bot":
@@ -463,9 +485,11 @@ func (a *Arena) resume(ctx context.Context) error {
 			s.journal.remove()
 			continue
 		}
-		if err := a.takeUp(ctx, s); err != nil {
+		if err := a.takeUp(ctx, s); errors.Is(err, errLost) {
 			slog.Error("game not taken up", "game", s.opening.GameID, "error", err)
 			continue
+		} else if err != nil {
+			return err // the database is away; the games wait for the next start
 		}
 		kept = append(kept, s.opening.GameID)
 	}

@@ -32,6 +32,7 @@ type outbox struct {
 	spare  []frame // written frames, whose memory the queue uses again
 	bytes  int
 	closed bool
+	last   bool // nothing more will come
 	wake   chan struct{}
 }
 
@@ -114,6 +115,23 @@ func (o *outbox) done(f frame, at time.Time) {
 		o.spare = append(o.spare, f)
 	}
 	o.mu.Unlock()
+}
+
+// finish has the writer stop when everything is written.
+func (o *outbox) finish() {
+	o.mu.Lock()
+	o.last = true
+	o.mu.Unlock()
+	select {
+	case o.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (o *outbox) finished() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.last && len(o.queue) == 0
 }
 
 func (o *outbox) close() {

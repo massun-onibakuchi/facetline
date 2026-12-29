@@ -3,6 +3,7 @@ package table
 import (
 	"encoding/json"
 	"math/rand/v2"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -67,18 +68,31 @@ func (p *peer) quiet(kind string) {
 type keeper struct {
 	eliminations chan engine.Elimination
 	stopped      chan uint32
+	refused      atomic.Int32
+	storing      chan struct{} // if not nil, the result is stored once it is closed
 }
 
 func (k *keeper) Eliminated(_ *Table, e engine.Elimination, _ time.Time) *time.Time {
 	k.eliminations <- e
 	return nil
 }
-func (k *keeper) Changed(*Table, *Change)                    {}
+func (k *keeper) Changed(_ *Table, c *Change) {
+	if c.Violation >= 0 {
+		k.refused.Add(1)
+	}
+}
 func (k *keeper) Clocks(*Table, *engine.Position, time.Time) {}
-func (k *keeper) Finished(t *Table)                          { go t.Close([]byte(`{"type":"game_end"}`)) }
-func (k *keeper) Stopped(_ *Table, spent uint32)             { k.stopped <- spent }
-func (k *keeper) Answered(time.Duration)                     {}
-func first(moves []engine.Move) engine.Move                  { return moves[0] }
+func (k *keeper) Finished(t *Table) {
+	go func() {
+		if k.storing != nil {
+			<-k.storing
+		}
+		t.Close([]byte(`{"type":"game_end"}`))
+	}()
+}
+func (k *keeper) Stopped(_ *Table, spent uint32) { k.stopped <- spent }
+func (k *keeper) Answered(time.Duration)         {}
+func first(moves []engine.Move) engine.Move      { return moves[0] }
 func seated(seats int, control engine.TimeControl) *engine.Referee {
 	ref, err := engine.NewReferee(engine.RulesetFor(seats), control, engine.Shuffle(seats, rand.New(rand.NewPCG(1, 2))), first)
 	if err != nil {
@@ -94,7 +108,7 @@ type fixture struct {
 }
 
 func start(t *testing.T, seats int, control engine.TimeControl, options Options) *fixture {
-	f := &fixture{keeper: &keeper{make(chan engine.Elimination, 4), make(chan uint32, 1)}}
+	f := &fixture{keeper: &keeper{eliminations: make(chan engine.Elimination, 4), stopped: make(chan uint32, 1)}}
 	c := Config{GameID: 7, Mode: "ranked", Grace: 100 * time.Millisecond, Violations: 3}
 	var links []Link
 	for range seats {
@@ -138,6 +152,9 @@ func TestRefusals(t *testing.T) {
 	refused(f.peers[0], illegal, "illegal_move", 3)
 	if e := <-f.eliminations; e.Seat != 0 || e.Reason != engine.Violation {
 		t.Errorf("eliminated: %+v", e)
+	}
+	if n := f.refused.Load(); n != 3 {
+		t.Errorf("the host has heard of %d refused moves", n)
 	}
 	f.peers[0].next("eliminated")
 	// The stand-in has moved, and the others play on.
@@ -184,6 +201,37 @@ func TestReconnect(t *testing.T) {
 	f.Detach(back, time.Now())
 	if e := <-f.eliminations; e.Seat != 1 || e.Reason != engine.Disconnect {
 		t.Errorf("eliminated: %+v", e)
+	}
+}
+
+// Storing a result may take a while. A bot that comes back in the meantime still learns how the game ended.
+func TestReconnectAfterTheEnd(t *testing.T) {
+	f := &fixture{keeper: &keeper{eliminations: make(chan engine.Elimination, 4), storing: make(chan struct{})}}
+	f.Table = New(Config{GameID: 7, Mode: "ranked", Grace: time.Hour, Violations: 3, Options: make([]Options, 2)}, seated(2, hour), f)
+	first := newPeer(t)
+	go f.Run([]Link{first, newPeer(t)}, false)
+	f.Forfeit(1, engine.Disqualified)
+	<-f.eliminations
+	f.Detach(first, time.Now())
+	back := newPeer(t)
+	f.Attach([]uint8{0}, back)
+	back.next("game_start")
+	close(f.storing)
+	back.next("game_end")
+}
+
+// A move that was read in time counts, even if the table gets to it after the deadline.
+func TestMoveJustInTime(t *testing.T) {
+	f := start(t, 2, engine.TimeControl{InitialMS: 60}, Options{})
+	request := f.peers[0].next("request")
+	read := time.Now()
+	busy := make(chan struct{})
+	f.post(func() { <-busy })
+	f.Act(f.peers[0], act(0, request["legal"].([]any)[0]), read)
+	time.Sleep(100 * time.Millisecond)
+	close(busy)
+	if ack := f.peers[0].next("ack"); ack["accepted"] != true {
+		t.Errorf("the ack is %v", ack)
 	}
 }
 

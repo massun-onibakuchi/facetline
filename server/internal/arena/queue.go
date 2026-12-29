@@ -3,6 +3,7 @@ package arena
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"slices"
 	"time"
@@ -281,13 +282,17 @@ func (a *Arena) conclude(c *check) {
 	a.mu.Lock()
 	complete := a.closed() == "" || a.closed() == "capacity" // its place is reserved
 	for _, b := range c.members {
+		if b.check != c {
+			complete = false // its connection has ended since, and whatever it waits for now it asked for later
+			continue
+		}
 		b.check = nil
-		if c.acked[b.id] && b.link != nil && b.wait != nil {
+		if c.acked[b.id] && b.wait != nil {
 			continue
 		}
 		complete = false
 		if b.wait == nil {
-			continue // it left the queue by itself
+			continue // its last ready was refused
 		}
 		b.wait = nil
 		a.metrics.missedChecks.Inc()
@@ -338,8 +343,9 @@ func (a *Arena) punish(b *bot, p conduct.Penalty) {
 	a.metrics.penalties.WithLabelValues(string(p.Kind)).Inc()
 	b.unsaved = append(b.unsaved, p)
 	b.adopt(b.profile)
+	id := b.id
 	a.later(func(ctx context.Context) {
-		if retry(ctx, "penalty", func(ctx context.Context) error { return a.store.penalize(ctx, b.id, p) }) != nil {
+		if retry(ctx, "penalty", func(ctx context.Context) error { return a.store.penalize(ctx, id, p) }) != nil {
 			return
 		}
 		a.mu.Lock()
@@ -379,6 +385,7 @@ func (a *Arena) practice(now time.Time) {
 			running++
 			perOwner[b.owner]++
 			a.forming++
+			a.rehearsals[b.owner]++
 			starts = append(starts, start{l, table})
 		}
 		if b.wait != nil && !b.wait.held {
@@ -396,7 +403,10 @@ func (a *Arena) practice(now time.Time) {
 }
 
 func (a *Arena) practiceGames() (running int, perOwner map[int64]int) {
-	perOwner = map[int64]int{}
+	perOwner = maps.Clone(a.rehearsals)
+	for _, n := range perOwner {
+		running += n
+	}
 	for _, g := range a.games {
 		if g.opening.Mode == practice {
 			running++

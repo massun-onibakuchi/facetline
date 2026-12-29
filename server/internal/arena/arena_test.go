@@ -307,6 +307,41 @@ func TestEntrances(t *testing.T) {
 	}
 }
 
+// A new token takes the old connection down, but not one that was made with it already.
+func TestNewToken(t *testing.T) {
+	h := open(t)
+	old, changed := h.bot("ann", "2p", true), "ggb_new"
+	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
+	connect := func(token string) chan error {
+		over := make(chan error, 1)
+		go func() {
+			over <- botclient.Run(ctx, botclient.Config{URL: h.url(h.public), Token: token, Decide: anyMove})
+		}()
+		return over
+	}
+	first := connect(old)
+	h.eventually(1, `SELECT count(*) FROM connection_log`)
+	drop := func(applied int) {
+		h.exec(`INSERT INTO arena_commands (kind, payload) SELECT 'drop_bot', jsonb_build_object('bot_id', id) FROM bots WHERE name = 'ann'`)
+		h.eventually(applied, `SELECT count(*) FROM arena_commands WHERE applied_at IS NOT NULL`)
+	}
+	hash := sha256.Sum256([]byte(changed))
+	h.exec(`UPDATE bots SET token_hash = $1 WHERE name = 'ann'`, hash[:])
+	drop(1)
+	if err := <-first; err == nil {
+		t.Error("the old token still plays")
+	}
+	second := connect(changed)
+	h.eventually(2, `SELECT count(*) FROM connection_log`)
+	drop(2)
+	select {
+	case err := <-second:
+		t.Errorf("the new token was turned away: %v", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+}
+
 func TestDisqualify(t *testing.T) {
 	h := open(t)
 	h.houseBots()

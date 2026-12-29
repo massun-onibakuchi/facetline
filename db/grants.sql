@@ -93,7 +93,7 @@ CREATE POLICY bots_change ON bots FOR UPDATE TO gemgate_arena, gemgate_web USING
 
 -- Staff decisions. A void marks a game; it never edits the result.
 GRANT UPDATE (void_kind, voided_at, void_case_id, quick_excluded) ON games TO gemgate_web;
-GRANT UPDATE (until) ON bot_penalties TO gemgate_web;
+GRANT DELETE ON bot_penalties TO gemgate_web;
 GRANT INSERT ON cases, sanctions, appeals, user_reports, audit_log, arena_commands, settings_changes,
     announcements, rating_recomputations, jobs TO gemgate_web;
 GRANT SELECT (kind, key), UPDATE (requested_at) ON jobs TO gemgate_web;

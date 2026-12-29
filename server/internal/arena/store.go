@@ -61,9 +61,7 @@ const selectProfile = `
 	           AND s.revoked_at IS NULL AND s.starts_at <= now() AND s.ends_at > now()),
 	       (SELECT max(p.until) FROM bot_penalties p WHERE p.bot_id = b.id AND p.until > now()),
 	       b.status IN ('pending', 'revalidate') OR EXISTS (
-	           SELECT FROM bot_penalties p LEFT JOIN games g ON g.id = p.game_id
-	           WHERE p.bot_id = b.id AND p.kind = 'revalidate' AND p.created_at > coalesce(b.validated_at, '-infinity')
-	             AND g.void_kind IS DISTINCT FROM 'fault'),
+	           SELECT FROM bot_penalties p WHERE p.bot_id = b.id AND p.kind = 'revalidate' AND p.created_at > coalesce(b.validated_at, '-infinity')),
 	       q.mu, q.sigma, q.last_game_at, coalesce(q.provisional, true)
 	FROM bots b JOIN accounts a ON a.id = b.account_id JOIN ladders l ON l.id = b.ladder_id
 	LEFT JOIN quick_ratings q ON q.bot_id = b.id `
@@ -115,11 +113,12 @@ func (s store) record(ctx context.Context, p *profile) (conduct.Record, error) {
 	}
 	rows, err := s.db.Query(ctx, `
 		SELECT dropped FROM (
-			SELECT s.elimination_order > 0 AS dropped, s.finished_at
+			-- For an eliminated bot the game ended with that: it may have finished others before this one was over.
+			SELECT s.elimination_order > 0 AS dropped, coalesce(s.eliminated_at, s.finished_at) AS ended
 			FROM game_seats s JOIN games g ON g.id = s.game_id
 			WHERE s.bot_id = $1 AND s.mode = 'ranked' AND s.finished_at > $2 AND g.void_kind IS DISTINCT FROM 'fault'
-			ORDER BY s.finished_at DESC LIMIT 20) recent
-		ORDER BY finished_at`, p.id, since)
+			ORDER BY ended DESC LIMIT 20) recent
+		ORDER BY ended`, p.id, since)
 	if err != nil {
 		return r, err
 	}
@@ -127,10 +126,7 @@ func (s store) record(ctx context.Context, p *profile) (conduct.Record, error) {
 		return r, err
 	}
 	rows, err = s.db.Query(ctx, `
-		SELECT p.created_at FROM bot_penalties p LEFT JOIN games g ON g.id = p.game_id
-		WHERE p.bot_id = $1 AND p.kind = 'revalidate' AND p.created_at > now() - interval '7 days'
-		  AND g.void_kind IS DISTINCT FROM 'fault'
-		ORDER BY p.created_at`, p.id)
+		SELECT created_at FROM bot_penalties WHERE bot_id = $1 AND kind = 'revalidate' AND created_at > now() - interval '7 days' ORDER BY created_at`, p.id)
 	if err != nil {
 		return r, err
 	}
@@ -289,6 +285,7 @@ func (s store) disconnected(ctx context.Context, id int64, code int, at time.Tim
 type command struct {
 	id      int64
 	kind    string
+	by      int64 // the account that gave it, or 0
 	payload struct {
 		GameID int64 `json:"game_id"`
 		Seat   uint8 `json:"seat"`
@@ -297,12 +294,12 @@ type command struct {
 }
 
 func (s store) commands(ctx context.Context) ([]command, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, kind, payload FROM arena_commands WHERE applied_at IS NULL ORDER BY id`)
+	rows, err := s.db.Query(ctx, `SELECT id, kind, coalesce(issued_by, 0), payload FROM arena_commands WHERE applied_at IS NULL ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (c command, err error) {
-		return c, row.Scan(&c.id, &c.kind, &c.payload)
+		return c, row.Scan(&c.id, &c.kind, &c.by, &c.payload)
 	})
 }
 

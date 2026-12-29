@@ -174,7 +174,7 @@ func (s *Settings) Set(k Key, value json.RawMessage) error {
 		return fmt.Errorf("setting %s: %w", k.Name, err)
 	}
 	if !usable(fresh.Elem().Interface()) {
-		return fmt.Errorf("setting %s: a number is out of range", k.Name)
+		return fmt.Errorf("setting %s: a number is out of range, or a list empty or unsorted", k.Name)
 	}
 	field.Set(fresh.Elem())
 	return nil
@@ -189,11 +189,11 @@ func usable(value any) bool {
 	case float64:
 		return v >= 0
 	case []Band:
-		return slices.IsSortedFunc(v, func(a, b Band) int { return a.AfterS - b.AfterS })
+		return len(v) > 0 && slices.IsSortedFunc(v, func(a, b Band) int { return a.AfterS - b.AfterS })
 	case rating.QuickConstants:
 		return v.Sigma0 > 0 && v.Provisional > 0 && v.Tau >= 0 && v.Nu >= 0 && v.IdleDays >= 0 && v.HouseFloor >= 0 && v.Kappa > 0 && v.Kappa < 1
 	case rating.OfficialConstants:
-		return v.WindowDays > 0 && v.DailyDrift > 0 && v.Prior > 0 && v.Bootstrap > 0
+		return v.WindowDays > 0 && v.WindowDays <= 64 && v.DailyDrift > 0 && v.Prior > 0 && v.Bootstrap > 0
 	}
 	return true
 }

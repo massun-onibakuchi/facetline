@@ -93,7 +93,7 @@ func (a *Arena) admit(e Entrance, w http.ResponseWriter, r *http.Request) {
 	}
 	games := int64(max(1, p.concurrent))
 	l := link.NewWebSocket(ws, link.Limits{FrameBytes: wire.MaxMessage * min(games, 64), MessagesPerSecond: messagesPerSecond * int(games)})
-	a.connect(b, p, l)
+	a.connect(b, p, l, hash[:])
 	s := &session{arena: a, bot: b, link: l, log: make(chan int64, 1)}
 	agent := r.UserAgent()
 	a.later(func(ctx context.Context) {
@@ -149,13 +149,13 @@ func (a *Arena) release(ip string) {
 }
 
 // connect makes l the bot's link. It greets the bot and hands it the games it is seated in.
-func (a *Arena) connect(b *bot, p *profile, l *link.WebSocket) {
+func (a *Arena) connect(b *bot, p *profile, l *link.WebSocket, key []byte) {
 	b.serial.Lock()
 	defer b.serial.Unlock()
 	a.mu.Lock()
 	old := b.link
 	b.adopt(p)
-	b.link, b.wait = l, nil
+	b.link, b.key, b.wait, b.check = l, key, nil, nil
 	hello := a.hello(b)
 	type place struct {
 		table *table.Table
@@ -256,7 +256,7 @@ func (s *session) Closed(at time.Time) {
 	a.mu.Lock()
 	var tables []*table.Table
 	if b.link == s.link {
-		b.link, b.wait = nil, nil
+		b.link, b.wait, b.check = nil, nil, nil
 		if code := s.link.CloseCode(); code == 0 && !b.house && !a.stopping {
 			a.outage.lost(b, at, s.link.LastSeen())
 		}
@@ -264,14 +264,15 @@ func (s *session) Closed(at time.Time) {
 	for _, g := range b.games {
 		tables = append(tables, g.table)
 	}
+	id := b.id
 	a.mu.Unlock()
 	for _, t := range tables {
 		t.Detach(s.link, at)
 	}
 	a.later(func(ctx context.Context) {
-		if id := <-s.log; id != 0 {
-			if err := a.store.disconnected(ctx, id, s.link.CloseCode(), at); err != nil {
-				slog.Warn("disconnection not logged", "bot", b.id, "error", err)
+		if row := <-s.log; row != 0 {
+			if err := a.store.disconnected(ctx, row, s.link.CloseCode(), at); err != nil {
+				slog.Warn("disconnection not logged", "bot", id, "error", err)
 			}
 		}
 	})

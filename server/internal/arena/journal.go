@@ -229,9 +229,10 @@ func readJournal(path string) (*saved, error) {
 		if e.Violation != nil && *e.Violation < seats {
 			s.violations[*e.Violation]++
 		}
-		s.spentMS = 0
 		if e.SpentMS != nil {
 			s.spentMS = *e.SpentMS
+		} else if len(e.Decisions) > 0 {
+			s.spentMS = 0 // a new decision is open
 		}
 		s.lastAt = e.At
 	}

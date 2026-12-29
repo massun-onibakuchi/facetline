@@ -3,10 +3,14 @@ package arena
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"slices"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/massun-onibakuchi/gemgate/engine"
 	"github.com/massun-onibakuchi/gemgate/server/internal/feed"
@@ -23,8 +27,9 @@ type game struct {
 	table   *table.Table
 
 	journal   *journal
-	broken    bool // the journal could not be written
-	costs     []penalty
+	broken    bool      // the journal could not be written
+	changed   time.Time // when the last change happened
+	costs     []penalty // of the change that is being made
 	penalties []penalty
 	reports   []report
 	refused   []int
@@ -112,7 +117,7 @@ func (a *Arena) seat(g *game, bots []*bot, fresh bool) []table.Link {
 	defer a.mu.Unlock()
 	a.games[g.opening.GameID] = g
 	if fresh {
-		a.forming--
+		a.formed(g.opening.Mode, bots)
 	}
 	if g.opening.Mode == ranked {
 		g.ladder.meet(g.opening.Seats, g.opening.StartedAt)
@@ -148,11 +153,23 @@ func (a *Arena) seat(g *game, bots []*bot, fresh bool) []table.Link {
 	return links
 }
 
+// formed ends what practice, match and calibrate have begun: the table has become a game, or has failed.
+func (a *Arena) formed(mode string, bots []*bot) {
+	a.forming--
+	for _, b := range bots {
+		if mode == practice && !b.house {
+			if a.rehearsals[b.owner]--; a.rehearsals[b.owner] == 0 {
+				delete(a.rehearsals, b.owner)
+			}
+		}
+	}
+}
+
 // giveBack returns bots to the queue after their table failed to open.
 func (a *Arena) giveBack(mode string, bots []*bot) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.forming--
+	a.formed(mode, bots)
 	for _, b := range bots {
 		b.giveSeatBack()
 		if b.wait != nil && !b.house {
@@ -161,33 +178,38 @@ func (a *Arena) giveBack(mode string, bots []*bot) {
 	}
 }
 
-// takeUp goes on with a game from its journal.
+// takeUp puts a game from its journal back in place. Its table starts when the arena does, so that
+// nobody's time runs before the bots can come back. The error is errLost if it never can.
 func (a *Arena) takeUp(ctx context.Context, s *saved) error {
 	l := a.ladder(s.opening.Ladder)
 	if l == nil {
-		return errUnknownLadder
+		return fmt.Errorf("%w: there is no ladder %s", errLost, s.opening.Ladder)
 	}
 	ref, err := engine.Restore(s.record, standin(secret().IntN), nil)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errLost, err)
 	}
 	ref.Spend(s.spentMS)
 	g := &game{
-		arena: a, ladder: l, opening: &s.opening, journal: s.journal, penalties: s.penalties, reports: s.reports, refused: s.violations, dropped: s.dropped,
+		arena: a, ladder: l, opening: &s.opening, journal: s.journal, changed: s.lastAt, penalties: s.penalties, reports: s.reports,
+		refused: s.violations, dropped: s.dropped,
 	}
 	g.table = table.New(g.config(a), ref, g)
 	g.table.Restore(s.violations, s.reportBytes)
 	bots := make([]*bot, len(s.opening.Seats))
 	for i, seat := range s.opening.Seats {
-		if bots[i], err = a.known(ctx, seat.Bot); err != nil {
+		if bots[i], err = a.known(ctx, seat.Bot); errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("%w: there is no bot %d", errLost, seat.Bot)
+		} else if err != nil {
 			return err
 		}
 	}
 	a.seat(g, bots, false)
 	g.announce(ref)
-	go g.table.Run(nil, false)
 	return nil
 }
+
+var errLost = errors.New("the game cannot be taken up")
 
 // known returns a bot by id. The first time it reads the bot's past from the database; from then on
 // the arena itself keeps it up to date.
@@ -248,7 +270,6 @@ func (g *game) Eliminated(_ *table.Table, e engine.Elimination, at time.Time) *t
 	}
 	p := b.record.Drop(at)
 	g.costs = append(g.costs, penalty{s.Bot, p})
-	a.punish(b, p)
 	return &p.Until
 }
 
@@ -259,8 +280,9 @@ func (g *game) stillIn(bot int64) []uint8 {
 
 // Changed implements table.Host: the journal first, then the spectators.
 func (g *game) Changed(_ *table.Table, c *table.Change) {
-	e := entry{Decisions: c.Decisions, Eliminations: c.Eliminations, Penalties: g.costs, At: c.At}
-	g.penalties, g.costs = append(g.penalties, g.costs...), nil
+	costs := g.costs
+	e := entry{Decisions: c.Decisions, Eliminations: c.Eliminations, Penalties: costs, At: c.At}
+	g.penalties, g.costs, g.changed = append(g.penalties, costs...), nil, c.At
 	for _, r := range c.Reports {
 		e.Reports = append(e.Reports, report{r.Decision, r.Seat, json.RawMessage(r.JSON)})
 	}
@@ -269,11 +291,20 @@ func (g *game) Changed(_ *table.Table, c *table.Change) {
 		g.refused[c.Violation]++
 		e.Violation = &c.Violation
 	}
-	if err := g.journal.write(&e); err != nil && !g.broken {
-		// The game goes on; only a restart would now lose what follows.
+	if g.broken {
+		// A line after a gap would make the lines before it worthless.
+	} else if err := g.journal.write(&e); err != nil {
+		// The game goes on. Only a restart would take it back to here.
 		g.broken = true
 		g.arena.metrics.journalErrors.Inc()
 		slog.Error("journal not written", "game", g.opening.GameID, "error", err)
+	}
+	if len(costs) > 0 {
+		g.arena.mu.Lock()
+		for _, p := range costs {
+			g.arena.punish(g.arena.bots[p.Bot], p.Penalty)
+		}
+		g.arena.mu.Unlock()
 	}
 	if g.opening.Mode == practice {
 		return
@@ -297,8 +328,10 @@ func (g *game) Answered(delay time.Duration) { g.arena.metrics.answered.Observe(
 
 // Stopped implements table.Host.
 func (g *game) Stopped(_ *table.Table, spentMS uint32) {
-	if err := g.journal.write(&entry{SpentMS: &spentMS, At: time.Now()}); err != nil {
-		slog.Error("journal not written", "game", g.opening.GameID, "error", err)
+	if !g.broken {
+		if err := g.journal.write(&entry{SpentMS: &spentMS, At: time.Now()}); err != nil {
+			slog.Error("journal not written", "game", g.opening.GameID, "error", err)
+		}
 	}
 	if err := g.journal.sync(); err != nil {
 		slog.Error("journal not on disk", "game", g.opening.GameID, "error", err)
@@ -355,6 +388,13 @@ func (a *Arena) dismiss(g *game, o *outcome, seats []settled) {
 			b.record.Validated()
 			a.later(func(ctx context.Context) { a.refresh(ctx, s.Bot) })
 		}
+		if b.outdated && b.busy == 0 {
+			a.later(func(ctx context.Context) {
+				if err := a.reloadRecords(ctx); err != nil {
+					slog.Warn("histories not read again", "error", err)
+				}
+			})
+		}
 	}
 }
 
@@ -362,7 +402,7 @@ func (a *Arena) dismiss(g *game, o *outcome, seats []settled) {
 func (g *game) outcome(ref *engine.Referee) *outcome {
 	record := ref.Record()
 	o := &outcome{
-		opening: g.opening, finishedAt: time.Now().UTC().Truncate(time.Microsecond), record: zip(record.AppendJSON(nil, nil)),
+		opening: g.opening, finishedAt: g.changed.UTC().Truncate(time.Microsecond), record: zip(record.AppendJSON(nil, nil)),
 		result: ref.Result(), decisions: ref.Decisions(), turns: ref.Turns(), seats: make([]seatOutcome, len(g.opening.Seats)), penalties: g.penalties,
 	}
 	if text := reportsJSON(g.opening.GameID, g.reports); text != nil {

@@ -1,12 +1,8 @@
 package arena
 
 import (
-	"errors"
-
 	"github.com/prometheus/client_golang/prometheus"
 )
-
-var errUnknownLadder = errors.New("arena: a journal names a ladder that does not exist")
 
 type metrics struct {
 	answered       prometheus.Histogram

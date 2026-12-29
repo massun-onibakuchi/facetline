@@ -20,7 +20,8 @@ const (
 	writeLimit = 10 * time.Second
 )
 
-// Limits bounds what a peer may send.
+// Limits bounds what a peer may send. An answer to a request does not count as a message: however fast
+// a bot thinks, its game sets the pace.
 type Limits struct {
 	FrameBytes        int64
 	MessagesPerSecond int
@@ -35,19 +36,24 @@ type WebSocket struct {
 	ctx    context.Context
 	seen   atomic.Int64 // unix nanoseconds of the last sign of life
 	closed atomic.Pointer[websocket.CloseError]
+	told   chan struct{} // closed when the peer has been told why, or could not be
+	asked  atomic.Int64  // requests sent since the reader last looked
 }
 
 // NewWebSocket wraps a connection. Serve has to be called for anything to happen.
 func NewWebSocket(ws *websocket.Conn, limits Limits) *WebSocket {
 	ws.SetReadLimit(limits.FrameBytes)
-	c := &WebSocket{ws: ws, out: newOutbox(false), limits: limits}
+	c := &WebSocket{ws: ws, out: newOutbox(false), limits: limits, told: make(chan struct{})}
 	c.ctx, c.cancel = context.WithCancel(context.Background())
 	c.seen.Store(time.Now().UnixNano())
 	return c
 }
 
-// Send queues a message in its form. sent, if not nil, is called once it has been written.
+// Send queues a message in its form. sent goes with a request, and is called once that has been written.
 func (c *WebSocket) Send(form wire.Form, message []byte, sent func(time.Time)) {
+	if sent != nil {
+		c.asked.Add(1)
+	}
 	if c.out.push(form, message, sent) != nil {
 		c.Close(wire.CloseLimit, "not reading")
 	}
@@ -62,9 +68,13 @@ func (c *WebSocket) Close(code int, reason string) {
 		go func() {
 			c.ws.Close(websocket.StatusCode(code), reason)
 			c.cancel()
+			close(c.told)
 		}()
 	}
 }
+
+// Finish ends the link once the peer has got everything.
+func (c *WebSocket) Finish() { c.out.finish() }
 
 // CloseCode returns the code this side closed the link with, or 0 if it did not.
 func (c *WebSocket) CloseCode() int {
@@ -79,6 +89,9 @@ func (c *WebSocket) Serve(h Handler) {
 	go c.write()
 	go c.ping()
 	c.read(h)
+	if c.closed.Load() != nil {
+		<-c.told
+	}
 	c.cancel()
 	c.out.close()
 	c.ws.CloseNow()
@@ -104,7 +117,7 @@ func (c *WebSocket) read(h Handler) {
 		}
 		now := time.Now()
 		c.seen.Store(now.UnixNano())
-		budget = min(float64(2*c.limits.MessagesPerSecond), budget+now.Sub(last).Seconds()*float64(c.limits.MessagesPerSecond))
+		budget = min(float64(2*c.limits.MessagesPerSecond), budget+now.Sub(last).Seconds()*float64(c.limits.MessagesPerSecond)) + float64(c.asked.Swap(0))
 		last = now
 		form := wire.JSON
 		if kind == websocket.MessageBinary {
@@ -125,6 +138,10 @@ func (c *WebSocket) write() {
 	for {
 		f, ok := c.out.take()
 		if !ok {
+			if c.out.finished() {
+				c.Close(int(websocket.StatusNormalClosure), "over")
+				return
+			}
 			select {
 			case <-c.out.wake:
 				continue
