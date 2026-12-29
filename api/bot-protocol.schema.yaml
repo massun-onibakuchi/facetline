@@ -13,7 +13,7 @@ description: |
   delivered the previous one.
 
   Line transport. The same JSON messages, one per line on standard input and output, for engines
-  that would rather not speak WebSocket: `gemgate connect --exec <command>` holds the connection
+  that would rather not speak WebSocket: `gemgate connect -- <program>` holds the connection
   and the token and starts the engine, and `gemgate local` plays such engines against each other.
   Nothing in a message says which transport carried it.
 

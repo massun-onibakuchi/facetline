@@ -31,8 +31,9 @@ info:
     Seats are 0-based. Times are RFC 3339 in UTC. Ratings are points on one scale per ladder and are
     never comparable across ladders. Lists page with an opaque `cursor`; `next` is null on the last
     page. Errors are RFC 9457 problem documents whose `code` is stable and whose text is not.
-    Rate limits are reported in `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a
-    refused request gets 429 with `Retry-After`.
+    A request over a limit gets 429 with `Retry-After`. Answers to an account report what is left in
+    `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; public ones are shared by a cache
+    and cannot.
 
     Requests that change state with a session cookie must send `X-Gemgate-CSRF: 1` and come from
     the web origin, which is this one. Records, replay bundles, reports, catalogs and archives are
@@ -974,7 +975,10 @@ paths:
       tags: [account]
       operationId: createWebhook
       summary: Add a webhook. The signing secret is returned once.
-      description: Deliveries are JSON `Notification` bodies signed with HMAC-SHA256 in `X-Gemgate-Signature`. Only public https hosts are accepted.
+      description: |
+        Deliveries are JSON `Notification` bodies. `X-Gemgate-Signature` is `t=<unix seconds>,v1=<hex>`, where
+        the second part is the HMAC-SHA256 of `<t>.<body>` with the webhook's secret. Compare it in constant
+        time and refuse old times. Only public https hosts are accepted, and redirects are not followed.
       security: [{session: []}, {token: [write]}]
       requestBody:
         required: true
