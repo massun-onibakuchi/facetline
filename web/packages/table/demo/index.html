@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@gemgate/table demo</title>
+<style>
+  :root { --background:#0B0C0E; --text:#FAFAFB; color-scheme:dark }
+  body { margin:0; background:var(--background); color:var(--text); font:14px Inter,system-ui,sans-serif; display:grid; grid-template-rows:auto 1fr auto; height:100dvh }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; padding:8px 12px; align-items:center }
+  button,select { font:inherit; color:inherit; background:#1D1F24; border:1px solid #36383F; border-radius:8px; min-height:34px; padding:0 10px }
+  main { display:grid; grid-template-rows:auto 1fr auto; gap:6px; padding:0 12px; min-height:0 }
+  .seats { display:flex; justify-content:space-around; gap:8px }
+  .seat { background:#121316; border:1px solid #36383F; border-radius:12px; padding:6px 10px; flex:1; max-width:340px; font-variant-numeric:tabular-nums }
+  .seat.on { border-color:#FF484D }
+  #host { min-height:0; position:relative }
+  input[type=range] { flex:1; min-width:120px }
+  body.bare { grid-template-rows:1fr } body.bare .bar, body.bare .seats { display:none } body.bare main { grid-template-rows:1fr; padding:0 }
+</style>
+<div class="bar">
+  <select id="game"><option>2p</option><option>3p</option><option selected>4p</option></select>
+  <button id="prev">◀</button><button id="next">▶ step</button><button id="auto">Auto</button>
+  <input id="seek" type="range" min="0" value="0"><span id="at"></span>
+  <select id="speed"><option>0.1</option><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option><option>4</option></select>
+  <label><input id="cine" type="checkbox"> cinematic</label><label><input id="reduced" type="checkbox"> reduced motion</label>
+  <select id="lang"><option>en</option><option>ja</option></select>
+  <button id="lose">lose context</button><button id="restore">restore</button>
+</div>
+<main><div class="seats" id="top"></div><div id="host"></div><div class="seats" id="bottom"></div></main>
+<div class="bar" id="info"></div>
+<script type="module" src="./main.ts"></script>
