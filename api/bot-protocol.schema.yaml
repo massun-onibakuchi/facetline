@@ -7,9 +7,15 @@ description: |
   API (api/openapi.yaml refers to the $defs below) all carry exactly these values.
 
   Transport. One WebSocket to wss://play.<domain>/v1/bot with `Authorization: Bearer <bot token>`.
-  The server pings every 10 s. Messages are addressed by `game_id`, so one connection carries as
-  many games as `hello.limits.concurrent_games` allows and no message depends on which
-  connection or server delivered the previous one.
+  The server pings every 10 s and closes a connection that leaves two pings unanswered. Messages
+  are addressed by `game_id`, so one connection carries as many games as
+  `hello.limits.concurrent_games` allows and no message depends on which connection or server
+  delivered the previous one.
+
+  Line transport. The same JSON messages, one per line on standard input and output, for engines
+  that would rather not speak WebSocket: `gemgate connect --exec <command>` holds the connection
+  and the token and starts the engine, and `gemgate local` plays such engines against each other.
+  Nothing in a message says which transport carried it.
 
   Encodings. Every message has a JSON form, sent as a text frame. The four messages of the
   playing loop (request, update, ack, act) also have a fixed-layout binary form, sent as a
@@ -20,7 +26,9 @@ description: |
 
   Flow. hello → ready → ready_check → ready_ack → game_start → (request → act → ack)* → game_end,
   then ready again. A bot that only answers `request` with one of its `legal` moves plays
-  correctly; everything else is optional.
+  correctly; everything else is optional. A `ready` stands until its games start, the connection
+  closes or a ready_check goes unanswered; a later `ready` replaces one that still waits. A bot
+  leaves the queue by closing its connection, which costs nothing while it sits in no game.
 
   Turns, decisions and moves. A turn is a main action (take, reserve or buy), the refill it
   causes, and then what the rules settle at the end of the turn. A seat is asked at two points
@@ -62,18 +70,29 @@ description: |
   the moment the `act` is read, on the server's monotonic clock. It runs whether or not the bot
   is connected.
 
+  Reports never touch play. A report that is malformed, larger than `limits.report_bytes`, or past
+  the seat's `limits.report_game_bytes` for the game is dropped and `ack.report_dropped` says so;
+  the move beside it is judged as if the report had not been sent.
+
   Reconnecting. A new connection with the same token replaces the old one and takes over its
   games: for each, the server sends game_start with `resumed: true`, then the pending request
   or an update whose `events` hold the whole public history of the game. A seat to move with no
   connection for the grace period is eliminated, unless its time runs out first. Time during
   which the arena itself was not serving is never charged, and the grace period starts anew
-  when it serves again.
+  when it serves again. When most participants lose their connection within seconds of each
+  other, the arena treats it as its own outage: play goes on for whoever is connected, but no
+  clock runs and no seat is eliminated for being away until most of them are back or two minutes
+  have passed.
 
   Compatibility. Receivers ignore unknown message types and unknown fields. Moves are the
-  exception: the server parses them strictly and refuses anything else as `malformed`.
+  exception: the server parses them strictly and refuses anything else as `malformed`. Additions
+  that such receivers survive stay in v1. Anything else is a new path (/v2/bot) served beside the
+  old one for at least 90 days.
 
   Close codes. 1012 arena restarting, reconnect. 4001 replaced by a newer connection.
-  4002 message size or rate limit exceeded. 4003 token revoked, bot retired or account suspended.
+  4002 message size or rate limit exceeded. 4003 token revoked, bot retired or account banned for
+  good. A bot whose account is banned from ranked play for a time stays connected with status
+  `suspended` and may practice. An upgrade request without a valid token is answered with 401.
 
 oneOf:
   - $ref: '#/$defs/ServerMessage'
@@ -487,7 +506,7 @@ $defs:
       time_control: {$ref: '#/$defs/TimeControl'}
       limits:
         type: object
-        required: [concurrent_games, message_bytes, messages_per_second, ready_check_ms, disconnect_grace_ms, violations, report_bytes]
+        required: [concurrent_games, message_bytes, messages_per_second, ready_check_ms, disconnect_grace_ms, violations, report_bytes, report_game_bytes, ranked_games_per_day]
         properties:
           concurrent_games:
             description: Games this bot may play at once on its connection. 1 for every registered bot; more for house bots and in local play.
@@ -502,7 +521,9 @@ $defs:
           violations:
             description: Malformed or illegal submissions in one game that eliminate the seat.
             type: integer
-          report_bytes: {type: integer}
+          report_bytes: {type: integer, description: One report as JSON.}
+          report_game_bytes: {type: integer, description: All reports of one seat in one game.}
+          ranked_games_per_day: {type: integer, description: Ranked games this bot may start within any 24 hours.}
       game_ids:
         description: Games this bot is seated in; a resumed game_start follows for each.
         type: array
@@ -524,7 +545,7 @@ $defs:
             url: https://data.gemgate.example/catalogs/b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9.json
         colors: [white, blue, green, red, black, gold]
         time_control: {initial_ms: 120000, increment_ms: 3000}
-        limits: {concurrent_games: 1, message_bytes: 16384, messages_per_second: 20, ready_check_ms: 3000, disconnect_grace_ms: 30000, violations: 3, report_bytes: 4096}
+        limits: {concurrent_games: 1, message_bytes: 16384, messages_per_second: 20, ready_check_ms: 3000, disconnect_grace_ms: 30000, violations: 3, report_bytes: 4096, report_game_bytes: 65536, ranked_games_per_day: 300}
         game_ids: []
 
   ReadyCheck:
@@ -713,12 +734,16 @@ $defs:
         type: integer
       time_left_ms: {type: integer}
       violations: {type: integer, minimum: 0}
+      report_dropped:
+        description: The report sent with this move was not kept. Absent means false.
+        type: boolean
     if: {properties: {accepted: {const: false}}}
     then: {required: [error]}
     else: {required: [elapsed_ms]}
     examples:
       - {type: ack, game_id: 860, decision: 14, accepted: true, elapsed_ms: 380, time_left_ms: 121670, violations: 0}
       - {type: ack, game_id: 860, decision: 14, accepted: false, error: illegal_move, time_left_ms: 121400, violations: 1}
+      - {type: ack, game_id: 860, decision: 31, accepted: true, elapsed_ms: 95, time_left_ms: 121575, violations: 0, report_dropped: true}
 
   Eliminated:
     description: |
@@ -732,12 +757,17 @@ $defs:
       seat: {$ref: '#/$defs/Seat'}
       reason: {$ref: '#/$defs/EliminationReason'}
       decision: {type: integer, minimum: 0}
-      queue_after: {type: string, format: date-time}
+      queue_after:
+        description: Ranked `ready` is refused before this time; null after a practice game, which carries no penalty.
+        oneOf: [{type: string, format: date-time}, {type: 'null'}]
     examples:
       - {type: eliminated, game_id: 861, seat: 2, reason: timeout, decision: 40, queue_after: '2027-03-01T09:21:00Z'}
+      - {type: eliminated, game_id: 862, seat: 0, reason: violation, decision: 12, queue_after: null}
 
   GameEnd:
-    description: Sent to seats still attached when the game is over and its result is logged.
+    description: |
+      Sent to seats still attached when the game is over and its result is logged. The `urls` of a
+      practice game need the owner's session or a personal API token.
     type: object
     required: [type, game_id, result, seats, urls]
     properties:
@@ -793,18 +823,34 @@ $defs:
           record: https://data.gemgate.example/records/857.json
 
   Notice:
-    description: Out-of-band information. Safe to ignore.
+    description: |
+      Out-of-band information. Safe to ignore. `queue_refused`: the `ready` was dropped; send it
+      again, not before `until` if that is present. `queue_held`: the `ready` stands but no table
+      forms for now. Both say why in `reason`.
     type: object
     required: [type, code, message]
     properties:
       type: {const: notice}
       code:
         enum: [queue_refused, queue_held, status_changed, maintenance, rules_change, sanction]
+      reason:
+        description: |
+          Refused. unvalidated: the bot must first pass a practice game. paused, suspended,
+          cooldown: see `hello.bot`. account_age: the GitHub account is too young for ranked play.
+          ranked_quota, practice_quota: the bot's ranked games of the last 24 hours or the
+          account's practice games of the last hour are used up. game_limit: the bot already plays
+          `limits.concurrent_games` games.
+          Held. capacity: the arena is full. draining: it is closing for an update. outage: clocks
+          are held.
+        enum: [unvalidated, paused, suspended, cooldown, account_age, ranked_quota, practice_quota, game_limit, capacity, draining, outage]
       message: {type: string}
       until: {type: string, format: date-time}
       status: {type: string}
+    if: {properties: {code: {enum: [queue_refused, queue_held]}}}
+    then: {required: [reason]}
     examples:
-      - {type: notice, code: queue_held, message: 'Two eliminations in a row. Ranked play resumes at the given time.', until: '2027-03-01T09:31:00Z'}
+      - {type: notice, code: queue_refused, reason: cooldown, message: 'Two eliminations in a row. Ranked play resumes at the given time.', until: '2027-03-01T09:31:00Z'}
+      - {type: notice, code: queue_held, reason: capacity, message: The arena is full. The next free table is yours.}
 
   # ------------------------------------------------------------------ bot → server
 
@@ -858,7 +904,11 @@ $defs:
       game_id: {type: integer}
       decision: {type: integer, minimum: 0}
       move: {$ref: '#/$defs/Move'}
-      report: {$ref: '#/$defs/Report'}
+      report:
+        description: |
+          Judged on its own, after the rest of the message has been read as if this property were
+          absent: a value that does not match Report is dropped, never `malformed`.
+        $ref: '#/$defs/Report'
     examples:
       - {type: act, game_id: 860, decision: 14, move: {take: [1, 1, 1, 0, 0, 0]}}
       - {type: act, game_id: 860, decision: 31, move: {discard: [0, 1, 0, 0, 0, 0]}}

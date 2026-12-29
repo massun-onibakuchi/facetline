@@ -11,17 +11,20 @@
 --     scheduled job to become correct.
 --   * "Valid ranked game": status = 'finished' AND mode IN ('ranked', 'calibration')
 --     AND void_kind IS NULL. It is the input to official ratings and public statistics.
---   * A result is final for quick ratings a fixed number of days after the game finished
---     (setting quick_finality_days). A game voided before that leaves the quick-rating input
---     and the log is replayed from it; a game voided later keeps its place there and is only
---     marked (void_after_final). A recomputation therefore never reaches further back than
---     that many days, whatever the age of the log.
+--   * "Quick-rating input": seq IS NOT NULL AND NOT quick_excluded. A result is final for quick
+--     ratings a fixed number of days after the game finished (setting quick_finality_days).
+--     Until then a void sets quick_excluded, a reversed void clears it, and the log is replayed
+--     from that game. Afterwards neither touches it. A recomputation therefore never reaches
+--     further back than that many days, whatever the age of the log.
 --   * Records, replay bundles, thought reports and archives live in object storage, keyed by game
 --     id. This database holds no game positions.
---   * The job queue's own tables belong to the queue library and its migrations. Jobs are
---     enqueued in the transaction that causes them and carry a unique key, so a retried job or a
---     repeated enqueue does its work once; webhook deliveries are such jobs, one per notification
---     and webhook.
+--   * Which process may read or write what is part of the design: see grants.sql.
+--   * Growth, measured with this file: 1.5 KB per 3-seat game kept forever (games, game_seats,
+--     quick_rating_log), plus 0.4 KB kept for 400 days (game_seat_facts).
+--   * The job queue's own tables belong to the queue library and its migrations, in schema
+--     `queue`. Jobs are enqueued in the transaction that causes them and carry a unique key, so a
+--     retried job or a repeated enqueue does its work once; webhook deliveries are such jobs, one
+--     per notification and webhook.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
@@ -35,8 +38,8 @@ CREATE TABLE accounts (
     id                 bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     -- GitHub numeric user id; NULL once the account is deleted and for the operator account.
     github_id          bigint UNIQUE,
-    -- Keyed hash of github_id. Outlives deletion so that sanctions cannot be shed by
-    -- deleting and re-creating the account.
+    -- Keyed hash of github_id. Outlives deletion: signing in again revives this row, with the
+    -- sanctions that refer to it, instead of creating another. The key can never be rotated.
     github_id_hmac     bytea UNIQUE,
     login              text NOT NULL,
     -- NFKC + case-folded login, for search.
@@ -67,15 +70,18 @@ CREATE TABLE web_sessions (
 );
 CREATE INDEX web_sessions_account ON web_sessions (account_id);
 
--- Personal API tokens for the management API.
+-- Personal API tokens for the management API. No token outlives a year.
 CREATE TABLE api_tokens (
     id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     account_id    bigint NOT NULL REFERENCES accounts ON DELETE CASCADE,
     name          text NOT NULL CHECK (char_length(name) BETWEEN 1 AND 64),
     token_hash    bytea NOT NULL UNIQUE,
+    access        text NOT NULL CHECK (access IN ('read', 'write')),
     created_at    timestamptz NOT NULL DEFAULT now(),
+    expires_at    timestamptz NOT NULL,
     last_used_at  timestamptz,
-    revoked_at    timestamptz
+    revoked_at    timestamptz,
+    CHECK (expires_at <= created_at + interval '365 days')
 );
 CREATE INDEX api_tokens_account ON api_tokens (account_id);
 
@@ -192,8 +198,8 @@ CREATE TABLE games (
     void_kind          void_kind,
     voided_at          timestamptz,
     void_case_id       bigint,
-    -- Voided after the result was final for quick ratings: still part of their input.
-    void_after_final   boolean NOT NULL DEFAULT false,
+    -- Not part of the quick-rating input: voided before its result was final for quick ratings.
+    quick_excluded     boolean NOT NULL DEFAULT false,
     -- Set once the record passed replay verification and record, replay bundle and reports
     -- are in object storage.
     published_at       timestamptz,
@@ -209,9 +215,16 @@ CREATE TABLE games (
                                     AND decisions IS NOT NULL AND turns IS NOT NULL)),
     CHECK ((seq IS NOT NULL) = (status = 'finished' AND mode IN ('ranked', 'calibration'))),
     CHECK ((void_kind IS NULL) = (voided_at IS NULL)),
-    CHECK (NOT void_after_final OR void_kind IS NOT NULL),
+    CHECK (NOT quick_excluded OR seq IS NOT NULL),
     CHECK (status <> 'aborted' OR void_kind IS NOT DISTINCT FROM 'fault')
 );
+-- Only practice games expire. Everything else stays, void or not.
+CREATE FUNCTION keep_rated_games() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    RAISE EXCEPTION 'game % is not a practice game', OLD.id USING ERRCODE = 'restrict_violation';
+END $$;
+CREATE TRIGGER games_keep_rated BEFORE DELETE ON games
+    FOR EACH ROW WHEN (OLD.mode <> 'practice') EXECUTE FUNCTION keep_rated_games();
 -- Arena grid: newest ranked tables first, optionally by seat count.
 CREATE INDEX games_arena ON games (id DESC) WHERE mode = 'ranked' AND status = 'finished';
 CREATE INDEX games_arena_seats ON games (seats, id DESC) WHERE mode = 'ranked' AND status = 'finished';
@@ -303,7 +316,11 @@ CREATE TABLE game_seat_facts (
 -- now() is past every `until` of its rows. The arena writes the row when the elimination
 -- happens, which can be minutes before the game ends; game_id is filled in by the finish
 -- transaction, so that no row ties a bot to a game still in progress. A fault void ends the
--- penalties of its game by setting `until` to the time of the void.
+-- penalties of its game by setting `until` to the time of the void, and returns a bot that only
+-- they sent to 'revalidate' to 'active'. Reversing the void imposes nothing again.
+-- bots.status is public, so it turns to 'revalidate' only in the finish transaction, and only if
+-- the bot has not been retired meanwhile: changing it earlier would tell a spectator which bot
+-- just dropped out of a live game. The row's `until` holds the bot back until then.
 CREATE TYPE penalty_kind AS ENUM ('requeue_delay', 'cooldown', 'revalidate', 'ready_check');
 
 CREATE TABLE bot_penalties (
@@ -346,14 +363,14 @@ CREATE TABLE quick_rating_log (
     mu_after      double precision NOT NULL,
     sigma_after   double precision NOT NULL,
     PRIMARY KEY (ladder_id, seq, seat),
-    FOREIGN KEY (ladder_id, seq) REFERENCES games (ladder_id, seq) ON DELETE CASCADE
+    FOREIGN KEY (ladder_id, seq) REFERENCES games (ladder_id, seq)
 );
 CREATE INDEX quick_rating_log_bot ON quick_rating_log (bot_id, seq DESC);
 
 CREATE TYPE run_status AS ENUM ('running', 'published', 'failed');
 
--- One simultaneous estimate of a ladder. Published runs are kept forever: rating history charts
--- draw them and never recompute.
+-- One simultaneous estimate of a ladder. Rating history charts draw the stored runs and never
+-- recompute. Every run is kept for 30 days, then the last published run of each UTC day forever.
 CREATE TABLE rating_runs (
     id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ladder_id     text NOT NULL REFERENCES ladders,
@@ -419,10 +436,11 @@ CREATE TABLE head_to_head (
     PRIMARY KEY (ladder_id, bot_id, opponent_id)
 );
 
--- Style features aggregated from game_seat_facts over the current run's window.
+-- Style features aggregated from game_seat_facts over the current run's window, replaced with
+-- each run.
 CREATE TABLE bot_style_profiles (
     bot_id         bigint PRIMARY KEY REFERENCES bots,
-    run_id         bigint NOT NULL REFERENCES rating_runs,
+    run_id         bigint NOT NULL REFERENCES rating_runs ON DELETE CASCADE,
     games          integer NOT NULL,
     turns          integer NOT NULL,
     features       jsonb NOT NULL,
@@ -434,9 +452,10 @@ CREATE TABLE bot_style_profiles (
 CREATE TABLE rating_recomputations (
     id              bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ladder_id       text NOT NULL REFERENCES ladders,
-    reason          text NOT NULL CHECK (reason IN ('violation', 'fault', 'repair')),
+    reason          text NOT NULL CHECK (reason IN ('violation', 'fault', 'reversal', 'repair')),
     from_seq        bigint NOT NULL,
-    games_voided    integer NOT NULL,
+    -- Games that left the input or came back into it.
+    games_changed   integer NOT NULL,
     games_replayed  integer NOT NULL,
     started_at      timestamptz NOT NULL DEFAULT now(),
     finished_at     timestamptz

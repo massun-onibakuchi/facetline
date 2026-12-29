@@ -23,8 +23,12 @@ run = "uv run tools/check_wire.py"
 description = "Validate the bot protocol schema, its examples and its strict move parsing"
 run = "uv run tools/check_protocol.py"
 
+[tasks."check:access"]
+description = "Check that every API operation asks for the authority its path promises"
+run = "uv run tools/check_access.py"
+
 [tasks."check:db"]
-description = "Execute db/schema.sql in PostgreSQL"
+description = "Execute db/schema.sql and db/grants.sql in PostgreSQL and prove the boundaries between processes"
 run = "node tools/check_schema.mjs"
 
 [tasks."check:env"]
@@ -37,7 +41,7 @@ run = [
 
 [tasks.check]
 description = "Every static check"
-depends = ["check:openapi", "check:protocol", "check:wire", "check:db", "check:env"]
+depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env"]
 
 [tasks.dev]
 description = "Start PostgreSQL with the schema loaded and an S3-compatible object store"

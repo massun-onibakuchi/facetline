@@ -157,7 +157,8 @@ structs:
     fields:
       - {name: status, type: u8, enum: status, json: [accepted, error]}
       - {name: violations, type: u8, json: violations}
-      - {name: pad0, type: u16, pad: true}
+      - {name: report_dropped, type: u8, json: report_dropped}
+      - {name: pad0, type: u8, pad: true}
       - {name: elapsed_ms, type: u32, json: elapsed_ms}
       - {name: time_left_ms, type: u32, json: time_left_ms}
       - {name: pad1, type: u32, pad: true}
