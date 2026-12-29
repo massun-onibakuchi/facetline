@@ -26,9 +26,18 @@ description: |
 
   Flow. hello → ready → ready_check → ready_ack → game_start → (request → act → ack)* → game_end,
   then ready again. A bot that only answers `request` with one of its `legal` moves plays
-  correctly; everything else is optional. A `ready` stands until its games start, the connection
-  closes or a ready_check goes unanswered; a later `ready` replaces one that still waits. A bot
-  leaves the queue by closing its connection, which costs nothing while it sits in no game.
+  correctly; everything else is optional.
+
+  A game is a stream of events. `game_start` carries the opening position, every `request` and
+  `update` carries the events since the previous one, and an event states the change it makes:
+  folding the events over the opening position gives every later position without knowing the
+  rules. A bot may keep its own state that way, as MJAI bots do, or read the full `observation`
+  that comes with every request and keep none. `gemgate replay` prints a finished game's record
+  as the messages one seat received, so a log and a live game feed a bot the same way.
+
+  Queue. A `ready` stands until its games start, the connection closes or a ready_check goes
+  unanswered; a later `ready` replaces one that still waits. A bot leaves the queue by closing its
+  connection, which costs nothing while it sits in no game.
 
   Turns, decisions and moves. A turn is a main action (take, reserve or buy), the refill it
   causes, and then what the rules settle at the end of the turn. A seat is asked at two points
@@ -314,9 +323,10 @@ $defs:
 
   Event:
     description: |
-      One public step of a game, in play order. The same values travel to bots, to spectators and
-      in replay bundles. `decision` is the number of the decision whose move produced the step,
-      absent for steps the server applied itself.
+      One step of a game, in play order. The same values travel to bots, to spectators and in
+      replay bundles; only the card of an unseen reservation differs, which the seat that made it
+      gets and everyone else sees as null. `decision` is the number of the decision whose move
+      produced the step, absent for steps the server applied itself.
     type: object
     required: [type, turn]
     properties:
@@ -341,7 +351,7 @@ $defs:
           and as negative counts the payment of a purchase and the return of a discard.
         $ref: '#/$defs/TokenDelta'
       card:
-        description: Null for a card reserved unseen, or for a refill that found the deck empty.
+        description: Null for a card another seat reserved unseen, or for a refill that found the deck empty.
         oneOf: [{$ref: '#/$defs/CardId'}, {type: 'null'}]
       tier: {$ref: '#/$defs/Tier'}
       slot:
@@ -561,7 +571,7 @@ $defs:
 
   GameStart:
     type: object
-    required: [type, game_id, mode, seat, seats, ruleset, time_control, resumed]
+    required: [type, game_id, mode, seat, seats, ruleset, time_control, resumed, observation]
     properties:
       type: {const: game_start}
       game_id: {type: integer}
@@ -571,12 +581,36 @@ $defs:
       ruleset: {type: string}
       time_control: {$ref: '#/$defs/TimeControl'}
       resumed: {type: boolean}
+      observation:
+        description: The opening position, before any event, also when resumed.
+        $ref: '#/$defs/Observation'
       opponents:
         description: Bot names by seat. Never present in ranked games.
         type: array
         items: {type: string}
     examples:
-      - {type: game_start, game_id: 860, mode: ranked, seat: 1, seats: 2, ruleset: gemgate-splendor-2p-v1, time_control: {initial_ms: 120000, increment_ms: 3000}, resumed: false}
+      - type: game_start
+        game_id: 860
+        mode: ranked
+        seat: 1
+        seats: 2
+        ruleset: gemgate-splendor-2p-v1
+        time_control: {initial_ms: 120000, increment_ms: 3000}
+        resumed: false
+        observation:
+          viewer: 1
+          turn: 0
+          turn_cap: 160
+          to_move: 0
+          pending: main
+          final_round: false
+          bank: [4, 4, 4, 4, 4, 5]
+          nobles: [2, 4, 8]
+          market: [17, 25, 21, 2, 47, 57, 62, 51, 77, 72, 80, 74]
+          decks: [36, 26, 16]
+          players:
+            - {tokens: [0, 0, 0, 0, 0, 0], bonuses: [0, 0, 0, 0, 0], prestige: 0, cards: [], nobles: [], reserved: [], eliminated: false}
+            - {tokens: [0, 0, 0, 0, 0, 0], bonuses: [0, 0, 0, 0, 0], prestige: 0, cards: [], nobles: [], reserved: [], eliminated: false}
 
   Request:
     description: The bot's seat must decide. Answer with `act` echoing `game_id` and `decision`.
@@ -589,7 +623,7 @@ $defs:
       kind: {$ref: '#/$defs/DecisionKind'}
       observation: {$ref: '#/$defs/Observation'}
       events:
-        description: Public steps since the previous request or update sent to this bot for this game.
+        description: Steps since the previous request or update sent to this bot for this game.
         type: array
         items: {$ref: '#/$defs/Event'}
       clocks_ms:
@@ -826,13 +860,14 @@ $defs:
     description: |
       Out-of-band information. Safe to ignore. `queue_refused`: the `ready` was dropped; send it
       again, not before `until` if that is present. `queue_held`: the `ready` stands but no table
-      forms for now. Both say why in `reason`.
+      forms for now. Both say why in `reason`. `unreadable`: a message that names no game could not
+      be read; a bot that sits in exactly one game gets a `malformed` ack for that game instead.
     type: object
     required: [type, code, message]
     properties:
       type: {const: notice}
       code:
-        enum: [queue_refused, queue_held, status_changed, maintenance, rules_change, sanction]
+        enum: [queue_refused, queue_held, unreadable, status_changed, maintenance, rules_change, sanction]
       reason:
         description: |
           Refused. unvalidated: the bot must first pass a practice game. paused, suspended,
