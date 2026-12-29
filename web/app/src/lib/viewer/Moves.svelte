@@ -1,0 +1,111 @@
+<script lang="ts">
+	import type { Catalog, GameSeat, Move } from "@gemgate/client";
+	import type { ViewerState } from "@gemgate/viewer";
+	import { summarize } from "@gemgate/viewer";
+	import { percent, seconds } from "#lib/format.ts";
+	import { page } from "$app/state";
+	import Pip from "./Pip.svelte";
+	import { moveSummary } from "./moves.ts";
+	import { sentence, summary, text } from "./words.ts";
+
+	let { st, catalog, players, named, onseek }: {
+		st: ViewerState;
+		catalog: Catalog | null;
+		players: GameSeat[];
+		named: boolean;
+		onseek: (at: number) => void;
+	} = $props();
+	const lang = $derived(page.data.lang);
+	const replay = $derived(st.replay);
+	const selected = $derived(st.marked ? st.marked.rev : st.mode === "replay" ? null : st.at);
+	const who = (seat: number): string => (named ? players[seat]?.bot?.name : undefined) ?? text.now.seat(seat + 1);
+
+	let list = $state<HTMLDivElement>();
+	// Centres the marked row in the list, and scrolls nothing else.
+	$effect(() => {
+		const rev = selected;
+		void st.rows.length;
+		if (!list || rev === null) return;
+		const row = list.querySelector<HTMLElement>(`[data-rev="${rev}"]`);
+		if (!row) return;
+		const box = list.getBoundingClientRect(), at = row.getBoundingClientRect();
+		list.scrollTop += at.top - box.top - (box.height - at.height) / 2;
+	});
+	function candidate(move: Move): string {
+		const s = replay && shownReport ? moveSummary(move, replay.position(st.at).observation, shownReport.seat) : null;
+		return s ? summary(lang, s, catalog) : JSON.stringify(move);
+	}
+	const shownReport = $derived(st.marked && replay ? replay.report(st.at) : undefined);
+</script>
+
+<div class="moves">
+	<h2>{text.now.moves}</h2>
+	<div class="list scroll" bind:this={list} role="region" aria-label={text.now.movesList} tabindex="-1">
+		{#if st.rows.length === 0}
+			<p class="muted pad">{st.position ? text.now.noMoves : text.now.loading}</p>
+		{:else}
+			<table class="table">
+				<thead><tr><th class="num">{text.now.num}</th><th>{text.now.by}</th><th>{text.now.action}</th><th class="num">{text.now.time}</th></tr></thead>
+				<tbody>
+					{#each st.rows as row (row.rev)}
+						<tr data-rev={row.rev} class={[row.rev === selected && "on", row.kind !== "decision" && "quiet"]} onclick={() => onseek(row.rev - 1)}>
+							<td class="num">
+								<button type="button" class="pick" aria-current={row.rev === selected ? "step" : undefined} onclick={(e) => { e.stopPropagation(); onseek(row.rev - 1); }}>
+									{row.decision ?? "·"}<span class="sr">{row.decision === null ? text.now.automatic : ""}</span>
+								</button>
+							</td>
+							<td><span class="who"><Pip seat={row.seat} /><span class="clip name">{who(row.seat)}</span></span></td>
+							<td>
+								{sentence(lang, summarize(row, replay ? replay.revealed(row, st.view) : null), catalog)}
+								{#if row.kind === "forced"}<span class="badge">{text.now.auto}</span>{/if}
+								{#if row.standin}<span class="badge">{text.now.standin}</span>{/if}
+								{#if replay?.report(row.rev - 1)}<span class="badge" title={text.now.selfReported}>R</span>{/if}
+							</td>
+							<td class="num nowrap">{row.kind === "decision" && !row.standin ? seconds(lang, row.elapsed_ms) : "–"}</td>
+						</tr>
+						{#if row.rev === selected && shownReport && replay}
+							<tr class="detail"><td colspan="4">
+								<p class="caption">{text.now.selfReported} · {text.now.reportFrom(shownReport.seat + 1)}</p>
+								{#if shownReport.first_place}
+									<p class="chips">{#each shownReport.first_place as p, seat (seat)}<span class="badge"><Pip {seat} size={10} />{who(seat)} {percent(lang, p, 1, 0)}</span>{/each}</p>
+								{/if}
+								{#if shownReport.candidates?.length}
+									<table class="table cands"><thead><tr><th>{text.now.candidates}</th><th class="num">{text.now.value}</th><th class="num">{text.now.visits}</th></tr></thead>
+										<tbody>{#each shownReport.candidates as c, i (i)}
+											<tr><td>{candidate(c.move)}</td><td class="num">{c.value ?? "–"}</td><td class="num">{c.visits ?? "–"}</td></tr>
+										{/each}</tbody>
+									</table>
+								{/if}
+								{#if shownReport.nodes !== undefined}<p class="caption">{text.now.nodes}: {shownReport.nodes}</p>{/if}
+								{#if shownReport.note}<p class="note">{text.now.noteOf}: {shownReport.note}</p>{/if}
+							</td></tr>
+						{/if}
+					{/each}
+				</tbody>
+			</table>
+		{/if}
+	</div>
+</div>
+
+<style>
+	.moves { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-height: 0; height: 100% }
+	.list { overflow: auto; min-height: 0; max-height: 100%; border-top: 1px solid var(--color-divider); position: relative }
+	.pad { padding: 16px 0 }
+	table { table-layout: auto }
+	thead th { position: sticky; top: 0; background: var(--color-surface); z-index: 1 }
+	td { height: 40px !important }
+	tr { cursor: pointer }
+	.nowrap { white-space: nowrap }
+	tr.on { background: var(--color-selected) }
+	tr.on td:first-child { box-shadow: inset 3px 0 var(--color-primary) }
+	tr.quiet td { color: var(--color-secondary) }
+	.pick { min-width: 36px; min-height: 28px; font: inherit; color: inherit; font-variant-numeric: tabular-nums }
+	.who { display: inline-flex; align-items: center; gap: 8px; max-width: 14ch }
+	@media (max-width: 520px) { .name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } td, th { padding-inline: 6px !important } }
+	.detail { cursor: default; background: var(--color-selected) }
+	.detail td { height: auto !important; padding: 8px 12px 12px; display: table-cell }
+	.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 }
+	.cands { margin: 6px 0 }
+	.cands td { height: 32px !important }
+	.note { margin-top: 6px; overflow-wrap: anywhere }
+</style>

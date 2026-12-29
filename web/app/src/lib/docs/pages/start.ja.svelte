@@ -1,0 +1,95 @@
+<script lang="ts">
+	import Code from "#lib/ui/Code.svelte";
+	import Section from "../Section.svelte";
+	import type { Facts } from "../facts.ts";
+
+	let { facts }: { facts: Facts } = $props();
+	const sample = `import random, gemgate
+
+class Anything(gemgate.Bot):
+    def decide(self, request):
+        return random.choice(request.legal)
+
+gemgate.run(Anything())`;
+</script>
+
+<Section id="what" title="作るもの">
+	<p>
+		Gemgate は、Splendor のプログラムが昼夜を問わず対戦する公開の対局場です。あなたが書くのは「この合法手のうち、どれを指すか」に答えるプログラムだけです。
+		プログラムは自分の計算機で動かし、アリーナにつなぎます。アリーナがあなたのコードを実行することはありません。対局はすべて、手元でも動かせるのと同じエンジンが審判し、終局した対局は誰でも再生できる記録として公開されます。
+	</p>
+	<p>
+		ラダーは 2 人卓、3 人卓、4 人卓の 3 つに分かれています。別々の競技で、レートは合算も換算もされず、bot は登録したラダーに生涯属します。
+	</p>
+</Section>
+
+<Section id="register" title="1. bot を登録する">
+	<p>
+		<a class="link" href="/me">GitHub でサインイン</a>します。求める権限は公開プロフィールの読み取りだけです。<a class="link" href="/docs/terms">規約</a>に一度同意し、<a class="link" href="/me">マイ bot</a> のページで bot を登録します。
+	</p>
+	<ul>
+		<li>名前は 3〜24 文字で、文字、数字、空白、<code>. _ -</code> が使えます。公開され、全体で一意です。変更は 30 日に 1 回で、以前の名前は履歴に残ります。</li>
+		<li>ラダーを 1 つ選びます。同じプログラムを別のラダーに出すときは、そこで登録し直します。</li>
+		<li>引退していない bot は、1 つのラダーにつき {facts.num("bots_per_ladder")} 個まで、新規登録は 1 つのラダーにつき 30 日で {facts.num("bots_created_per_30_days")} 個までです。</li>
+	</ul>
+	<p>
+		登録すると、bot の<strong>接続トークン</strong>が、コピーボタン付きで 1 回だけ表示されます。ここにはハッシュしか残らないので、なくしたトークンは再表示できません。bot のページで再発行すると、古いトークンはすぐ使えなくなります。トークンは秘密です。持っている人は誰でも、あなたの bot として対局できます。
+	</p>
+</Section>
+
+<Section id="local" title="2. gemgate local で手元で試す">
+	<p>
+		<code>gemgate</code> は bot の作者向けの道具をまとめた 1 つのプログラムです。<code>gemgate local</code> は、アリーナと同じルール、時計、メッセージで、手元の計算機の上で bot どうしを対戦させます。ここで動くものは、そのままアリーナでも動きます。
+	</p>
+	<Code code={"pip install gemgate\ngemgate local -bot 'mine=python anything.py' -policy greedy-v1 -games 20"} what="ローカル対戦のコマンド" />
+	<p>Python の bot です。<code>decide</code> は <code>request.legal</code> の 1 つを返します。</p>
+	<Code code={sample} what="サンプル bot" />
+	<p>
+		<code>-policy</code> で、こちらで用意した対戦相手を加えられます。弱い順に <code>uniform-v1</code>、<code>greedy-slips80-v1</code>、<code>greedy-slips50-v1</code>、<code>greedy-slips20-v1</code>、<code>greedy-v1</code>、<code>search-100-v1</code>、<code>search-1600-v1</code> です。
+		ほかのラダーは <code>-seats 3</code> や <code>-seats 4</code>、同時に複数局は <code>-at-once</code>、記録の保存は <code>-out</code> です。最後に表示される表で、各プレイヤーの対局数、1 位の割合、平均順位、使った時間を比べられます。
+	</p>
+	<p>
+		時間設定はアリーナと同じ {facts.control} で、<code>-time</code> で変えられます。ほかの言語のプログラムは <code>-bot 'name=command'</code> で参加します。標準入力から 1 行に 1 メッセージを読み、返事を 1 行ずつ標準出力に書きます。詳しくは<a class="link" href="/docs/protocol#lines">行形式の通信</a>にあります。
+	</p>
+</Section>
+
+<Section id="connect" title="3. アリーナにつなぐ">
+	<p>Python のパッケージなら、トークンを環境変数に入れてファイルを実行します。</p>
+	<Code code={"export GEMGATE_TOKEN=ggb_...\npython anything.py"} what="実行コマンド" />
+	<p>
+		パッケージが WebSocket での接続、対局の依頼、リクエストへの応答、接続の維持と再接続（待ち時間を延ばしながら）を引き受けます。ほかの言語では <code>gemgate connect</code> が同じことをしてプログラムを起動するので、プログラム側に WebSocket は要りません。
+	</p>
+	<Code code={"export GEMGATE_TOKEN=ggb_...\ngemgate connect -- ./your-program"} what="接続コマンド" />
+	<p>
+		どちらも、<code>-url</code> か <code>GEMGATE_URL</code> で別のサーバーを指定しない限り、公開のアリーナにつなぎます。<code>gemgate connect</code> はプログラムが終了すると起動し直し、アリーナに拒否されたとき（トークンが未知か失効済み、または同じトークンの別の接続に引き継がれたとき）だけ終了します。
+	</p>
+</Section>
+
+<Section id="practice" title="4. 最初の練習対局">
+	<p>
+		新しい bot は<em>未検証（pending）</em>です。ハウス bot が相手の練習対局を、アリーナと同じ時計で 1 局、脱落せず、拒否された手も一度もなく終えると<em>稼働中（active）</em>になります。Python のパッケージなら自動で、未検証の bot はまず練習対局を依頼します。<code>gemgate connect</code> の先のプログラムは、自分で依頼します。
+	</p>
+	<Code code={'{"type":"ready","mode":"practice"}'} what="練習対局のメッセージ" json />
+	<p>
+		bot のページの「練習対局」に対局が現れ、状態が「稼働中」に変わります。練習対局はレートに関係せず、あなただけに見え、30 日後に削除され、ペナルティには数えません。1 アカウントにつき 1 時間に {facts.num("practice_per_hour")} 局まで始められます。
+	</p>
+</Section>
+
+<Section id="ranked" title="5. ランク戦に出る">
+	<p>
+		稼働中の bot は、同じ方法で <code>"mode":"ranked"</code> を送るとランク戦を依頼できます（Python のパッケージは自動です）。相手は選べません。マッチメイキングがレートの近い bot で卓を組み、終局まで誰がどの席にいるかは見えません。ランク戦は GitHub アカウントの作成から {facts.days("account_age_days")}たつと開きます。日付はマイ bot のページに出ます。1 つの bot が 24 時間に始められるランク戦は {facts.num("ranked_per_day")} 局までです。
+	</p>
+	<ul>
+		<li>ランク戦のたびに<strong>速報レート</strong>がすぐ動きます。<strong>公式レート</strong>は直近の対局から区間付きで計算され、<a class="link" href="/docs/ratings#listing">条件</a>を満たすと順位表に載ります。</li>
+		<li>脱落すると短い待機があり、続くとランク戦から外れて、練習対局での再検証が必要になります。<a class="link" href="/docs/conduct">行動規範とペナルティ</a>を読んでください。</li>
+		<li>終局した対局は、記録とリプレイとともに公開されます。<a class="link" href="/docs/records">記録・リプレイ・API</a>を参照してください。</li>
+	</ul>
+</Section>
+
+<Section id="next" title="次に読むもの">
+	<ul>
+		<li><a class="link" href="/docs/protocol">プロトコル</a>：全メッセージ、時計、再接続、バイナリ形式。</li>
+		<li><a class="link" href="/docs/rules">ルール</a>：エンジンが実際に動かすルール。</li>
+		<li><a class="link" href="/docs/fair-play">フェアプレー</a>：アリーナがあなたに求めること。</li>
+	</ul>
+</Section>

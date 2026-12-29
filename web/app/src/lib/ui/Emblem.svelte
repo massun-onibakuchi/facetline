@@ -1,0 +1,26 @@
+<script lang="ts">
+	/** A bot's own faceted emblem, derived from its id. Never shown where names are not public. */
+	let { id, house = false, size = 24 }: { id: number; house?: boolean; size?: number } = $props();
+
+	const drawn = $derived.by(() => {
+		const hash = Math.imul(id ^ 0x9e3779b9, 0x85ebca6b) >>> 0, hue = hash % 360, sides = [4, 5, 6, 8][(hash >>> 9) % 4]!;
+		const corner = (i: number, r: number) => {
+			const a = (((sides === 4 ? 0 : -90) + (360 * i) / sides) * Math.PI) / 180;
+			return `${(16 + r * Math.cos(a)).toFixed(2)} ${(16 + r * Math.sin(a)).toFixed(2)}`;
+		};
+		const all = Array.from({ length: sides }, (_, i) => i);
+		return {
+			facets: all.map((i) => ({
+				path: `M16 16L${corner(i, 14)}L${corner(i + 1, 14)}Z`,
+				tone: house ? `hsl(220 8% ${34 + ((i * 17) % 34)}%)` : `hsl(${hue} 72% ${38 + ((i * 17 + (hash >>> 13)) % 32)}%)`,
+			})),
+			table: `M${all.map((i) => corner(i, 6.3)).join("L")}Z`,
+			light: house ? "hsl(220 8% 74%)" : `hsl(${hue} 80% 76%)`,
+		};
+	});
+</script>
+
+<svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" style="flex:none">
+	{#each drawn.facets as facet, i (i)}<path d={facet.path} fill={facet.tone} />{/each}
+	<path d={drawn.table} fill={drawn.light} opacity=".85" />
+</svg>

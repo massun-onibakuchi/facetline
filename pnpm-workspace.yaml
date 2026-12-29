@@ -1,5 +1,8 @@
 packages:
   - web/app
   - web/packages/*
+allowBuilds:
+  esbuild: true
+  workerd: true
 minimumReleaseAgeExclude:
   - '@redocly/cli@2.98.0'

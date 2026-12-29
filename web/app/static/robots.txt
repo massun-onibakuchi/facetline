@@ -1,0 +1,20 @@
+# Game pages grow by tens of millions a year. The daily archives on /replays hold the same games.
+User-agent: *
+Disallow: /games/
+Disallow: /embed/
+Disallow: /me
+Disallow: /admin
+Disallow: /v1/
+
+# Previews of shared links.
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: Slackbot-LinkExpanding
+User-agent: Discordbot
+User-agent: LinkedInBot
+User-agent: TelegramBot
+User-agent: WhatsApp
+Allow: /games/
+Disallow: /me
+Disallow: /admin
+Disallow: /v1/
