@@ -187,44 +187,6 @@ export function present(enter: V3, hover: V3, exit: V3, q0: Q): Flight {
   };
 }
 
-const LIFT = 0.34, WINDUP = 0.09;
-
-/** How long `show` takes before it lets go. */
-export const showing = (hold: number): number => LIFT + hold + WINDUP;
-
-/**
- * Picked up by hand, turned toward the camera by `face`, held for a moment so that it catches the light, then
- * tossed past the rim. The hand speeds it up before it lets go, a little beyond `hand`.
- */
-export function show(from: V3, hand: V3, exit: V3, face: number, hold: number, spin: number): Flight {
-  const k0 = WINDUP / 2;
-  let a = arc(hand, exit, hand.y + 0.014);
-  for (let i = 0; i < 6; i++) { // where it is let go depends on how fast it is then
-    const release = { x: hand.x + a.vx * k0, y: hand.y + a.vy * k0, z: hand.z + a.vz * k0 };
-    a = arc(release, exit, release.y + 0.014);
-  }
-  const release = a.from;
-  const held = { x: release.x - a.vx * k0, y: release.y - a.vy * k0, z: release.z - a.vz * k0 };
-  const flat: Q = { x: 0, y: 0, z: 0, w: 1 }, free = showing(hold);
-  return {
-    duration: free + a.T, impact: Infinity,
-    at(t, out) {
-      t = clamp(t, 0, free + a.T);
-      out.puff = 0;
-      const k = smooth(Math.min(1, t / LIFT)), rest = Math.max(0, t - LIFT), away = Math.max(0, t - free);
-      out.p.x = from.x + (held.x - from.x) * k; out.p.y = from.y + (held.y - from.y) * k; out.p.z = from.z + (held.z - from.z) * k;
-      const push = Math.max(0, Math.min(t, free) - (free - WINDUP));
-      const s = (push * push) / (2 * WINDUP);
-      out.p.x += a.vx * s; out.p.y += a.vy * s; out.p.z += a.vz * s;
-      if (away > 0) arcAt(a, away, out.p);
-      // The far edge leaves the table first; in the hand the piece sways a little.
-      const sway = 0.05 * Math.sin(rest * 7) * Math.exp(-away * 6);
-      qAxis(flat, 0, 1, 0, sway + spin * away);
-      put(out.q, 1, 0, 0, face * k - 0.9 * away, flat);
-      out.bend = 0.55 * Math.sin(Math.PI * Math.min(1, t / LIFT)) * Math.exp(-rest * 8) + 0.35 * Math.sin((Math.PI * push) / WINDUP);
-    },
-  };
-}
 
 /** A tile on an air cushion: accelerates, brakes to rest at `to`, then settles onto the felt with a small bounce. */
 export function glide(from: V3, to: V3, hover: number): Flight {

@@ -5,11 +5,10 @@
 	import { page } from "$app/state";
 	import { text } from "./words.ts";
 
-	let { viewer, st, catalog, cinematic, oninspect }: {
+	let { viewer, st, catalog, oninspect }: {
 		viewer: Viewer | null;
 		st: ViewerState | null;
 		catalog: Catalog | null;
-		cinematic: boolean;
 		oninspect: (target: Inspected | null) => void;
 	} = $props();
 	const lang = $derived(page.data.lang);
@@ -42,7 +41,6 @@
 	$effect(() => { if (viewer) viewer.settle = () => busy; });
 	// What is asked for is read before the table is there, so that a later change is noticed.
 	$effect(() => { const locale = lang; if (ready) table?.setLocale(locale); });
-	$effect(() => { const on = cinematic; if (ready) table?.setCinematic(on); });
 
 	$effect(() => {
 		const s = st;

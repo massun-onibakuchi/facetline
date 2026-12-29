@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Catalog, ReplayBundle } from "@gemgate/client";
 import { boardOf } from "./board.ts";
-import { cloneBoard } from "./board.ts";
-import { begin, land, planEnd, planStep, stage } from "./plan.ts";
+import { planEnd, planStep } from "./plan.ts";
 
 const load = <T>(name: string): T => JSON.parse(readFileSync(new URL(`../demo/public/${name}.json`, import.meta.url), "utf8"));
 const catalog = load<Catalog>("catalog");
@@ -69,22 +68,6 @@ test("an ordinary step moves for roughly half a second to a second at speed 1", 
         assert.ok(end >= 0.4 && end <= 1.05, `${n} rev ${step.rev}: ${end.toFixed(2)} s`);
       }
       before = plan.board;
-    }
-  }
-});
-
-test("a step staged for the camera moves the same pieces and ends in the same position", () => {
-  for (const n of ["2p", "3p", "4p"]) {
-    const bundle = load<ReplayBundle>(`replay-${n}`);
-    let before = boardOf(bundle.initial.observation);
-    for (const step of bundle.steps) {
-      const staged = stage(planStep(before, step, [], tierOfCard)!), board = cloneBoard(before);
-      // The refill lies down after the card has left its slot, whenever that is.
-      for (const m of [...staged.moves].sort((a, b) => a.start - b.start)) begin(board, m);
-      for (const m of [...staged.moves].sort((a, b) => a.start - b.start)) land(board, m);
-      assert.deepEqual(board, boardOf(step.observation), `${n} rev ${step.rev}`);
-      assert.ok(planEnd(staged) <= 3, `${n} rev ${step.rev}: ${planEnd(staged)} s`);
-      before = boardOf(step.observation);
     }
   }
 });

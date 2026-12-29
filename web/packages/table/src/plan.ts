@@ -5,46 +5,20 @@ export type Spot = { at: "market"; slot: number } | { at: "deck"; tier: number }
 
 export type Move =
   | { kind: "chip"; color: number; seat: number; leave: boolean; index: number; start: number }
-  | { kind: "card"; how: "take" | "show" | "refill" | "present"; card: number | null; tier: number; from: Spot; to: Spot; faceUp: boolean; start: number }
-  | { kind: "noble"; noble: number; seat: number; start: number; shown?: boolean };
+  | { kind: "card"; how: "take" | "refill" | "present"; card: number | null; tier: number; from: Spot; to: Spot; faceUp: boolean; start: number }
+  | { kind: "noble"; noble: number; seat: number; start: number };
 
 export interface Plan { moves: Move[]; board: Board }
 
 /** Seconds a move takes at speed 1, as the samplers in physics.ts realise it. */
-const NOMINAL = { chipArrive: 0.58, chipLeave: 0.38, take: 0.36, show: 0.95, refill: 0.52, present: 0.33, noble: 0.34 };
+const NOMINAL = { chipArrive: 0.58, chipLeave: 0.38, take: 0.36, refill: 0.52, present: 0.33, noble: 0.34 };
 const BUDGET = 1;
-/** How long a piece is held up to the camera. */
-export const HOLD = 0.24;
 
 const durationOf = (m: Move): number =>
-  m.kind === "chip" ? (m.leave ? NOMINAL.chipLeave : NOMINAL.chipArrive) : m.kind === "noble" ? (m.shown ? NOMINAL.show : NOMINAL.noble) : NOMINAL[m.how];
+  m.kind === "chip" ? (m.leave ? NOMINAL.chipLeave : NOMINAL.chipArrive) : m.kind === "noble" ? NOMINAL.noble : NOMINAL[m.how];
 
 /** When the last move of a plan is expected to settle, in seconds at speed 1. */
 export const planEnd = (plan: Plan): number => Math.max(0, ...plan.moves.map((m) => m.start + durationOf(m)));
-
-/**
- * The same plan told one thing after another, for the camera: a bought card or a noble is held up before it goes,
- * the payment follows, and the slot is filled last.
- */
-export function stage(plan: Plan): Plan {
-  const bought = plan.moves.some((m) => m.kind === "card" && m.how === "take" && m.to.at === "seat" && plan.moves.some((c) => c.kind === "chip" && !c.leave));
-  const noble = plan.moves.some((m) => m.kind === "noble");
-  if (!bought && !noble) return plan;
-  let chip = 0;
-  const after = bought ? 0.62 : 0, last = (): number => after + chip * 0.09;
-  const moves = plan.moves.map((m): Move => {
-    if (!bought) return m;
-    if (m.kind === "card" && m.how === "take") return { ...m, how: "show", start: 0 };
-    if (m.kind === "chip") return { ...m, start: after + chip++ * 0.09 };
-    return m;
-  });
-  const free = Math.max(last(), bought ? NOMINAL.show * 0.8 : 0);
-  return {
-    board: plan.board,
-    moves: moves.map((m) => (bought && m.kind === "card" && m.how === "refill" ? { ...m, start: free }
-      : m.kind === "noble" ? { ...m, shown: true, start: bought ? free + 0.3 : m.start } : m)),
-  };
-}
 
 /** The board change at the moment a move lets go of its source … */
 export function begin(b: Board, m: Move): void {

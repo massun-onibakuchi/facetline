@@ -1,19 +1,17 @@
-import { Vector3 } from "three";
+import { type PerspectiveCamera, Vector3 } from "three";
 import type { Catalog, Step } from "@gemgate/client";
 import type { Art } from "../art/shop.ts";
 import { type Board, boardOf, sameBoard } from "../board.ts";
-import { type CameraPose, contractPose, exitReach, project } from "../camera.ts";
+import { type CameraPose, contractPose, exitReach, position, project } from "../camera.ts";
 import { changesOf } from "../changes.ts";
-import { type DirectorState, type Shot, film } from "../director.ts";
 import { BANK_Z, CARD_D, CARD_T, CARD_W, CHIP_H, CHIP_R, NOBLE, marketPos, noblePos, seatExit, stackPos } from "../layout.ts";
 import type { Palette } from "../palette.ts";
-import { type Plan, planStep, stage } from "../plan.ts";
+import { planStep } from "../plan.ts";
 import type { Scope } from "../scope.ts";
 import type { Target } from "../target.ts";
 import type { Rect, TableView } from "../types.ts";
 import { Run } from "./conductor.ts";
 import type { Mark } from "./marks.ts";
-import { Rig } from "./rig.ts";
 import { type Stage, createStage } from "./stage.ts";
 import { type Frame, World } from "./world.ts";
 
@@ -31,7 +29,6 @@ export class GlView {
   readonly canvas: HTMLCanvasElement;
   private stage: Stage;
   private world: World;
-  private rig: Rig;
   private catalog: Catalog;
   private parent: HTMLElement;
   private reduced: () => boolean;
@@ -41,17 +38,9 @@ export class GlView {
   private run: Run | null = null;
   private runStart: number | null = null;
   private speed = 1;
-  /** Seconds the camera is ahead of the action, and how fast the action runs. */
-  private lead = 0;
-  private pace = 1;
-  private hold = 0;
   private settle: (() => void) | null = null;
-  private timeline: { shots: Shot[]; i: number; start: number | null; speed: number } | null = null;
-  private director: DirectorState = { side: 1 };
-  private lastEnd = -1e9;
-  private cinematic = false;
   private aspect = 1;
-  private contract: CameraPose;
+  private pose: CameraPose;
   private reach = 0.5;
   private pr = 1;
   private raf = 0;
@@ -63,9 +52,6 @@ export class GlView {
   private warming = false;
   private started = false;
   private shown = false;
-  /** When a camera that has nothing left to follow goes back to the wide view. */
-  private homeAt = 0;
-  private vignette: HTMLElement;
   private hooks: GlHooks;
   private fadeUntil = 0;
   private idle: Frame;
@@ -81,16 +67,11 @@ export class GlView {
     this.stage = createStage(this.canvas, p, weak);
     parent.prepend(this.canvas);
     scope.defer(() => this.canvas.remove());
-    this.vignette = document.createElement("div");
-    this.vignette.style.cssText = "position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(10,6,4,.72) 100%)";
-    this.canvas.after(this.vignette);
-    scope.defer(() => this.vignette.remove());
     this.world = new World(this.stage, art, p);
     scope.defer(() => { this.world.dispose(); this.stage.dispose(); });
     this.board = { seats: 2, market: Array(12).fill(null), decks: [0, 0, 0], nobles: [], bank: [0, 0, 0, 0, 0, 0] };
     this.idle = { board: this.board, hidden: new Set(), chips: [], cards: [], nobles: [], squish: Array(6).fill(0) };
-    this.contract = contractPose(1);
-    this.rig = new Rig(this.contract);
+    this.pose = contractPose(1);
 
     scope.defer(() => { this.dead = true; cancelAnimationFrame(this.raf); this.cancel(); });
     scope.defer(art.watch(() => this.invalidate()));
@@ -119,7 +100,6 @@ export class GlView {
     this.target = view;
     this.board = boardOf(view.observation);
     this.afterChange(view);
-    this.rig.goal = this.contract; this.rig.omega = 3; this.timeline = null;
     this.invalidate();
   }
 
@@ -127,9 +107,8 @@ export class GlView {
     this.started = true;
     if (this.lostContext) { this.show(view); return Promise.resolve(); }
     const prev = this.target;
-    if (this.run && prev) { this.lastEnd = performance.now(); this.show(prev); } else this.cancel();
-    const told = this.reduced() ? null : planStep(this.board, step, view.reveal ?? [], (id) => this.catalog.cards[id]!.tier);
-    const plan = told && this.cinematic && speed <= 2 ? stage(told) : told;
+    if (this.run && prev) this.show(prev); else this.cancel();
+    const plan = this.reduced() ? null : planStep(this.board, step, view.reveal ?? [], (id) => this.catalog.cards[id]!.tier);
     if (!plan) {
       const fade = this.reduced() && !sameBoard(boardOf(view.observation), this.board);
       this.show(view);
@@ -140,14 +119,8 @@ export class GlView {
     this.world.marks.setChanged([]);
     this.run = new Run(this.board, plan, this.reach);
     this.runStart = null; this.speed = Math.max(speed, 0.01);
-    this.schedule(step, plan, speed);
     this.invalidate();
     return new Promise((resolve) => { this.settle = resolve; });
-  }
-
-  setCinematic(on: boolean): void {
-    this.cinematic = on;
-    if (!on) { this.timeline = null; this.rig.goal = this.contract; this.rig.omega = 3; this.invalidate(); }
   }
 
   /** Marks the keyboard-focused item and returns its client rectangle. */
@@ -172,28 +145,17 @@ export class GlView {
     ]);
   }
 
-  private schedule(step: Step, plan: Plan, speed: number): void {
-    const continuous = this.timeline !== null || performance.now() - this.lastEnd < 600;
-    this.lead = 0; this.pace = 1;
-    if (!this.cinematic || this.reduced()) { this.timeline = null; this.rig.goal = this.contract; return; }
-    const scene = film(step, plan, {
-      aspect: this.aspect, speed, contract: this.contract, before: this.board, continuous, prestigeOf: (c) => this.catalog.cards[c]!.prestige,
-    }, this.director);
-    this.lead = scene.lead; this.pace = scene.pace; this.hold = scene.hold;
-    this.timeline = { shots: scene.shots, i: 0, start: null, speed };
-  }
-
   private resize(): void {
     const w = this.parent.clientWidth, h = this.parent.clientHeight;
     if (!w || !h) return;
     this.stage.renderer.setPixelRatio(this.pr);
     this.stage.renderer.setSize(w, h, false);
     this.aspect = w / h;
-    this.contract = contractPose(this.aspect);
-    this.world.marks.lean(this.contract.polar);
-    if (!this.timeline && !this.run) this.rig.jump(this.contract); else this.rig.goal = this.contract;
+    this.pose = contractPose(this.aspect);
+    this.aim(this.stage.camera);
+    this.world.marks.lean(this.pose.polar);
     // exits must lie past the frame, whatever its shape
-    this.reach = exitReach(this.contract, this.aspect, (r) => seatExit(0, 2, r));
+    this.reach = exitReach(this.pose, this.aspect, (r) => seatExit(0, 2, r));
     this.invalidate();
   }
 
@@ -201,7 +163,6 @@ export class GlView {
   private warm(): void {
     this.warming = true;
     this.idle.board = this.board;
-    this.rig.apply(this.stage.camera, this.aspect);
     this.world.draw(this.idle);
     void this.stage.renderer.compileAsync(this.stage.scene, this.stage.camera).then(() => {
       if (this.dead) return;
@@ -227,49 +188,34 @@ export class GlView {
 
     if (this.run) {
       this.runStart ??= now;
-      frame = this.run.at((((now - this.runStart) / 1000) * this.speed - this.lead) * this.pace);
+      frame = this.run.at(((now - this.runStart) / 1000) * this.speed);
       if (this.run.done) {
         const view = this.target!;
-        this.run = null; this.runStart = null; this.lastEnd = performance.now();
-        this.homeAt = now + (1000 * this.hold) / this.speed;
+        this.run = null; this.runStart = null;
         this.board = boardOf(view.observation);
         this.afterChange(view);
         frame = this.idle; frame.board = this.board;
         const s = this.settle; this.settle = null; s?.();
       } else again = true;
     }
-    const tl = this.timeline;
-    if (tl) {
-      tl.start ??= now;
-      const t = ((now - tl.start) / 1000) * tl.speed;
-      while (tl.i < tl.shots.length && tl.shots[tl.i]!.at <= t) {
-        const s = tl.shots[tl.i++]!;
-        if (s.cut) this.rig.jump(s.pose); else this.rig.goal = s.pose;
-        this.rig.omega = s.omega;
-      }
-      if (tl.i >= tl.shots.length && !this.run && now >= this.homeAt) {
-        this.timeline = null; this.rig.goal = this.contract; this.rig.omega = 2.2;
-      }
-      again = true;
-    }
-    this.rig.update(dt);
-    if (!this.rig.settled) again = true;
-    this.rig.apply(this.stage.camera, this.aspect);
     this.world.draw(frame);
     this.fade(now);
-    this.depthCue();
     this.stage.renderer.render(this.stage.scene, this.stage.camera);
     if (!this.shown) { this.shown = true; this.hooks.ready(); }
     this.govern(dt, again);
     if (again || now < this.fadeUntil) this.invalidate();
   }
 
-  /** Close shots darken and desaturate what lies beyond the subject: fog toward the backdrop plus a vignette. */
-  private depthCue(): void {
-    const d = this.rig.pose.dist, near = Math.min(1, Math.max(0, (1 - d / this.contract.dist) / 0.55));
-    this.stage.fog.near = d * 1.05;
-    this.stage.fog.far = d * (2.3 + 12 * (1 - near) * (1 - near));
-    this.vignette.style.opacity = String(near * 0.85);
+  private aim(camera: PerspectiveCamera): void {
+    const c = position(this.pose);
+    camera.aspect = this.aspect;
+    camera.fov = (this.pose.fov * 180) / Math.PI;
+    camera.position.set(c.x, c.y, c.z);
+    camera.lookAt(this.pose.tx, this.pose.ty, this.pose.tz);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    this.stage.fog.near = this.pose.dist * 1.05;
+    this.stage.fog.far = this.pose.dist * 14.3;
   }
 
   private fade(now: number): void {
@@ -340,7 +286,7 @@ export class GlView {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (const y of [0, h]) pts.push({ x: x + (sx * w) / 2, y, z: z + (sz * dd) / 2 });
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     for (const p of pts) {
-      const n = project(this.rig.pose, this.aspect, p), sxp = r.left + ((n.x + 1) / 2) * r.width, syp = r.top + ((1 - n.y) / 2) * r.height;
+      const n = project(this.pose, this.aspect, p), sxp = r.left + ((n.x + 1) / 2) * r.width, syp = r.top + ((1 - n.y) / 2) * r.height;
       x0 = Math.min(x0, sxp); x1 = Math.max(x1, sxp); y0 = Math.min(y0, syp); y1 = Math.max(y1, syp);
     }
     return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };

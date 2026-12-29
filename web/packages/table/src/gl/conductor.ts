@@ -1,8 +1,8 @@
 import type { Board } from "../board.ts";
-import { CARD_T, HELD, NOBLE_T, chipRest, deckPos, deckTopY, marketPos, noblePos, seatExit, seatSide } from "../layout.ts";
+import { CARD_T, NOBLE_T, chipRest, deckPos, deckTopY, marketPos, noblePos, seatExit, seatSide } from "../layout.ts";
 import { type Pose, type Q, newPose, qAxis } from "../math.ts";
-import { type Flight, chipArrive, glide, leave, present, refill, show, squish } from "../physics.ts";
-import { HOLD, begin, land, type Move, type Plan, type Spot } from "../plan.ts";
+import { type Flight, chipArrive, glide, leave, present, refill, squish } from "../physics.ts";
+import { begin, land, type Move, type Plan, type Spot } from "../plan.ts";
 import { hash, rng } from "../rng.ts";
 import type { Frame } from "./world.ts";
 
@@ -23,9 +23,6 @@ interface Item {
   reflow: number | null;
   landed: boolean;
 }
-
-/** How far a piece held up to the camera is turned. */
-const FACE = 0.72;
 
 const yawQ = (a: number): Q => qAxis({ x: 0, y: 0, z: 0, w: 1 }, 0, 1, 0, a);
 const flipped = (): Q => qAxis({ x: 0, y: 0, z: 0, w: 1 }, 1, 0, 0, Math.PI);
@@ -73,9 +70,6 @@ export class Run {
       if (m.how === "refill") {
         item.flight = refill(this.point(m.from), this.point(m.to)); item.arrives = true;
         item.id = m.card; item.tier = m.tier;
-      } else if (m.how === "show") {
-        const from = this.point(m.from), exit = this.point(m.to);
-        item.flight = show(from, { x: from.x * 0.9 + exit.x * 0.1, y: HELD, z: from.z + 0.012 }, exit, FACE, HOLD, (r() - 0.5) * 3);
       } else if (m.how === "take") {
         const to = this.point(m.to);
         item.flight = leave({ from: this.point(m.from), to, q0, lift: 0.016, liftTime: 0.1, tilt: 0.5, w: { x: 2 + r() * 2, y: (r() - 0.5) * 3, z: (r() - 0.5) * 1.4 }, rise: 0.05, bend: 1 });
@@ -87,8 +81,7 @@ export class Run {
       item.kind = "noble"; item.id = m.noble; item.key = `n${m.noble}`;
       const i = this.board.nobles.indexOf(m.noble), p = noblePos(i, this.board.nobles.length), r = rng(hash(m.noble, 3));
       const from = { x: p.x, y: NOBLE_T / 2, z: p.z };
-      item.flight = m.shown ? show(from, { x: p.x * 0.9, y: HELD, z: p.z + 0.03 }, seatExit(m.seat, seats, this.reach), FACE, HOLD * 1.6, (r() - 0.5) * 2)
-        : leave({ from, to: seatExit(m.seat, seats, this.reach), q0: yawQ(0), lift: 0.007, liftTime: 0.1, tilt: 0.14, w: { x: 0.8, y: (r() - 0.5) * 2.4, z: 0 }, rise: 0.04, bend: 0 });
+      item.flight = leave({ from, to: seatExit(m.seat, seats, this.reach), q0: yawQ(0), lift: 0.007, liftTime: 0.1, tilt: 0.14, w: { x: 0.8, y: (r() - 0.5) * 2.4, z: 0 }, rise: 0.04, bend: 0 });
     }
     this.items.push(item);
   }

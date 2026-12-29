@@ -2,7 +2,7 @@
 	import type { GameDetail } from "@gemgate/client";
 	import type { Inspected } from "@gemgate/table";
 	import { type Perspective, bankOf, commandOf, parseQuery, series as seriesOf, summarize } from "@gemgate/viewer";
-	import { onMount, untrack } from "svelte";
+	import { untrack } from "svelte";
 	import { invalidate, replaceState } from "$app/navigation";
 	import { page } from "$app/state";
 	import { signIn } from "#lib/account.svelte.ts";
@@ -87,13 +87,6 @@
 	}
 
 	let inspected = $state<Inspected | null>(null);
-	let cinematic = $state(false);
-	let calm = $state(false);
-	onMount(() => {
-		cinematic = localStorage.getItem("gemgate.cinematic") === "1";
-		calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-	});
-	function choose(on: "on" | "off"): void { cinematic = on === "on"; localStorage.setItem("gemgate.cinematic", cinematic ? "1" : "0"); }
 
 	const caption = $derived.by(() => {
 		if (!st) return "";
@@ -147,7 +140,7 @@
 
 {#if embedded}
 	<div class="embed match" data-live={live}>
-		<div class="eboard"><Board {viewer} {st} catalog={session.catalog} {cinematic} oninspect={(t) => (inspected = t)} /></div>
+		<div class="eboard"><Board {viewer} {st} catalog={session.catalog} oninspect={(t) => (inspected = t)} /></div>
 		<ul class="scores">
 			{#each Array.from({ length: seats }, (_, i) => i) as i (i)}
 				<li class={[observation?.to_move === i && "move"]}><Pip seat={i} /><span class="clip">{who(i)}</span><b class="num">{observation ? observation.players[i]!.prestige : (now.players[i]?.prestige ?? "–")}</b>{#if live || st?.ticking}<span class="num muted">{st?.position ? clock(bankOf(st, i, session.now)) : ""}</span>{/if}</li>
@@ -176,7 +169,6 @@
 					<select value={viewValue} disabled={st?.mode !== "replay"} onchange={(e) => pick(e.currentTarget.value)}>{#each views as v (v.value)}<option value={v.value}>{v.label}</option>{/each}</select>
 				</label>
 			{/if}
-			{#if !calm}<button type="button" class="button toggle" aria-pressed={cinematic} disabled={!st} onclick={() => choose(cinematic ? "off" : "on")}>{text.now.cinematicOn}</button>{/if}
 			{#if source === "public"}<Share {link} embed={embedCode} {title} />{/if}
 		</div>
 
@@ -192,11 +184,10 @@
 			<div class="match" role="region" aria-label={text.now.boardLabel} aria-describedby="keys">
 				<div class="stage">
 					<div class={["seats", top.length === 1 && "one"]}>{#each top as i (i)}{@render seat(i)}{/each}</div>
-					<div class="board"><Board {viewer} {st} catalog={session.catalog} {cinematic} oninspect={(t) => (inspected = t)} /></div>
-					<p class="now" aria-live="polite">{caption}</p>
+					<div class="board"><Board {viewer} {st} catalog={session.catalog} oninspect={(t) => (inspected = t)} /></div>
+					<div class="under"><p class="now" aria-live="polite">{caption}</p><p id="keys" class="caption keys">{text.now.boardHelp}</p></div>
 					<div class={["seats", bottom.length === 1 && "one"]}>{#each bottom as i (i)}{@render seat(i)}{/each}</div>
 					{#if st && viewer}<Transport {viewer} {st} />{/if}
-					<p id="keys" class="caption keys">{text.now.boardHelp}</p>
 				</div>
 				<aside class="rail">
 					{#if !live && (source === "public" ? now.files.reports : hasReports)}
@@ -229,13 +220,13 @@
 	.grow { flex: 1 }
 	.view select { min-height: 44px; max-width: 150px; background: var(--color-surface); border: 1px solid var(--color-outline); border-radius: var(--radius-md); padding: 0 10px }
 	.status { padding: 10px 14px }
-	.toggle[aria-pressed="true"] { background: var(--color-selected); border-color: var(--color-primary) }
 	.match { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); outline: none }
 	.stage { display: grid; gap: 8px; min-width: 0; align-content: start }
 	.seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
 	.seats.one { grid-template-columns: minmax(0, 1fr) }
 	.board { height: clamp(320px, 62vw, 620px) }
 	.now { min-height: 22px; font: var(--font-data); color: var(--color-secondary); overflow-wrap: anywhere }
+	.under { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; min-width: 0 }
 	.keys { display: none }
 	.rail { display: grid; gap: 16px; align-content: start; min-width: 0 }
 	.movespanel { height: 420px; padding: 12px; min-height: 0 }
@@ -250,13 +241,13 @@
 		.now { height: 2lh; overflow: hidden }
 	}
 	@media (min-width: 1024px) {
-		.match { grid-template-columns: minmax(0, 63fr) minmax(0, 37fr); height: max(640px, calc(100dvh - var(--space-header) - 140px)) }
-		.stage { grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; height: 100%; min-height: 0 }
+		.match { grid-template-columns: minmax(0, 63fr) minmax(0, 37fr); height: max(720px, calc(100dvh - var(--space-header) - 100px)) }
+		.stage { grid-template-rows: auto minmax(0, 1fr) auto auto auto; height: 100%; min-height: 0 }
 		.board { height: auto; min-height: 0 }
-		.keys { display: block }
 		.rail { grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0 }
 		.movespanel { height: auto }
 	}
+	@media (min-width: 1280px) { .keys { display: block; white-space: nowrap } }
 	/* embedded in another page */
 	.embed { display: grid; grid-template-rows: minmax(0, 1fr) auto auto auto; gap: 6px; height: 100dvh; padding: 6px; background: var(--color-background) }
 	.eboard { min-height: 0 }

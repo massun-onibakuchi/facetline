@@ -7,9 +7,9 @@ import { type Ctx, css, grain, hex, mix, rgb, roundRect } from "./util.ts";
 export const CARD_PX = { w: 512, h: 366 };
 export const NOBLE_PX = 256;
 /** Top of the cost bar; landscapes are composed to stay above it. */
-const BAR = 270;
-const SANS = '800 60px Inter, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
-const SERIF = '700 70px Georgia, "Times New Roman", serif';
+const BAR = 246;
+/** Figures are as large as they can be: on a phone a card is 50 pixels wide. */
+const figures = (px: number): string => `800 ${px}px Inter, system-ui, sans-serif`;
 
 const GEM_NAMES = ["white", "blue", "green", "red", "black"];
 export const bonusIndex = (c: CatalogCard): number => GEM_NAMES.indexOf(c.bonus);
@@ -36,30 +36,30 @@ export function cardMarks(g: Ctx, p: Palette, c: CatalogCard): void {
   sh.addColorStop(0, "rgba(20,12,8,0)"); sh.addColorStop(1, "rgba(20,12,8,.35)");
   g.fillStyle = sh; g.fillRect(11, BAR - 16, w - 22, 16);
   const bar = g.createLinearGradient(0, BAR, 0, h);
-  bar.addColorStop(0, p.ivory); bar.addColorStop(1, css(mix(rgb(p.ivory), rgb("#d8c8aa"), 0.6)));
+  bar.addColorStop(0, "#3a2e26"); bar.addColorStop(1, "#241b16"); // dark, so that a cost in white stands out too
   g.fillStyle = bar; g.fillRect(11, BAR, w - 22, h - BAR - 11);
   g.fillStyle = "rgba(160,120,60,.7)"; g.fillRect(11, BAR, w - 22, 2.5);
   ivoryFrame(g, p, w, h, 11, 18);
 
   if (c.prestige > 0) {
-    plate(g, 22, 22, 76, 86, "rgba(245,232,212,.97)", "rgba(150,110,50,.95)");
-    g.font = SERIF; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = p.ink;
-    g.fillText(String(c.prestige), 60, 90);
+    plate(g, 16, 16, 102, 112, "rgba(245,232,212,.97)", "rgba(150,110,50,.95)");
+    g.font = figures(108); g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = p.ink;
+    g.fillText(String(c.prestige), 67, 111);
   }
-  plate(g, w - 98, 22, 76, 76, "rgba(36,29,25,.9)", "rgba(245,232,212,.95)");
-  drawGem(g, bonusIndex(c), w - 60, 60, 27, p);
+  plate(g, w - 116, 16, 100, 100, "rgba(36,29,25,.9)", "rgba(245,232,212,.95)");
+  drawGem(g, bonusIndex(c), w - 66, 66, 37, p);
 
-  let x = 20;
+  let x = 17;
   c.cost.forEach((n, i) => {
     if (n <= 0) return;
     const bg = p.gem[i]!;
-    roundRect(g, x, BAR + 8, 90, 78, 20); g.fillStyle = bg; g.fill();
-    g.lineWidth = 3.5; g.strokeStyle = p.ink; g.stroke();
-    g.fillStyle = p.ivory; g.beginPath(); g.arc(x + 31, BAR + 47, 24, 0, 6.283); g.fill();
-    drawGem(g, i, x + 31, BAR + 47, 18, p);
-    g.font = SANS; g.textAlign = "center"; g.fillStyle = readableOn(bg, p);
-    g.fillText(String(n), x + 66, BAR + 68);
-    x += 96;
+    roundRect(g, x, BAR + 5, 117, 100, 22); g.fillStyle = bg; g.fill();
+    g.lineWidth = 3.5; g.strokeStyle = p.ivory; g.stroke();
+    g.fillStyle = p.ivory; g.beginPath(); g.arc(x + 29, BAR + 55, 24, 0, 6.283); g.fill();
+    drawGem(g, i, x + 29, BAR + 55, 18, p);
+    g.font = figures(94); g.textAlign = "center"; g.fillStyle = readableOn(bg, p);
+    g.fillText(String(n), x + 84, BAR + 89);
+    x += 120;
   });
 }
 
@@ -108,17 +108,17 @@ export function nobleMarks(g: Ctx, p: Palette, n: CatalogNoble): void {
   g.strokeStyle = "rgba(255,238,170,.85)"; g.lineWidth = 1.5; roundRect(g, 4.5, 4.5, s - 9, s - 9, 10); g.stroke();
   for (const [x, y] of [[9, 9], [s - 9, 9], [9, s - 9], [s - 9, s - 9]]) { g.fillStyle = "#7a5018"; g.beginPath(); g.arc(x!, y!, 4, 0, 6.283); g.fill(); g.fillStyle = "#ffe6a0"; g.beginPath(); g.arc(x! - 1, y! - 1, 2, 0, 6.283); g.fill(); }
   const need = n.requires.map((c, i) => [i, c] as const).filter(([, c]) => c > 0);
-  g.fillStyle = "rgba(24,18,14,.82)"; g.fillRect(17, s - 64, s - 34, 47);
+  g.fillStyle = "rgba(24,18,14,.82)"; g.fillRect(17, s - 92, s - 34, 75);
   need.forEach(([i, c], k) => {
-    const x = s / 2 + (k - (need.length - 1) / 2) * 62 - 27;
-    roundRect(g, x, s - 60, 54, 40, 7); g.fillStyle = p.gem[i]!; g.fill(); g.lineWidth = 2; g.strokeStyle = p.ivory; g.stroke();
-    drawGem(g, i, x + 15, s - 40, 10, p);
-    g.font = '800 28px Inter, system-ui, sans-serif'; g.textAlign = "center"; g.fillStyle = readableOn(p.gem[i]!, p); g.fillText(String(c), x + 38, s - 29);
+    const x = s / 2 + (k - (need.length - 1) / 2) * 73 - 35;
+    roundRect(g, x, s - 88, 70, 67, 9); g.fillStyle = p.gem[i]!; g.fill(); g.lineWidth = 2; g.strokeStyle = p.ivory; g.stroke();
+    drawGem(g, i, x + 17, s - 54, 13, p);
+    g.font = figures(60); g.textAlign = "center"; g.fillStyle = readableOn(p.gem[i]!, p); g.fillText(String(c), x + 48, s - 33);
   });
   g.save(); g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 6; g.shadowOffsetY = 2;
-  g.beginPath(); g.arc(44, 44, 27, 0, 6.283); g.fillStyle = "#f0d078"; g.fill(); g.restore();
-  g.lineWidth = 3; g.strokeStyle = "#7a5018"; g.beginPath(); g.arc(44, 44, 27, 0, 6.283); g.stroke();
-  g.font = '700 38px Georgia, serif'; g.textAlign = "center"; g.fillStyle = p.ink; g.fillText(String(n.prestige), 44, 57);
+  g.beginPath(); g.arc(48, 48, 36, 0, 6.283); g.fillStyle = "#f0d078"; g.fill(); g.restore();
+  g.lineWidth = 3; g.strokeStyle = "#7a5018"; g.beginPath(); g.arc(48, 48, 36, 0, 6.283); g.stroke();
+  g.font = figures(56); g.textAlign = "center"; g.fillStyle = p.ink; g.fillText(String(n.prestige), 48, 68);
 }
 
 /** A count on an opaque plate over a gem colour: the label that stands in front of a bank stack. */
@@ -128,6 +128,6 @@ export function paintPlate(g: Ctx, p: Palette, color: number, count: number): vo
   roundRect(g, 4, 4, w - 8, h - 8, 20); g.fillStyle = p.ivory; g.fill(); g.lineWidth = 6; g.strokeStyle = p.gem[color]!; g.stroke();
   roundRect(g, 4, 4, w - 8, h - 8, 20); g.lineWidth = 2; g.strokeStyle = p.ink; g.stroke();
   drawGem(g, color, 38, h / 2, 22, p);
-  g.font = '800 78px Inter, system-ui, sans-serif'; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = p.ink;
+  g.font = figures(78); g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = p.ink;
   g.fillText(String(count), 104, h / 2 + 28);
 }

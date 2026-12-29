@@ -33,7 +33,6 @@ export interface Table {
   /** Moves from the shown position to the step's with motion. Resolves when settled; a later show or play finishes it instantly. */
   play(step: Step, view: TableView, speed: number): Promise<void>;
   setLocale(locale: Locale): void;
-  setCinematic(on: boolean): void;
   destroy(): void;
 }
 

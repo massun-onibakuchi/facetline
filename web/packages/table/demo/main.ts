@@ -52,8 +52,6 @@ async function load(): Promise<void> {
   });
   at = +(q.get("step") ?? 0);
   table.show(viewAt(at)); seats(at);
-  table.setCinematic(q.has("cine"));
-  $<HTMLInputElement>("cine").checked = q.has("cine");
 }
 
 async function forward(): Promise<void> {
@@ -69,7 +67,6 @@ $("next").onclick = () => { auto = false; void forward(); };
 $("prev").onclick = () => { auto = false; at = Math.max(0, at - 1); table.show(viewAt(at)); seats(at); };
 $("auto").onclick = () => { auto = !auto; if (auto) void run(); };
 $<HTMLInputElement>("seek").oninput = (e) => { auto = false; at = +(e.target as HTMLInputElement).value; table.show(viewAt(at)); seats(at); };
-$("cine").onchange = (e) => table.setCinematic((e.target as HTMLInputElement).checked);
 reduced.onchange = () => void load();
 $("game").onchange = () => void load();
 $("lang").onchange = (e) => table.setLocale((e.target as HTMLSelectElement).value as "en" | "ja");

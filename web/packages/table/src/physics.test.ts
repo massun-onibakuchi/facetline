@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Pose, newPose } from "./math.ts";
-import { G, arc, arcAt, chipArrive, glide, leave, refill, show, showing } from "./physics.ts";
+import { G, arc, arcAt, chipArrive, glide, leave, refill } from "./physics.ts";
 
 const near = (a: number, b: number, eps = 1e-9): void => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
 
@@ -58,20 +58,4 @@ test("a gliding tile stops exactly where it is sent", () => {
   const to = { x: 0.08, y: 0.0009, z: -0.1475 }, f = glide({ x: -0.004, y: 0.0009, z: -0.1475 }, to, 0.008), p = newPose();
   f.at(f.duration, p);
   near(p.p.x, to.x); near(p.p.y, to.y, 1e-6);
-});
-
-test("a piece held up to the camera starts on the table, rests in the hand and never jumps", () => {
-  const from = { x: 0.1, y: 0.0005, z: -0.07 }, hand = { x: 0.1, y: 0.072, z: -0.058 }, exit = { x: -0.2, y: -0.05, z: 0.6 };
-  const f = show(from, hand, exit, 0.72, 0.24, 1), a = newPose(), b = newPose();
-  f.at(0, a);
-  near(a.p.x, from.x); near(a.p.y, from.y); near(a.p.z, from.z);
-  f.at(showing(0.24) - 0.12, a);
-  assert.ok(Math.hypot(a.p.x - hand.x, a.p.y - hand.y, a.p.z - hand.z) < 0.004, "where the hand is");
-  f.at(f.duration, a);
-  near(a.p.x, exit.x, 1e-6); near(a.p.z, exit.z, 1e-6);
-  const dt = 1 / 240, fastest = Math.hypot(exit.x - hand.x, exit.z - hand.z) / 0.1;
-  for (let t = 0; t + dt <= f.duration; t += dt) {
-    f.at(t, a); f.at(t + dt, b);
-    assert.ok(Math.hypot(b.p.x - a.p.x, b.p.y - a.p.y, b.p.z - a.p.z) < fastest * dt, `no jump at ${t.toFixed(3)} s`);
-  }
 });

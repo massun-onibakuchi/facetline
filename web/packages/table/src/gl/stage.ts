@@ -15,7 +15,7 @@ export interface Stage {
   camera: PerspectiveCamera;
   /** Everything that sits on the table. */
   world: Group;
-  /** Pulled in for close shots so the surroundings fall away. */
+  /** Lets the floor fall away into the backdrop. */
   fog: Fog;
   maxAniso: number;
   setNobles(n: number): void;

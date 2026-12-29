@@ -1,4 +1,4 @@
-import { FELT, RIM, tableBounds } from "./layout.ts";
+import { tableBounds } from "./layout.ts";
 import type { V3 } from "./math.ts";
 
 /** A camera as the table thinks of it: where it looks, from which side and how far. Field of view is fixed. */
@@ -9,7 +9,7 @@ export interface CameraPose {
   /** Radians off the table normal. */
   polar: number;
   dist: number;
-  /** Vertical field of view, radians. Close shots use a longer lens. */
+  /** Vertical field of view, radians. */
   fov: number;
 }
 
@@ -18,7 +18,7 @@ const CONTRACT_POLAR = (38 * Math.PI) / 180;
 const tanOf = (fov: number): number => Math.tan(fov / 2);
 const PHONE_POLAR = (20 * Math.PI) / 180;
 /** Phones: a longer lens flattens the table's perspective so that the middle rows keep their width. */
-const PHONE_FOV = (27 * Math.PI) / 180;
+const PHONE_FOV = (15 * Math.PI) / 180;
 
 interface Axes { right: V3; up: V3; fwd: V3 }
 
@@ -44,13 +44,6 @@ export function project(p: CameraPose, aspect: number, pt: V3): { x: number; y: 
   const rel = { x: pt.x - c.x, y: pt.y - c.y, z: pt.z - c.z };
   const depth = dot(rel, a.fwd);
   return { x: dot(rel, a.right) / (depth * TAN * aspect), y: dot(rel, a.up) / (depth * TAN), depth };
-}
-
-export function inFrame(p: CameraPose, aspect: number, pts: V3[], margin: number): boolean {
-  return pts.every((pt) => {
-    const n = project(p, aspect, pt);
-    return n.depth > 0 && Math.abs(n.x) <= 1 - margin + 1e-9 && Math.abs(n.y) <= 1 - margin + 1e-9;
-  });
 }
 
 /** The nearest pose with the given orientation that keeps every point inside the frame, centred on their extent. */
@@ -83,23 +76,15 @@ export function fit(pts: V3[], yaw: number, polar: number, aspect: number, margi
   };
 }
 
-/** A pose that looks along (yaw, polar) from `dist` with `pt` appearing at screen position `ndc`. */
-export function place(pt: V3, ndc: { x: number; y: number }, yaw: number, polar: number, dist: number, aspect: number, fov = VFOV): CameraPose {
-  const a = axes(yaw, polar), TAN = tanOf(fov);
-  const sx = ndc.x * TAN * aspect * dist, sy = ndc.y * TAN * dist;
-  return {
-    tx: pt.x - a.right.x * sx - a.up.x * sy, ty: pt.y - a.right.y * sx - a.up.y * sy, tz: pt.z - a.right.z * sx - a.up.z * sy,
-    yaw, polar, dist, fov,
-  };
-}
+/** Frames narrower than this are those of phones. */
+export const NARROW = 1.5;
 
-/** The view every shot returns to: the whole table, 38 degrees off its normal, a small margin all round. */
-export const CONTRACT_MARGIN = 0.025;
-/** Phones (taller than wide) look down more steeply and let the rim run off the sides, so that cards get the width. */
-export const contractBounds = (aspect: number): V3[] => tableBounds(aspect < 1.1);
-export const contractMargin = (aspect: number): number => (aspect < 1.1 ? 0.004 : CONTRACT_MARGIN);
+/**
+ * Where the camera rests: the whole table, 38 degrees off its normal, a small margin all round. Phones look down more
+ * steeply and let the rim run off the sides, so that cards get the width.
+ */
 export const contractPose = (aspect: number): CameraPose =>
-  aspect < 1.1 ? fit(contractBounds(aspect), 0, PHONE_POLAR, aspect, contractMargin(aspect), PHONE_FOV) : fit(contractBounds(aspect), 0, CONTRACT_POLAR, aspect, CONTRACT_MARGIN);
+  aspect < NARROW ? fit(tableBounds(true), 0, PHONE_POLAR, aspect, 0.004, PHONE_FOV) : fit(tableBounds(), 0, CONTRACT_POLAR, aspect, 0.012);
 
 /** How far beyond the rim things sent to a seat must travel to be out of the frame, whatever its shape. */
 export function exitReach(pose: CameraPose, aspect: number, exit: (reach: number) => V3): number {
@@ -109,24 +94,4 @@ export function exitReach(pose: CameraPose, aspect: number, exit: (reach: number
     if (Math.abs(n.y) > 1.15 || Math.abs(n.x) > 1.15) break;
   }
   return reach;
-}
-
-/**
- * Looks higher when the front of the table fills too much of the frame: the lowest edge of the apron is brought up
- * to the bottom of the frame, leaving at most `share` of its height below the rim.
- */
-export function trimVoid(p: CameraPose, aspect: number, share = 0.07): CameraPose {
-  const a = axes(p.yaw, p.polar), TAN = tanOf(p.fov);
-  const rim = project(p, aspect, { x: 0, y: 0, z: FELT.z1 + RIM.w });
-  const floor = -1 + 2 * share;
-  if (rim.y <= floor) return p;
-  const k = (rim.y - floor) * p.dist * TAN;
-  return { ...p, tx: p.tx + a.up.x * k, ty: p.ty + a.up.y * k, tz: p.tz + a.up.z * k };
-}
-
-/** Moves the pose back along its sight line until all points are inside the frame. */
-export function keepInFrame(p: CameraPose, aspect: number, pts: V3[], margin: number): CameraPose {
-  let out = p;
-  for (let i = 0; i < 24 && !inFrame(out, aspect, pts, margin); i++) out = { ...out, dist: out.dist * 1.06 };
-  return out;
 }

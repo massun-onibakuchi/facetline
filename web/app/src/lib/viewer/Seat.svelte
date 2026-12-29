@@ -76,8 +76,9 @@
 </section>
 
 <style>
-	.seat { container-type: inline-size; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: 10px 12px; display: grid; gap: 8px; min-width: 0 }
+	.seat { container-type: inline-size; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0 }
 	@media (max-width: 767px) { .seat { padding: 8px } }
+	@media (min-width: 1024px) { .seat { padding: 7px 12px; gap: 4px } dl { gap: 3px } }
 	.move { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary) }
 	.out { opacity: .8 }
 	header { display: flex; align-items: center; gap: 8px; min-width: 0 }
@@ -96,15 +97,21 @@
 	footer { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center }
 	.flag { color: var(--color-primary); font-weight: 700 }
 	@container (max-width: 400px) {
+		.row { grid-template-columns: minmax(0, 1fr) }
+		.n { min-width: 16px; padding: 0 2px }
+		dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+		.no { display: none }
+	}
+	@container (max-width: 250px) {
+		dt { position: static; width: auto; height: auto; clip-path: none }
 		header { flex-wrap: wrap; row-gap: 2px }
 		.who { flex: 1 1 60% }
 		.grow { display: none }
 		.pts { margin-left: auto }
-		.row { grid-template-columns: 1fr; gap: 2px }
+		.row { gap: 2px }
 		ul { justify-content: space-between; gap: 2px }
 		li { flex-direction: column; gap: 1px }
 		.n { background: none; padding: 0; min-width: 0 }
-		.no { display: none }
 		.pts { font-size: 16px }
 	}
 </style>

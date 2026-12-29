@@ -53,7 +53,6 @@ export function createTable(host: HTMLElement, options: TableOptions): Table {
     show(v) { view = v; dom.update(v); gl?.show(v); },
     play(step, v, speed) { view = v; dom.update(v); return gl ? gl.play(step, v, speed) : Promise.resolve(); },
     setLocale(l: Locale) { dom.setLocale(l); },
-    setCinematic(on) { gl?.setCinematic(on); },
     destroy() { scope.dispose(); },
   };
 }

@@ -9,7 +9,7 @@ export function* landscape(g: Ctx, w: number, h: number, seed: number, tier: num
   const r = rng(seed * 2654435761);
   const m = MOODS[bonus]!;
   const hz = 126 + r() * 30;
-  const s: S = { g, w, h, r, m, hz, sx: w * (0.12 + r() * 0.2), sy: hz * (0.3 + r() * 0.35), vb: 262 };
+  const s: S = { g, w, h, r, m, hz, sx: w * (0.12 + r() * 0.2), sy: hz * (0.3 + r() * 0.35), vb: 240 };
   sky(s);
   yield;
   const list = SUBJECTS[tier - 1]!;
