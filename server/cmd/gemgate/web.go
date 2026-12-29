@@ -58,7 +58,7 @@ func runWeb(ctx context.Context, args []string) error {
 	if !*open {
 		access = &web.Access{Team: "https://" + env["ACCESS_TEAM_DOMAIN"], Audience: env["ACCESS_AUDIENCE"]}
 	}
-	db, err := openPool(ctx, 24)
+	db, err := openPool(ctx, 20)
 	if err != nil {
 		return err
 	}

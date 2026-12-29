@@ -17,6 +17,7 @@ var (
 	scheduleAge = prometheus.NewDesc("gemgate_schedule_age_seconds", "Time since a periodic job last succeeded.", []string{"name"}, nil)
 	waitingJobs = prometheus.NewDesc("gemgate_jobs_waiting", "Jobs that are due.", []string{"kind"}, nil)
 	unpublished = prometheus.NewDesc("gemgate_unpublished_oldest_seconds", "Age of the oldest finished game without published files.", nil, nil)
+	walAge      = prometheus.NewDesc("gemgate_wal_archive_age_seconds", "Time since the database last archived a segment of its log, 0 if it does not archive.", nil, nil)
 )
 
 // Describe implements prometheus.Collector.
@@ -24,6 +25,7 @@ func (backlog) Describe(c chan<- *prometheus.Desc) {
 	c <- scheduleAge
 	c <- waitingJobs
 	c <- unpublished
+	c <- walAge
 }
 
 // Collect implements prometheus.Collector.
@@ -52,4 +54,5 @@ func (b backlog) Collect(c chan<- prometheus.Metric) {
 	gauges(waitingJobs, `SELECT kind, count(*)::float8 FROM jobs WHERE run_at <= now() GROUP BY kind`)
 	gauges(unpublished, `
 		SELECT '', coalesce(max(extract(epoch FROM now() - finished_at)), 0)::float8 FROM games WHERE status = 'finished' AND published_at IS NULL`)
+	gauges(walAge, `SELECT '', coalesce(extract(epoch FROM now() - last_archived_time), 0)::float8 FROM pg_stat_archiver`)
 }

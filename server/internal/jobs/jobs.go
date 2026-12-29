@@ -248,7 +248,7 @@ func (w *Worker) do(ctx context.Context, j *job, f func(context.Context, *job) e
 	default:
 		w.done.WithLabelValues(j.kind, "failed").Inc()
 		wait := min(time.Hour, 5*time.Second<<min(j.attempts-1, 10))
-		slog.Error("job failed", "kind", j.kind, "key", j.key, "attempt", j.attempts, "again_in", wait, "error", err)
+		slog.Error("job failed", "kind", j.kind, "key", j.key, "attempt", j.attempts, "again_in", wait.String(), "error", err)
 		_, err = w.db.Exec(ctx, `UPDATE jobs SET started_at = NULL, run_at = now() + $2::interval, last_error = left($3, 1000) WHERE id = $1`,
 			j.id, wait, err.Error())
 	}

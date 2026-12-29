@@ -52,7 +52,7 @@ func Run(ctx context.Context, config Config) error {
 			wait = time.Second
 		}
 		pause := wait/2 + rand.N(wait)
-		slog.Info("connection lost", "error", err, "again_in", pause.Round(time.Millisecond))
+		slog.Info("connection lost", "error", err, "again_in", pause.Round(time.Millisecond).String())
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -201,7 +201,7 @@ func (s *session) notice(m *control) {
 	if m.Until != nil {
 		pause = time.Until(*m.Until) + time.Second
 	}
-	slog.Info("not queued", "reason", m.Reason, "again_in", pause.Round(time.Second))
+	slog.Info("not queued", "reason", m.Reason, "again_in", pause.Round(time.Second).String())
 	time.AfterFunc(max(pause, time.Second), func() {
 		if s.ctx.Err() == nil {
 			s.ready()
