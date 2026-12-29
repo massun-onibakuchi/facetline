@@ -511,17 +511,28 @@ func TestPlacements(t *testing.T) {
 	score(1, 16, 11)
 	score(2, 14, 9)
 	score(3, 16, 12)
+	weak := r.state.Players
+	weak[2].Prestige = 0 // with more cards than any seat that never scores should need
+	for c := range 40 {
+		weak[2].Cards[c/8] |= 1 << (c % 8)
+	}
+	strong := r.state.Players
 	for _, c := range []struct {
 		end  Termination
 		gone []uint8
 		want []uint8
+		of   *[MaxSeats]Player
 	}{
-		{TargetScore, nil, []uint8{2, 1, 4, 2}},
-		{TargetScore, []uint8{1}, []uint8{1, 4, 3, 1}},
-		{CapReached, nil, []uint8{1, 1, 1, 1}},
-		{CapReached, []uint8{2, 0}, []uint8{3, 1, 4, 1}},
-		{ArenaEnd, []uint8{3, 0, 1}, []uint8{3, 2, 1, 4}},
+		{TargetScore, nil, []uint8{2, 1, 4, 2}, nil},
+		{TargetScore, []uint8{1}, []uint8{1, 4, 3, 1}, &weak},
+		{TargetScore, []uint8{1}, []uint8{1, 4, 3, 1}, nil},
+		{CapReached, nil, []uint8{1, 1, 1, 1}, nil},
+		{CapReached, []uint8{2, 0}, []uint8{3, 1, 4, 1}, nil},
+		{ArenaEnd, []uint8{3, 0, 1}, []uint8{3, 2, 1, 4}, nil},
 	} {
+		if r.state.Players = strong; c.of != nil {
+			r.state.Players = *c.of
+		}
 		r.eliminations = nil
 		for _, seat := range c.gone {
 			r.eliminations = append(r.eliminations, Elimination{Seat: seat, Reason: Timeout})

@@ -407,7 +407,7 @@ func (r *Referee) finish(end Termination) {
 		p := &r.state.Players[seat]
 		result.Prestige[seat] = p.Prestige
 		result.Purchased[seat] = uint8(p.Purchased())
-		merit[seat] = MaxSeats
+		merit[seat] = 1 << 8 // more than there are cards, so that no seat in play falls below an eliminated one
 		if end == TargetScore {
 			merit[seat] += int(p.Prestige)<<8 - p.Purchased()
 		}
