@@ -1,0 +1,48 @@
+# Toolchain and checks for every part of the monorepo.
+#   mise install && pnpm install     once
+#   mise run check                   contracts, schema and environment definitions
+#   mise run dev                     backing services for local development (needs Docker)
+
+[tools]
+go = "1.27"
+node = "24"
+pnpm = "12"
+uv = "0.14"
+docker-compose = "5"
+"aqua:caddyserver/caddy" = "2"
+
+[tasks."check:openapi"]
+description = "Lint api/openapi.yaml and every schema it references"
+run = "pnpm exec redocly lint"
+
+[tasks."check:wire"]
+description = "Check the binary wire layout against the protocol schema"
+run = "uv run tools/check_wire.py"
+
+[tasks."check:protocol"]
+description = "Validate the bot protocol schema, its examples and its strict move parsing"
+run = "uv run tools/check_protocol.py"
+
+[tasks."check:access"]
+description = "Check that every API operation asks for the authority its path promises"
+run = "uv run tools/check_access.py"
+
+[tasks."check:db"]
+description = "Execute db/schema.sql and db/grants.sql in PostgreSQL and prove the boundaries between processes"
+run = "node tools/check_schema.mjs"
+
+[tasks."check:env"]
+description = "Validate the development and production environment definitions"
+run = [
+  "docker-compose -f compose.yaml config --quiet",
+  "docker-compose -f deploy/compose.yaml --env-file deploy/example.env config --quiet",
+  "caddy validate --adapter caddyfile --config deploy/Caddyfile --envfile deploy/example.env",
+]
+
+[tasks.check]
+description = "Every static check"
+depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env"]
+
+[tasks.dev]
+description = "Start PostgreSQL with the schema loaded and an S3-compatible object store"
+run = "docker-compose up --detach --wait"

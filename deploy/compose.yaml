@@ -1,0 +1,199 @@
+# One Gemgate host: every role as its own container, so that a role can move to another host by
+# moving its service and pointing its connection settings at the right place.
+# docs/specs/infrastructure.md explains the topology, the edge in front of it and how it scales.
+#
+#   docker compose --env-file .env up --detach            deploy/.env from deploy/example.env
+#   docker compose --env-file .env up --detach arena      replace one role; live games resume
+#
+# Each role receives only the settings listed under it. No role shares a database user or an
+# object-store key with another, and house bots hold nothing but their connection tokens. A role
+# joins only the networks of the roles it talks to: house bots reach the arena and nothing else,
+# the tunnel reaches web and nothing else, and the edge never sees the database.
+name: gemgate
+
+x-gemgate: &gemgate
+  image: ${GEMGATE_IMAGE}:${GEMGATE_VERSION}
+  restart: unless-stopped
+  logging:
+    driver: journald
+
+services:
+  # Bots connect straight to this host. TLS ends here; everything else arrives through the tunnel.
+  # Capped, so that a flood of handshakes cannot take the arena's CPU.
+  edge:
+    image: caddy:2.11
+    restart: unless-stopped
+    environment:
+      GEMGATE_DOMAIN: ${GEMGATE_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - 80:80
+      - 443:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    networks: [play]
+    cpus: 1
+    mem_limit: 256m
+
+  # Public API, SSE relay and sign-in reach the internet only through Cloudflare.
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.2
+    restart: unless-stopped
+    command: [tunnel, --no-autoupdate, run]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    networks: [api]
+    cpus: 1
+    mem_limit: 256m
+
+  # Bot gateway, matchmaking, referees and the result log. The journal volume lets a restarted
+  # arena restore every game in progress. Highest CPU weight: nothing may delay a bot's clock.
+  arena:
+    <<: *gemgate
+    command: [arena, --listen, ':7000', --live-listen, ':7001', --journal, /var/lib/gemgate/journal]
+    environment:
+      DATABASE_URL: postgres://gemgate_arena:${ARENA_DB_PASSWORD}@postgres:5432/gemgate
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - journal:/var/lib/gemgate/journal
+    networks: [play, house, data]
+    stop_grace_period: 20s
+    cpu_shares: 4096
+    mem_limit: 768m
+
+  web:
+    <<: *gemgate
+    # Listens only on the address it has in the api network, which it shares with the tunnel alone.
+    # The client address in Cloudflare's headers is trusted for that reason.
+    command: [web, --listen, 'web-public:8080']
+    environment:
+      DATABASE_URL: postgres://gemgate_web:${WEB_DB_PASSWORD}@postgres:5432/gemgate
+      ARENA_LIVE_URL: http://arena:7001
+      GEMGATE_DOMAIN: ${GEMGATE_DOMAIN}
+      # Staff requests must carry a token of this Cloudflare Access application.
+      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN}
+      ACCESS_AUDIENCE: ${ACCESS_AUDIENCE}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
+      SESSION_KEY: ${SESSION_KEY}
+      ACCOUNT_HMAC_KEY: ${ACCOUNT_HMAC_KEY}
+      # Read-only key for the private bucket: signs links to an owner's practice files.
+      OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
+      OBJECTS_PRIVATE_BUCKET: ${OBJECTS_PRIVATE_BUCKET}
+      OBJECTS_ACCESS_KEY_ID: ${WEB_OBJECTS_ACCESS_KEY_ID}
+      OBJECTS_SECRET_ACCESS_KEY: ${WEB_OBJECTS_SECRET_ACCESS_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      api:
+        aliases: [web-public]
+      data:
+    cpu_shares: 1024
+    mem_limit: 768m
+
+  # Publishing, rating runs, statistics, archives, notifications. Capped so that a bootstrap
+  # never competes with the arena.
+  jobs:
+    <<: *gemgate
+    command: [jobs]
+    environment:
+      DATABASE_URL: postgres://gemgate_jobs:${JOBS_DB_PASSWORD}@postgres:5432/gemgate
+      # Rating runs, recomputations and aggregations share this many connections, which also
+      # bounds the CPU they can take inside PostgreSQL.
+      HEAVY_JOB_DB_CONNECTIONS: 2
+      WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY}
+      OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
+      OBJECTS_PUBLIC_BUCKET: ${OBJECTS_PUBLIC_BUCKET}
+      OBJECTS_PRIVATE_BUCKET: ${OBJECTS_PRIVATE_BUCKET}
+      OBJECTS_ACCESS_KEY_ID: ${JOBS_OBJECTS_ACCESS_KEY_ID}
+      OBJECTS_SECRET_ACCESS_KEY: ${JOBS_OBJECTS_SECRET_ACCESS_KEY}
+      # Purges single files after staff redact a published report. The token can do nothing else.
+      CDN_ZONE_ID: ${CDN_ZONE_ID}
+      CDN_PURGE_TOKEN: ${CDN_PURGE_TOKEN}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+    cpu_shares: 256
+    cpus: 2
+    mem_limit: 1536m
+
+  # Operator bots. They play through the arena's listener like any other bot.
+  housebots:
+    image: ${HOUSEBOTS_IMAGE}:${HOUSEBOTS_VERSION}
+    restart: unless-stopped
+    environment:
+      GEMGATE_PLAY_URL: ws://arena:7000/v1/bot
+      HOUSEBOT_TOKENS: ${HOUSEBOT_TOKENS}
+    depends_on: [arena]
+    networks: [house]
+    cpu_shares: 512
+    cpus: 2
+    mem_limit: 1536m
+    logging:
+      driver: journald
+
+  postgres:
+    # postgres:19 with pgBackRest: deploy/postgres/Dockerfile.
+    image: ${POSTGRES_IMAGE}:${POSTGRES_VERSION}
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: gemgate
+      # Continuous archive to a bucket outside this host. Backups run from a timer on the host:
+      # docker compose exec -u postgres postgres pgbackrest backup --type=full (weekly) or diff.
+      PGBACKREST_STANZA: gemgate
+      PGBACKREST_PG1_PATH: /var/lib/postgresql/19/docker
+      PGBACKREST_REPO1_TYPE: s3
+      PGBACKREST_REPO1_PATH: /postgres
+      PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_ENDPOINT}
+      PGBACKREST_REPO1_S3_REGION: ${BACKUP_REGION}
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_BUCKET}
+      PGBACKREST_REPO1_S3_KEY: ${BACKUP_ACCESS_KEY_ID}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_SECRET_ACCESS_KEY}
+      PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
+      PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS}
+      # Three weekly full backups: the oldest is always at least 14 days old.
+      PGBACKREST_REPO1_RETENTION_FULL: 3
+      PGBACKREST_COMPRESS_TYPE: zst
+      PGBACKREST_START_FAST: y
+    command:
+      - postgres
+      - -cshared_buffers=1GB
+      - -ceffective_cache_size=3GB
+      - -cmax_connections=100
+      - -cwal_compression=on
+      - -carchive_mode=on
+      - -carchive_command=pgbackrest archive-push %p
+      - -carchive_timeout=60
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, pg_isready --username postgres --dbname gemgate]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    shm_size: 256m
+    cpu_shares: 2048
+    mem_limit: 2g
+    networks: [data]
+
+networks:
+  # Bots from the internet.
+  play:
+  # House bots. No route to the internet.
+  house:
+    internal: true
+  # Requests that came through Cloudflare.
+  api:
+  data:
+
+volumes:
+  caddy:
+  journal:
+  postgres:

@@ -1,0 +1,171 @@
+# Binary form of the playing loop of the bot protocol. Normative for byte positions only: what
+# each value means is defined once, by the $def named in `schema` in bot-protocol.schema.yaml,
+# and `json` names the property a field carries. tools/check_wire.py keeps the two in step.
+#
+# A binary WebSocket frame holds one or more messages back to back. Each starts with Header;
+# `length` covers the header and the body and is a multiple of 8, so a reader steps through a
+# frame without knowing every message type. Integers are little-endian. Every field sits at a
+# multiple of its own size and every struct is a multiple of its widest field, so the layout is
+# the natural one of a C struct, a Rust repr(C) struct, a Go struct and an aligned NumPy dtype:
+# a batch of requests is read as one structured array without parsing.
+#
+# A Move has one byte string: padding is zero, a field its kind of move does not use holds
+# `absent` (arg, noble) or zeros (gems). Moves are ordered by these 16 bytes, compared as
+# unsigned bytes from the first; `legal` lists them in that order in both forms.
+wire: gemgate-bot-wire-v1
+byte_order: little
+
+# Value of a u8 that stands for JSON null or an absent property.
+absent: 255
+
+enums:
+  message:
+    request: 1
+    update: 2
+    ack: 3
+    act: 4
+  pending:
+    none: 0
+    main: 1
+    cleanup: 2
+  main:
+    none: 0
+    take: 1
+    reserve: 2
+    reserve_deck: 3
+    buy: 4
+    buy_reserved: 5
+  event:
+    take: 1
+    reserve: 2
+    buy: 3
+    pass: 4
+    discard: 5
+    noble: 6
+    refill: 7
+    eliminated: 8
+  source:
+    none: 0
+    market: 1
+    deck: 2
+    reserve: 3
+  reason:
+    timeout: 1
+    disconnect: 2
+    violation: 3
+    disqualified: 4
+  status:
+    accepted: 0
+    malformed: 1
+    illegal_move: 2
+    stale_decision: 3
+    not_your_turn: 4
+    timed_out: 5
+    game_over: 6
+
+structs:
+  Header:
+    size: 16
+    fields:
+      - {name: type, type: u8, enum: message, json: type}
+      - {name: flags, type: u8}                           # act: bit 0 = a JSON Report follows the move
+      - {name: length, type: u16}
+      - {name: decision, type: u32, json: decision}
+      - {name: game, type: u64, json: game_id}
+
+  Player:
+    schema: Player
+    size: 36
+    fields:
+      - {name: tokens, type: u8, count: 6, json: tokens}
+      - {name: bonuses, type: u8, count: 5, json: bonuses}
+      - {name: prestige, type: u8, json: prestige}
+      - {name: eliminated, type: u8, json: eliminated}
+      - {name: reserved_tier, type: u8, count: 3, json: reserved}   # 0 = no card at this index
+      - {name: reserved_card, type: u8, count: 3, json: reserved}   # absent = none, or unseen when the tier is set
+      - {name: pad0, type: u8, pad: true}
+      - {name: nobles, type: u16, json: nobles}                     # bit n = noble n
+      - {name: pad1, type: u16, pad: true}
+      - {name: cards, type: u8, count: 12, json: cards}             # bit c % 8 of byte c / 8 = card c
+
+  Observation:
+    schema: Observation
+    size: 184
+    fields:
+      - {name: seats, type: u8, json: players}                      # how many entries of `players` are seated
+      - {name: viewer, type: u8, json: viewer}
+      - {name: to_move, type: u8, json: to_move}
+      - {name: pending, type: u8, enum: pending, json: pending}
+      - {name: turn, type: u16, json: turn}
+      - {name: turn_cap, type: u16, json: turn_cap}
+      - {name: final_round, type: u8, json: final_round}
+      - {name: pad0, type: u8, count: 3, pad: true}
+      - {name: bank, type: u8, count: 6, json: bank}
+      - {name: decks, type: u8, count: 3, json: decks}
+      - {name: nobles, type: u8, count: 5, json: nobles}             # ascending, then absent
+      - {name: market, type: u8, count: 12, json: market}
+      - {name: pad1, type: u8, count: 2, pad: true}
+      - {name: players, type: Player, count: 4, json: players}
+
+  # Body of request and update. An update has kind none and lists no moves.
+  Position:
+    schema: Request
+    size: 216
+    fields:
+      - {name: kind, type: u8, enum: pending, json: kind}
+      - {name: pad0, type: u8, pad: true}
+      - {name: events, type: u16, json: events}                     # Event structs that follow the body
+      - {name: legal, type: u16, json: legal}                       # Move structs that follow the events; 0 = not listed
+      - {name: pad1, type: u16, pad: true}
+      - {name: time_left_ms, type: u32, json: time_left_ms}
+      - {name: pad2, type: u32, pad: true}
+      - {name: clocks_ms, type: u32, count: 4, json: clocks_ms}
+      - {name: observation, type: Observation, json: observation}
+
+  Event:
+    schema: Event
+    size: 24
+    fields:
+      - {name: type, type: u8, enum: event, json: type}
+      - {name: seat, type: u8, json: seat}
+      - {name: flags, type: u8, json: [auto, standin, decision]}    # bit 0 auto, bit 1 standin, bit 2 decision is set
+      - {name: tier, type: u8, json: tier}                          # 0 = not given
+      - {name: slot, type: u8, json: slot}
+      - {name: card, type: u8, json: card}
+      - {name: noble, type: u8, json: noble}
+      - {name: detail, type: u8, json: [source, reason]}            # enum source, or enum reason for eliminated
+      - {name: gems, type: i8, count: 6, json: gems}
+      - {name: turn, type: u16, json: turn}
+      - {name: decision, type: u32, json: decision}
+      - {name: elapsed_ms, type: u32, json: elapsed_ms}
+
+  Move:
+    schema: Move
+    size: 16
+    fields:
+      - {name: main, type: u8, enum: main, json: [take, reserve, reserve_deck, buy, buy_reserved]}   # none = a cleanup move
+      - {name: arg, type: u8, json: [reserve, reserve_deck, buy, buy_reserved]}   # slot, tier or reserved index
+      - {name: noble, type: u8, json: noble}
+      - {name: pad0, type: u8, pad: true}
+      - {name: gems, type: i8, count: 6, json: [take, pay, discard]}   # the net change of a take, the payment of a purchase, else the tokens returned
+      - {name: pad1, type: u8, count: 6, pad: true}
+
+  # Body of ack.
+  Verdict:
+    schema: Ack
+    size: 16
+    fields:
+      - {name: status, type: u8, enum: status, json: [accepted, error]}
+      - {name: violations, type: u8, json: violations}
+      - {name: report_dropped, type: u8, json: report_dropped}
+      - {name: pad0, type: u8, pad: true}
+      - {name: elapsed_ms, type: u32, json: elapsed_ms}
+      - {name: time_left_ms, type: u32, json: time_left_ms}
+      - {name: pad1, type: u32, pad: true}
+
+messages:
+  request: {body: Position, then: [Event, Move], schema: Request}
+  update: {body: Position, then: [Event], schema: Update}
+  ack: {body: Verdict, schema: Ack}
+  # A JSON Report may follow the move, zero-padded to a multiple of 8 bytes.
+  act: {body: Move, schema: Act, carries: [move, report]}

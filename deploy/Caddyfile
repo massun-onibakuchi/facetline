@@ -1,0 +1,15 @@
+# TLS termination for the bot endpoint. The play host is DNS-only: bots reach this server
+# directly, so no proxy sits between a bot and its clock.
+{
+	email {$ACME_EMAIL}
+}
+
+play.{$GEMGATE_DOMAIN} {
+	@bot path /v1/bot
+	handle @bot {
+		reverse_proxy arena:7000
+	}
+	handle {
+		respond 404
+	}
+}
