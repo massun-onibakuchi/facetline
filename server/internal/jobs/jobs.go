@@ -57,8 +57,9 @@ type job struct {
 // kinds says how to do each kind of job. Heavy ones run one at a time.
 func (w *Worker) kinds() (light, heavy map[string]func(context.Context, *job) error) {
 	return map[string]func(context.Context, *job) error{
-		"publish": w.publish, "notify": w.notify, "webhook": w.webhook, "redact": w.redact,
+		"publish": w.publish, "notify": w.notify, "webhook": w.webhook,
 	}, map[string]func(context.Context, *job) error{
+		"redact":   w.redact, // two for the same game would undo each other
 		"official": w.official, "recompute": w.recompute, "detect": w.detect, "style": w.style, "archive": w.archive,
 		"conduct": w.conduct, "expire": w.expire,
 	}
@@ -128,8 +129,10 @@ func (w *Worker) Run(ctx context.Context) error {
 		return err
 	}
 	light, heavy := w.kinds()
+	ctx, stop := context.WithCancel(ctx)
 	var all sync.WaitGroup
 	defer all.Wait()
+	defer stop()
 	for range lightWorkers {
 		all.Go(func() { w.work(ctx, light) })
 	}
@@ -220,42 +223,61 @@ func (w *Worker) do(ctx context.Context, j *job, f func(context.Context, *job) e
 	}()
 	took := time.Since(started)
 	w.took.WithLabelValues(j.kind).Observe(took.Seconds())
-	// What was done is put down even if the process is stopping.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
+	if took > time.Second {
+		slog.Info("job", "kind", j.kind, "key", j.key, "took", took.Round(time.Millisecond))
+	}
+	var settle func(context.Context) error
 	switch {
 	case err == nil:
 		w.done.WithLabelValues(j.kind, "ok").Inc()
-		err = pgx.BeginFunc(ctx, w.db, func(tx pgx.Tx) error {
-			if periodic[j.kind] {
-				_, err := tx.Exec(ctx, `
-					INSERT INTO schedules (name, succeeded_at) VALUES ($1, $2)
-					ON CONFLICT (name) DO UPDATE SET succeeded_at = excluded.succeeded_at`, schedule{kind: j.kind, key: j.key}.name(), started)
-				if err != nil {
-					return err
+		settle = func(ctx context.Context) error {
+			return pgx.BeginFunc(ctx, w.db, func(tx pgx.Tx) error {
+				if periodic[j.kind] {
+					_, err := tx.Exec(ctx, `
+						INSERT INTO schedules (name, succeeded_at) VALUES ($1, $2)
+						ON CONFLICT (name) DO UPDATE SET succeeded_at = excluded.succeeded_at`, schedule{kind: j.kind, key: j.key}.name(), started)
+					if err != nil {
+						return err
+					}
 				}
-			}
-			tag, err := tx.Exec(ctx, `DELETE FROM jobs WHERE id = $1 AND requested_at = $2`, j.id, j.requested)
-			if err == nil && tag.RowsAffected() == 0 {
-				_, err = tx.Exec(ctx, `UPDATE jobs SET started_at = NULL, attempts = 0, run_at = now() WHERE id = $1`, j.id)
-			}
-			return err
-		})
+				tag, err := tx.Exec(ctx, `DELETE FROM jobs WHERE id = $1 AND requested_at = $2`, j.id, j.requested)
+				if err == nil && tag.RowsAffected() == 0 {
+					_, err = tx.Exec(ctx, `UPDATE jobs SET started_at = NULL, attempts = 0, run_at = now() WHERE id = $1`, j.id)
+				}
+				return err
+			})
+		}
 	case errors.Is(err, errGiveUp):
 		w.done.WithLabelValues(j.kind, "given_up").Inc()
 		slog.Error("job given up", "kind", j.kind, "key", j.key, "error", err)
-		_, err = w.db.Exec(ctx, `DELETE FROM jobs WHERE id = $1`, j.id)
+		settle = func(ctx context.Context) error {
+			_, err := w.db.Exec(ctx, `DELETE FROM jobs WHERE id = $1`, j.id)
+			return err
+		}
 	default:
 		w.done.WithLabelValues(j.kind, "failed").Inc()
-		wait := min(time.Hour, 5*time.Second<<min(j.attempts-1, 10))
+		wait, reason := min(time.Hour, 5*time.Second<<min(j.attempts-1, 10)), err.Error()
 		slog.Error("job failed", "kind", j.kind, "key", j.key, "attempt", j.attempts, "again_in", wait.String(), "error", err)
-		_, err = w.db.Exec(ctx, `UPDATE jobs SET started_at = NULL, run_at = now() + $2::interval, last_error = left($3, 1000) WHERE id = $1`,
-			j.id, wait, err.Error())
+		settle = func(ctx context.Context) error {
+			_, err := w.db.Exec(ctx, `UPDATE jobs SET started_at = NULL, run_at = now() + $2::interval, last_error = left($3, 1000) WHERE id = $1`,
+				j.id, wait, reason)
+			return err
+		}
 	}
-	if err != nil {
-		slog.Error("job not put down; it will be done again", "kind", j.kind, "key", j.key, "error", err)
-	}
-	if took > time.Second {
-		slog.Info("job", "kind", j.kind, "key", j.key, "took", took.Round(time.Millisecond))
+	// Nobody else takes a job that has been started, so its end has to be put down: once more while the
+	// process is stopping, and otherwise until it works. The next process frees what is left.
+	for wait := time.Second; ; wait = min(2*wait, time.Minute) {
+		once, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		err := settle(once)
+		cancel()
+		if err == nil {
+			return
+		}
+		slog.Error("the end of a job not put down", "kind", j.kind, "key", j.key, "error", err)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strconv"
 	"syscall"
 	"time"
@@ -176,13 +177,15 @@ func deliver(ctx context.Context, address string, body, secret []byte) error {
 	request.Header.Set("User-Agent", "Gemgate-Webhook/1")
 	request.Header.Set("X-Gemgate-Signature", signature(body, secret, time.Now()))
 	response, err := hooks.Do(request)
-	if err != nil {
+	if failed := (*url.Error)(nil); errors.As(err, &failed) {
+		return failed.Err // without the address, which may hold a secret and would end up in the log
+	} else if err != nil {
 		return err
 	}
 	defer response.Body.Close()
 	io.Copy(io.Discard, io.LimitReader(response.Body, 16<<10))
 	if response.StatusCode < 200 || response.StatusCode > 299 {
-		return errors.New("jobs: the webhook answered " + response.Status)
+		return fmt.Errorf("jobs: the webhook answered %d", response.StatusCode)
 	}
 	return nil
 }

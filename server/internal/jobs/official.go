@@ -208,7 +208,7 @@ func (w *Worker) window(ctx context.Context, ladder string, from, to time.Time, 
 			array_agg(s.elimination_order > 0 ORDER BY s.seat)
 		FROM games g JOIN game_seats s ON s.game_id = g.id
 		WHERE g.ladder_id = $1 AND g.status = 'finished' AND g.mode IN ('ranked', 'calibration') AND g.void_kind IS NULL
-			AND g.finished_at >= $2 AND g.finished_at < $3
+			AND g.finished_at > $2 AND g.finished_at < $3
 		GROUP BY g.id ORDER BY g.seq`, ladder, from, to)
 	if err != nil {
 		return nil, 0, err

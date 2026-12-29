@@ -90,13 +90,30 @@ func TestImport(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The first run comes no further than one ladder, whose games have ids among those of the others.
+	some := &shelf{kept: map[string][]byte{}}
+	rows, err := owner.Query(ctx, `SELECT id FROM games WHERE ladder_id = '2p'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
+		some.kept[objects.RecordKey(id)] = public.kept[objects.RecordKey(id)]
+	}
 	second := pgtest.Open(t).As("")
+	before, err := recovery.Import(ctx, second, some, private)
+	if err != nil || len(before.Stored) != len(ids) {
+		t.Fatalf("%v: %d of %d games of one ladder stored", err, len(before.Stored), len(ids))
+	}
 	outcome, err := recovery.Import(ctx, second, public, private)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if played := count(t, owner, `SELECT count(*) FROM games WHERE status = 'finished'`); len(outcome.Stored) != played || len(outcome.Lost) > 0 {
-		t.Errorf("%d of %d games stored, and lost %v", len(outcome.Stored), played, outcome.Lost)
+	if played := count(t, owner, `SELECT count(*) FROM games WHERE status = 'finished'`); len(ids)+len(outcome.Stored) != played || len(outcome.Lost) > 0 {
+		t.Errorf("%d of %d games stored, and lost %v", len(ids)+len(outcome.Stored), played, outcome.Lost)
 	}
 	for name, sql := range map[string]string{
 		"games":   `SELECT id, ladder_id, mode::text, seq, started_at, finished_at, termination::text, decisions, turns, upset_p::text FROM games WHERE status = 'finished' ORDER BY id`,

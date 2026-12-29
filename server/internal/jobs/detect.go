@@ -214,8 +214,7 @@ func (w *Worker) conduct(ctx context.Context, _ *job) error {
 			return err
 		}
 		rows, err = tx.Query(ctx, `
-			SELECT p.bot_id, count(*) FROM bot_penalties p LEFT JOIN games g ON g.id = p.game_id
-			WHERE p.kind = 'revalidate' AND p.created_at > now() - interval '30 days' AND g.void_kind IS DISTINCT FROM 'fault'
+			SELECT bot_id, count(*) FROM bot_penalties WHERE kind = 'revalidate' AND created_at > now() - interval '30 days'
 			GROUP BY 1 HAVING count(*) >= $1`, s.Detection.Revalidations)
 		if err != nil {
 			return err

@@ -31,14 +31,17 @@ type Outcome struct {
 }
 
 const (
-	// gap is how many ids without a file say that there are no more games: more than are ever in
-	// progress at once.
-	gap    = 2000
+	// ahead is how far an import moves the ids on, so that none comes up again: more than there are
+	// games in the minutes a backup may lack.
+	ahead = 2000
+	// gap is how many ids without a file say that there are no more games. An import that was itself
+	// lost with its database has left a hole of ahead ids.
+	gap    = 2*ahead + 500
 	atOnce = 64
 )
 
 // Import stores the published games that the database does not have, and sees to it that no game gets
-// an id that has been used. The arena must not run yet.
+// an id that has been used. The arena must not run yet. If it fails half way it can be run again.
 func Import(ctx context.Context, db *pgxpool.Pool, public, private Store) (*Outcome, error) {
 	rows, err := db.Query(ctx, `SELECT id FROM games WHERE status = 'live'`)
 	if err != nil {
@@ -56,6 +59,20 @@ func Import(ctx context.Context, db *pgxpool.Pool, public, private Store) (*Outc
 	if err := s.read(ctx, live); err != nil {
 		return nil, err
 	}
+	// The games of a ladder are stored in the order in which they ended, not that of their ids: a run
+	// that broke off has left holes below the last one.
+	rows, err = db.Query(ctx, `
+		SELECT i FROM generate_series(greatest(1, $1::bigint - $2::bigint), $1::bigint) i WHERE NOT EXISTS (SELECT FROM games WHERE id = i)`, last, gap)
+	if err != nil {
+		return nil, err
+	}
+	holes, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return nil, err
+	}
+	if err := s.read(ctx, holes); err != nil {
+		return nil, err
+	}
 	for from := last + 1; from <= max(last, s.last)+gap; from += atOnce {
 		ids := make([]int64, atOnce)
 		for i := range ids {
@@ -70,16 +87,22 @@ func Import(ctx context.Context, db *pgxpool.Pool, public, private Store) (*Outc
 	})
 	o := &Outcome{Lost: map[int64]error{}}
 	for _, g := range s.games {
-		if err := arena.Import(ctx, db, g); err != nil {
-			if ctx.Err() != nil {
+		switch err := arena.Import(ctx, db, g); {
+		case errors.Is(err, arena.ErrForeign):
+			o.Lost[g.GameID] = err
+			// Its place in the log is taken all the same: the file says so to everybody.
+			if _, err := db.Exec(ctx, `UPDATE ladders SET next_seq = greatest(next_seq, $2::bigint + 1) WHERE id = $1`, g.Ladder, g.Seq); err != nil {
 				return o, err
 			}
-			o.Lost[g.GameID] = err
-			continue
+		case err != nil:
+			return o, err
+		default:
+			o.Stored = append(o.Stored, g.GameID)
 		}
-		o.Stored = append(o.Stored, g.GameID)
 	}
-	_, err = db.Exec(ctx, `SELECT setval(pg_get_serial_sequence('games', 'id'), $1)`, max(last, s.last)+gap)
+	_, err = db.Exec(ctx, `
+		SELECT setval(pg_get_serial_sequence('games', 'id'), greatest($1::bigint, (SELECT last_value FROM pg_sequences
+			WHERE schemaname || '.' || sequencename = pg_get_serial_sequence('games', 'id'))))`, max(last, s.last)+ahead)
 	return o, err
 }
 

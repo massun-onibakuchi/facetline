@@ -24,7 +24,6 @@ const (
 // standing is a bot's quick rating while the log is read again.
 type standing struct {
 	rating.Quick
-	class               rating.Class
 	games, eliminations int
 	lastSeq             int64
 }
@@ -61,7 +60,7 @@ func (w *Worker) replayLog(ctx context.Context, ladder string, ids []int64, from
 	if err != nil {
 		return false, err
 	}
-	at, err := w.standings(ctx, ladder, from, quick.At(time.Now()))
+	at, err := w.standings(ctx, ladder, from)
 	if err != nil {
 		return false, err
 	}
@@ -117,12 +116,12 @@ func (w *Worker) replayLog(ctx context.Context, ladder string, ids []int64, from
 	return done, err
 }
 
-// standings returns every bot's quick rating as it was before a game of the log.
-func (w *Worker) standings(ctx context.Context, ladder string, before int64, quick *rating.QuickConstants) (map[int64]*standing, error) {
+// standings returns every bot's quick rating as it was before a game of the log. A bot that had not
+// played by then has none, which its lastSeq of 0 tells.
+func (w *Worker) standings(ctx context.Context, ladder string, before int64) (map[int64]*standing, error) {
 	rows, err := w.db.Query(ctx, `
-		SELECT b.id, b.kind = 'house', l.anchor_bot_id IS NOT DISTINCT FROM b.id, last.mu_after, last.sigma_after, last.seq, last.finished_at,
-			coalesce(last.games, 0), coalesce(last.eliminations, 0)
-		FROM bots b JOIN ladders l ON l.id = b.ladder_id
+		SELECT b.id, last.mu_after, last.sigma_after, last.seq, last.finished_at, coalesce(last.games, 0), coalesce(last.eliminations, 0)
+		FROM bots b
 		LEFT JOIN LATERAL (
 			SELECT q.*, g.finished_at FROM quick_rating_log q JOIN games g ON g.ladder_id = q.ladder_id AND g.seq = q.seq
 			WHERE q.bot_id = b.id AND q.seq < $2 ORDER BY q.seq DESC LIMIT 1) last ON true
@@ -132,20 +131,12 @@ func (w *Worker) standings(ctx context.Context, ladder string, before int64, qui
 	}
 	all := map[int64]*standing{}
 	var id int64
-	var house, anchor bool
 	var mu, sigma *float64
 	var seq *int64
 	var last *time.Time
 	var games, eliminations int
-	_, err = pgx.ForEachRow(rows, []any{&id, &house, &anchor, &mu, &sigma, &seq, &last, &games, &eliminations}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &mu, &sigma, &seq, &last, &games, &eliminations}, func() error {
 		s := &standing{games: games, eliminations: eliminations}
-		switch {
-		case anchor:
-			s.class = rating.Anchor
-		case house:
-			s.class = rating.House
-		}
-		s.Quick = quick.Start(s.class)
 		if mu != nil {
 			s.Quick, s.lastSeq = rating.Quick{Mu: *mu, Sigma: *sigma, LastGame: *last}, *seq
 		}
@@ -160,9 +151,11 @@ func (w *Worker) standings(ctx context.Context, ladder string, before int64, qui
 func rate(ctx context.Context, tx pgx.Tx, ladder string, next int64, limit int, quick settings.QuickHistory, at map[int64]*standing) (int64, int, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT g.seq, g.quick_excluded, g.finished_at, array_agg(s.bot_id ORDER BY s.seat), array_agg(s.placement ORDER BY s.seat),
-			array_agg(s.elimination_order > 0 ORDER BY s.seat)
+			array_agg(s.elimination_order > 0 ORDER BY s.seat),
+			array_agg(CASE WHEN l.anchor_bot_id = b.id THEN $4::smallint WHEN b.kind = 'house' THEN $5::smallint ELSE $6::smallint END ORDER BY s.seat)
 		FROM (SELECT * FROM games WHERE ladder_id = $1 AND seq >= $2 ORDER BY seq LIMIT $3) g JOIN game_seats s ON s.game_id = g.id
-		GROUP BY g.id, g.seq, g.quick_excluded, g.finished_at ORDER BY g.seq`, ladder, next, limit)
+			JOIN bots b ON b.id = s.bot_id JOIN ladders l ON l.id = b.ladder_id
+		GROUP BY g.id, g.seq, g.quick_excluded, g.finished_at ORDER BY g.seq`, ladder, next, limit, int16(rating.Anchor), int16(rating.House), int16(rating.General))
 	if err != nil {
 		return next, 0, err
 	}
@@ -173,19 +166,30 @@ func rate(ctx context.Context, tx pgx.Tx, ladder string, next int64, limit int, 
 	var ids []int64
 	var places []int16
 	var out []bool
+	var classes []int16
 	var fresh [][]any
-	_, err = pgx.ForEachRow(rows, []any{&seq, &excluded, &ended, &ids, &places, &out}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&seq, &excluded, &ended, &ids, &places, &out, &classes}, func() error {
 		games++
 		next = seq + 1
 		if excluded {
 			return nil
 		}
+		constants := quick.At(ended)
 		seats, placements := make([]rating.Seat, len(ids)), make([]uint8, len(ids))
 		for i, id := range ids {
-			seats[i] = rating.Seat{ID: id, Class: at[id].class, Before: at[id].Quick}
+			class := rating.Class(classes[i])
+			s := at[id]
+			if s == nil { // registered since the job began
+				s = &standing{}
+				at[id] = s
+			}
+			if s.lastSeq == 0 {
+				s.Quick = constants.Start(class)
+			}
+			seats[i] = rating.Seat{ID: id, Class: class, Before: s.Quick}
 			placements[i] = uint8(places[i])
 		}
-		for i, after := range quick.At(ended).After(seats, placements, ended) {
+		for i, after := range constants.After(seats, placements, ended) {
 			before, s := seats[i].Before, at[ids[i]]
 			s.Quick = after
 			if s.lastSeq != seq {

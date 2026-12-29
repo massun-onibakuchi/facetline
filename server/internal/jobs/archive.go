@@ -22,11 +22,13 @@ const (
 )
 
 // archive packs the finished days of a ladder that have no archive yet: every record, and one line of
-// facts per game. It holds ids only. A name in it would outlive the account it belongs to.
+// facts per game. A day waits until all of its games and those of the days before are published, so that
+// the archives have no holes. They hold ids only. A name in it would outlive the account it belongs to.
 func (w *Worker) archive(ctx context.Context, j *job) error {
 	rows, err := w.db.Query(ctx, `
 		SELECT day FROM (
-			SELECT (finished_at AT TIME ZONE 'UTC')::date AS day, bool_and(published_at IS NOT NULL) AS published
+			SELECT (finished_at AT TIME ZONE 'UTC')::date AS day,
+				bool_and(bool_and(published_at IS NOT NULL)) OVER (ORDER BY (finished_at AT TIME ZONE 'UTC')::date) AS published
 			FROM games WHERE ladder_id = $1 AND seq IS NOT NULL AND finished_at < date_trunc('day', now(), 'UTC')
 				AND finished_at >= coalesce((SELECT (max(day) + 1)::timestamp AT TIME ZONE 'UTC' FROM archives WHERE ladder_id = $1), '-infinity')
 			GROUP BY 1) days

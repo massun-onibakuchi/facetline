@@ -268,6 +268,24 @@ func TestRecompute(t *testing.T) {
 	}
 }
 
+// Every game is rated by the constants of its day, a bot's first one included.
+func TestRecomputeAcrossAChange(t *testing.T) {
+	o := open(t)
+	old, young := o.bot("ann", "2p"), o.bot("bob", "2p")
+	anchor := o.one(`SELECT anchor_bot_id FROM ladders WHERE id = '2p'`)
+	o.play("ranked", time.Now().Add(-48*time.Hour), 0, old, anchor)
+	o.play("ranked", time.Now().Add(-time.Hour), 0, young, anchor)
+	o.exec(`UPDATE ladders SET next_seq = $1 WHERE id = '2p'`, o.seq)
+	o.exec(`INSERT INTO settings_changes (key, value, announced_at, effective_at) VALUES ('rating_quick', '{"sigma_0": 200}', now() - interval '30 days', now() - interval '1 day')`)
+	o.exec(`INSERT INTO rating_recomputations (ladder_id, reason, from_seq, games_changed, games_replayed) VALUES ('2p', 'repair', 1, 0, 0)`)
+	o.exec(`INSERT INTO jobs (kind, key) VALUES ('recompute', '2p')`)
+	o.work("recompute")
+	first := `SELECT sigma_before::bigint FROM quick_rating_log WHERE bot_id = $1`
+	if a, b := o.one(first, old), o.one(first, young); a != 350 || b != 200 {
+		t.Errorf("the bots began with uncertainties of %d and %d", a, b)
+	}
+}
+
 func TestOfficial(t *testing.T) {
 	o := open(t)
 	o.exec(`INSERT INTO settings_changes (key, value, announced_at, effective_at) VALUES
@@ -388,6 +406,29 @@ func TestArchive(t *testing.T) {
 	}
 }
 
+// A day whose files are late is archived when they come, and the days after it wait for it.
+func TestArchiveWaits(t *testing.T) {
+	o := open(t)
+	a, b := o.bot("ann", "2p"), o.bot("bob", "2p")
+	yesterday := time.Now().UTC().Truncate(24 * time.Hour).Add(-time.Hour)
+	late := o.play("ranked", yesterday.AddDate(0, 0, -1), -1, a, b)
+	o.play("ranked", yesterday, -1, a, b)
+	o.exec(`UPDATE jobs SET run_at = now() + interval '1 hour' WHERE kind = 'publish' AND key = $1`, strconv.FormatInt(late, 10))
+	archive := func() int64 {
+		o.exec(`INSERT INTO jobs (kind, key) VALUES ('archive', '2p')`)
+		o.work("publish", "archive")
+		return o.one(`SELECT count(*) FROM archives`)
+	}
+	if n := archive(); n != 0 {
+		t.Errorf("%d days were archived before the first was complete", n)
+	}
+	o.exec(`UPDATE jobs SET run_at = now()`)
+	o.work("publish")
+	if n := archive(); n != 2 {
+		t.Errorf("%d of 2 days were archived", n)
+	}
+}
+
 func TestWebhooks(t *testing.T) {
 	o := open(t)
 	bot := o.bot("ann", "2p")
@@ -447,8 +488,10 @@ func TestWebhooks(t *testing.T) {
 		t.Error("a dead webhook goes on for ever")
 	}
 	hooks = guarded
-	if err := deliver(t.Context(), receiver.URL, nil, nil); err == nil {
+	if err := deliver(t.Context(), receiver.URL+"/a-secret", nil, nil); err == nil {
 		t.Error("a webhook reached this machine")
+	} else if strings.Contains(err.Error(), "a-secret") {
+		t.Errorf("the log would hold %q", err)
 	}
 }
 
