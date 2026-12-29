@@ -1,2 +1,5 @@
+packages:
+  - web/app
+  - web/packages/*
 minimumReleaseAgeExclude:
   - '@redocly/cli@2.98.0'
