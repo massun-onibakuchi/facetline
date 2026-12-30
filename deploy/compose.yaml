@@ -1,19 +1,28 @@
-# One Gemgate host: every role as its own container, so that a role can move to another host by
+# One Facetline host: every role as its own container, so that a role can move to another host by
 # moving its service and pointing its connection settings at the right place.
 # docs/specs/infrastructure.md explains the topology, the edge in front of it and how it scales.
 #
-#   docker compose --env-file .env up --detach            deploy/.env from deploy/example.env
-#   docker compose --env-file .env up --detach arena      replace one role; live games resume
+#   docker compose run --rm admin migrate                 deploy/.env from deploy/example.env; before every update
+#   docker compose run --rm admin init                    once: ladders, house bots
+#   docker compose up --detach                            everything
+#   docker compose up --detach arena                      replace one role; live games resume
+#   docker compose --profile monitoring up --detach       with metrics and logs sent to a service
 #
 # Each role receives only the settings listed under it. No role shares a database user or an
-# object-store key with another, and house bots hold nothing but their connection tokens. A role
+# object-store key with another, and house bots hold nothing but their connection key. A role
 # joins only the networks of the roles it talks to: house bots reach the arena and nothing else,
 # the tunnel reaches web and nothing else, and the edge never sees the database.
-name: gemgate
+name: facetline
 
-x-gemgate: &gemgate
-  image: ${GEMGATE_IMAGE}:${GEMGATE_VERSION}
+x-facetline: &facetline
+  image: ${FACETLINE_IMAGE}:${FACETLINE_VERSION}
+  build:
+    context: ..
+    dockerfile: deploy/facetline/Dockerfile
   restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
   logging:
     driver: journald
 
@@ -21,10 +30,10 @@ services:
   # Bots connect straight to this host. TLS ends here; everything else arrives through the tunnel.
   # Capped, so that a flood of handshakes cannot take the arena's CPU.
   edge:
-    image: caddy:2.11
+    image: docker.io/library/caddy:2.11
     restart: unless-stopped
     environment:
-      GEMGATE_DOMAIN: ${GEMGATE_DOMAIN}
+      FACETLINE_DOMAIN: ${FACETLINE_DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL}
     ports:
       - 80:80
@@ -38,7 +47,7 @@ services:
 
   # Public API, SSE relay and sign-in reach the internet only through Cloudflare.
   tunnel:
-    image: cloudflare/cloudflared:2026.12.2
+    image: docker.io/cloudflare/cloudflared:2026.12.2
     restart: unless-stopped
     command: [tunnel, --no-autoupdate, run]
     environment:
@@ -50,29 +59,30 @@ services:
   # Bot gateway, matchmaking, referees and the result log. The journal volume lets a restarted
   # arena restore every game in progress. Highest CPU weight: nothing may delay a bot's clock.
   arena:
-    <<: *gemgate
-    command: [arena, --listen, ':7000', --live-listen, ':7001', --journal, /var/lib/gemgate/journal]
+    <<: *facetline
+    # House bots have an entrance of their own, which refuses other tokens, as the public one refuses theirs.
+    command: [arena, --listen, ':7000', --live-listen, ':7001', --house-listen, ':7002', --proxied, --journal, /var/lib/facetline/journal,
+      --public-url, 'https://${FACETLINE_DOMAIN}', --data-url, 'https://data.${FACETLINE_DOMAIN}']
     environment:
-      DATABASE_URL: postgres://gemgate_arena:${ARENA_DB_PASSWORD}@postgres:5432/gemgate
+      DATABASE_URL: postgres://facetline_arena:${ARENA_DB_PASSWORD}@postgres:5432/facetline
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - journal:/var/lib/gemgate/journal
+      - journal:/var/lib/facetline/journal
     networks: [play, house, data]
     stop_grace_period: 20s
     cpu_shares: 4096
     mem_limit: 768m
 
   web:
-    <<: *gemgate
+    <<: *facetline
     # Listens only on the address it has in the api network, which it shares with the tunnel alone.
     # The client address in Cloudflare's headers is trusted for that reason.
-    command: [web, --listen, 'web-public:8080']
+    command: [web, --listen, 'web-public:8080', --proxied, --arena-live-url, 'http://arena:7001', --region, ap-northeast-1,
+      --public-url, 'https://${FACETLINE_DOMAIN}', --data-url, 'https://data.${FACETLINE_DOMAIN}']
     environment:
-      DATABASE_URL: postgres://gemgate_web:${WEB_DB_PASSWORD}@postgres:5432/gemgate
-      ARENA_LIVE_URL: http://arena:7001
-      GEMGATE_DOMAIN: ${GEMGATE_DOMAIN}
+      DATABASE_URL: postgres://facetline_web:${WEB_DB_PASSWORD}@postgres:5432/facetline
       # Staff requests must carry a token of this Cloudflare Access application.
       ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN}
       ACCESS_AUDIENCE: ${ACCESS_AUDIENCE}
@@ -80,8 +90,10 @@ services:
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
       SESSION_KEY: ${SESSION_KEY}
       ACCOUNT_HMAC_KEY: ${ACCOUNT_HMAC_KEY}
+      WEBHOOK_PUBLIC_KEY: ${WEBHOOK_PUBLIC_KEY}
       # Read-only key for the private bucket: signs links to an owner's practice files.
       OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
+      OBJECTS_REGION: ${OBJECTS_REGION}
       OBJECTS_PRIVATE_BUCKET: ${OBJECTS_PRIVATE_BUCKET}
       OBJECTS_ACCESS_KEY_ID: ${WEB_OBJECTS_ACCESS_KEY_ID}
       OBJECTS_SECRET_ACCESS_KEY: ${WEB_OBJECTS_SECRET_ACCESS_KEY}
@@ -98,15 +110,14 @@ services:
   # Publishing, rating runs, statistics, archives, notifications. Capped so that a bootstrap
   # never competes with the arena.
   jobs:
-    <<: *gemgate
-    command: [jobs]
+    <<: *facetline
+    # Rating runs use this many cores, which also bounds what they ask of PostgreSQL.
+    command: [jobs, --workers, '2', --data-url, 'https://data.${FACETLINE_DOMAIN}']
     environment:
-      DATABASE_URL: postgres://gemgate_jobs:${JOBS_DB_PASSWORD}@postgres:5432/gemgate
-      # Rating runs, recomputations and aggregations share this many connections, which also
-      # bounds the CPU they can take inside PostgreSQL.
-      HEAVY_JOB_DB_CONNECTIONS: 2
-      WEBHOOK_SECRET_KEY: ${WEBHOOK_SECRET_KEY}
+      DATABASE_URL: postgres://facetline_jobs:${JOBS_DB_PASSWORD}@postgres:5432/facetline
+      WEBHOOK_PRIVATE_KEY: ${WEBHOOK_PRIVATE_KEY}
       OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
+      OBJECTS_REGION: ${OBJECTS_REGION}
       OBJECTS_PUBLIC_BUCKET: ${OBJECTS_PUBLIC_BUCKET}
       OBJECTS_PRIVATE_BUCKET: ${OBJECTS_PRIVATE_BUCKET}
       OBJECTS_ACCESS_KEY_ID: ${JOBS_OBJECTS_ACCESS_KEY_ID}
@@ -122,32 +133,76 @@ services:
     cpus: 2
     mem_limit: 1536m
 
-  # Operator bots. They play through the arena's listener like any other bot.
+  # The operators' own bots: seven fixed policies on every ladder, one of which is the origin of the ratings.
   housebots:
-    image: ${HOUSEBOTS_IMAGE}:${HOUSEBOTS_VERSION}
-    restart: unless-stopped
+    <<: *facetline
+    command: [housebots, --url, 'ws://arena:7002/v1/bot', --workers, '2']
     environment:
-      GEMGATE_PLAY_URL: ws://arena:7000/v1/bot
-      HOUSEBOT_TOKENS: ${HOUSEBOT_TOKENS}
+      HOUSEBOTS_KEY: ${HOUSEBOTS_KEY}
     depends_on: [arena]
     networks: [house]
     cpu_shares: 512
     cpus: 2
-    mem_limit: 1536m
-    logging:
-      driver: journald
+    mem_limit: 256m
+
+  # What operators run by hand: keys, migrate, init, house-bot, grant-role, import-records.
+  admin:
+    <<: *facetline
+    profiles: [admin]
+    restart: "no"
+    logging: {driver: none} # it prints keys, which are for the terminal and not for the journal
+    entrypoint: [/facetline, admin]
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/facetline
+      ARENA_DB_PASSWORD: ${ARENA_DB_PASSWORD}
+      WEB_DB_PASSWORD: ${WEB_DB_PASSWORD}
+      JOBS_DB_PASSWORD: ${JOBS_DB_PASSWORD}
+      HOUSEBOTS_KEY: ${HOUSEBOTS_KEY}
+      OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
+      OBJECTS_REGION: ${OBJECTS_REGION}
+      OBJECTS_PUBLIC_BUCKET: ${OBJECTS_PUBLIC_BUCKET}
+      OBJECTS_PRIVATE_BUCKET: ${OBJECTS_PRIVATE_BUCKET}
+      OBJECTS_ACCESS_KEY_ID: ${JOBS_OBJECTS_ACCESS_KEY_ID}
+      OBJECTS_SECRET_ACCESS_KEY: ${JOBS_OBJECTS_SECRET_ACCESS_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+
+  # Reads the metrics of every process and of the host, and the journal, and sends them away.
+  monitor:
+    image: docker.io/grafana/alloy:v1.13.1
+    profiles: [monitoring]
+    restart: unless-stopped
+    command: [run, --disable-reporting, --storage.path=/tmp/alloy, /etc/alloy/config.alloy]
+    environment:
+      METRICS_URL: ${METRICS_URL}
+      METRICS_USER: ${METRICS_USER}
+      METRICS_PASSWORD: ${METRICS_PASSWORD}
+      LOGS_URL: ${LOGS_URL}
+      LOGS_USER: ${LOGS_USER}
+      LOGS_PASSWORD: ${LOGS_PASSWORD}
+    volumes:
+      - ./monitor.alloy:/etc/alloy/config.alloy:ro
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+      - /var/log/journal:/var/log/journal:ro
+    networks: [data, house]
+    cpus: 0.5
+    mem_limit: 384m
 
   postgres:
     # postgres:19 with pgBackRest: deploy/postgres/Dockerfile.
     image: ${POSTGRES_IMAGE}:${POSTGRES_VERSION}
+    build: postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: gemgate
-      # Continuous archive to a bucket outside this host. Backups run from a timer on the host:
-      # docker compose exec -u postgres postgres pgbackrest backup --type=full (weekly) or diff.
-      PGBACKREST_STANZA: gemgate
+      POSTGRES_DB: facetline
+      # Continuous archive to a bucket outside this host. Backups run from the timers in deploy/host.
+      PGBACKREST_STANZA: facetline
       PGBACKREST_PG1_PATH: /var/lib/postgresql/19/docker
       PGBACKREST_REPO1_TYPE: s3
       PGBACKREST_REPO1_PATH: /postgres
@@ -160,6 +215,18 @@ services:
       PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS}
       # Three weekly full backups: the oldest is always at least 14 days old.
       PGBACKREST_REPO1_RETENTION_FULL: 3
+      # The same with another provider. The archive goes to both at once.
+      PGBACKREST_REPO2_TYPE: s3
+      PGBACKREST_REPO2_PATH: /postgres
+      PGBACKREST_REPO2_S3_ENDPOINT: ${BACKUP2_ENDPOINT}
+      PGBACKREST_REPO2_S3_REGION: ${BACKUP2_REGION}
+      PGBACKREST_REPO2_S3_BUCKET: ${BACKUP2_BUCKET}
+      PGBACKREST_REPO2_S3_KEY: ${BACKUP2_ACCESS_KEY_ID}
+      PGBACKREST_REPO2_S3_KEY_SECRET: ${BACKUP2_SECRET_ACCESS_KEY}
+      PGBACKREST_REPO2_S3_URI_STYLE: path
+      PGBACKREST_REPO2_CIPHER_TYPE: aes-256-cbc
+      PGBACKREST_REPO2_CIPHER_PASS: ${BACKUP_CIPHER_PASS}
+      PGBACKREST_REPO2_RETENTION_FULL: 2
       PGBACKREST_COMPRESS_TYPE: zst
       PGBACKREST_START_FAST: y
     command:
@@ -174,7 +241,7 @@ services:
     volumes:
       - postgres:/var/lib/postgresql
     healthcheck:
-      test: [CMD-SHELL, pg_isready --username postgres --dbname gemgate]
+      test: [CMD-SHELL, pg_isready --username postgres --dbname facetline]
       interval: 5s
       timeout: 3s
       retries: 20

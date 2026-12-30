@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+.*_cache/
+# Part of the package, even where a global ignore file hides such directories.
+!src/facetline/samples/

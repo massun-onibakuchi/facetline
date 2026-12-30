@@ -1,0 +1,78 @@
+# When people are told (docs/specs/infrastructure.md). Prometheus rules, which every service that takes
+# the metrics can load.
+groups:
+  - name: play
+    rules:
+      - alert: AnswersSlow
+        expr: histogram_quantile(0.99, sum by (le) (rate(facetline_answer_seconds_bucket[5m]))) > 0.02
+        for: 5m
+        annotations: {summary: The arena takes more than 20 ms from a move to the next request.}
+      - alert: ResultsSlow
+        expr: histogram_quantile(0.99, sum by (le) (rate(facetline_finish_seconds_bucket[10m]))) > 0.5
+        for: 10m
+        annotations: {summary: Storing a result takes more than half a second.}
+      - alert: LongWait
+        expr: histogram_quantile(0.95, sum by (le, ladder) (rate(facetline_queue_seconds_bucket[1h]))) > 45
+        for: 30m
+        annotations: {summary: 'Bots on {{ $labels.ladder }} wait more than 45 s for a game.'}
+      - alert: GamesBroken
+        expr: sum(rate(facetline_eliminations_total{mode="ranked"}[1h])) / sum(rate(facetline_games_finished_total{mode="ranked"}[1h])) > 0.04
+        for: 30m
+        annotations: {summary: More than 4 eliminations in 100 ranked games.}
+      - alert: ClocksHeld
+        expr: increase(facetline_holds_total[10m]) > 0
+        annotations: {summary: Most bots lost their connection at once and the clocks were held.}
+      - alert: JournalFailing
+        expr: increase(facetline_journal_errors_total[10m]) > 0
+        annotations: {summary: A game goes on without a journal and would not survive a restart.}
+      - alert: HouseBotsAway
+        expr: facetline_connections_house == 0
+        for: 2m
+        annotations: {summary: No house bot is connected. New bots wait for tables and cannot be validated.}
+  - name: data
+    rules:
+      - alert: ReplayFailed
+        expr: increase(facetline_replay_failures_total[1h]) > 0
+        annotations: {summary: A record did not replay to its stored result. It is not published.}
+      - alert: PublishingStalled
+        expr: facetline_unpublished_oldest_seconds > 60
+        for: 2m
+        annotations: {summary: A finished game has waited for its files for more than a minute.}
+      - alert: ScheduleMissed
+        expr: facetline_schedule_age_seconds{name=~"official:.*|archive:.*"} > 7200 or facetline_schedule_age_seconds{name=~"conduct:|expire:"} > 172800
+        for: 5m
+        annotations: {summary: 'The periodic job {{ $labels.name }} has not succeeded for twice its interval.'}
+      - alert: JobsFailing
+        expr: sum by (kind) (increase(facetline_jobs_total{result="failed"}[30m])) > 5
+        annotations: {summary: 'Jobs of kind {{ $labels.kind }} keep failing.'}
+      - alert: ArchiveStalled
+        expr: facetline_wal_archive_age_seconds > 300
+        for: 5m
+        annotations: {summary: The database has not archived its log for five minutes. A lost disk would lose results.}
+  - name: spectators
+    rules:
+      - alert: StreamsNearlyFull
+        expr: facetline_streams > 2100
+        for: 10m
+        annotations: {summary: More than 70% of the streams for spectators are taken.}
+      - alert: FeedDropped
+        expr: increase(facetline_feed_dropped_total[10m]) > 0
+        annotations: {summary: A web process fell behind the arena and was cut off.}
+      - alert: RequestsFailing
+        expr: sum(rate(facetline_request_seconds_count{status=~"5.."}[10m])) / sum(rate(facetline_request_seconds_count[10m])) > 0.01
+        for: 10m
+        annotations: {summary: More than 1% of the API's answers are errors of ours.}
+  - name: host
+    rules:
+      - alert: ProcessDown
+        expr: up == 0
+        for: 1m
+        annotations: {summary: '{{ $labels.job }} does not answer.'}
+      - alert: HostBusy
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[15m])) > 0.6
+        for: 15m
+        annotations: {summary: The host's CPU is more than 60% busy. Move housebots or jobs to another one.}
+      - alert: DiskFilling
+        expr: 1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} > 0.7
+        for: 10m
+        annotations: {summary: The disk is more than 70% full.}

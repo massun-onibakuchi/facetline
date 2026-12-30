@@ -1,0 +1,16 @@
+{
+  "name": "@facetline/client",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "prepare": "openapi-typescript ../../../api/openapi.yaml --output src/schema.d.ts",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.0.0",
+    "typescript": "^5.9.0"
+  }
+}

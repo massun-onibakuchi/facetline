@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
-  title: Gemgate API
+  title: Facetline API
   version: 1.0.0
-  summary: Public data, bot management and moderation of the Gemgate Splendor AI arena.
+  summary: Public data, bot management and moderation of the Facetline Splendor AI arena.
   license:
     name: CC0-1.0
     identifier: CC0-1.0
   description: |
-    Source of truth for the HTTP surface. Server handlers and the web client's types are generated
-    from this file. Bots play over the WebSocket protocol in `bot-protocol.schema.yaml`, whose
-    game values (`Observation`, `Event`, `Move`, `Result`) this API reuses.
+    Source of truth for the HTTP surface. The web client's types are generated from this file and
+    the server's answers are tested against it. Bots play over the WebSocket protocol in
+    `bot-protocol.schema.yaml`, whose game values (`Observation`, `Event`, `Move`, `Result`) this
+    API reuses.
 
     The path prefix alone decides who may call an operation and whether its answer is shared.
 
@@ -30,18 +31,19 @@ info:
     Seats are 0-based. Times are RFC 3339 in UTC. Ratings are points on one scale per ladder and are
     never comparable across ladders. Lists page with an opaque `cursor`; `next` is null on the last
     page. Errors are RFC 9457 problem documents whose `code` is stable and whose text is not.
-    Rate limits are reported in `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; a
-    refused request gets 429 with `Retry-After`.
+    A request over a limit gets 429 with `Retry-After`. Answers to an account report what is left in
+    `RateLimit-Limit`, `RateLimit-Remaining` and `RateLimit-Reset`; public ones are shared by a cache
+    and cannot.
 
-    Requests that change state with a session cookie must send `X-Gemgate-CSRF: 1` and come from
+    Requests that change state with a session cookie must send `X-Facetline-CSRF: 1` and come from
     the web origin, which is this one. Records, replay bundles, reports, catalogs and archives are
     immutable files on the data host; the operations for them answer with a redirect.
 servers:
-  - url: https://gemgate.example
+  - url: https://facetline.example
 tags:
   - {name: status, description: Health and counts.}
   - {name: ladders, description: 'Standings and rating data per ladder. Answers come from stored rating runs.'}
-  - {name: arena, description: The landing grid of live and finished tables.}
+  - {name: arena, description: The grid of live and finished tables.}
   - {name: games, description: 'Games, live streams and immutable game files.'}
   - {name: bots, description: Public bot profiles and their statistics.}
   - {name: site, description: 'Search, archives, announcements, settings and embeds.'}
@@ -116,7 +118,7 @@ paths:
                 type: object
                 required: [run, rows, next]
                 properties:
-                  run: {$ref: '#/components/schemas/Run'}
+                  run: {$ref: '#/components/schemas/CurrentRun'}
                   rows: {type: array, items: {$ref: '#/components/schemas/ProvisionalRow'}}
                   next: {$ref: '#/components/schemas/Next'}
         '4XX': {$ref: '#/components/responses/Problem'}
@@ -137,7 +139,7 @@ paths:
                 type: object
                 required: [run, rows]
                 properties:
-                  run: {$ref: '#/components/schemas/Run'}
+                  run: {$ref: '#/components/schemas/CurrentRun'}
                   rows: {type: array, items: {$ref: '#/components/schemas/HouseRow'}}
         '4XX': {$ref: '#/components/responses/Problem'}
 
@@ -145,14 +147,14 @@ paths:
     get:
       tags: [ladders]
       operationId: getRatingHistory
-      summary: Official rating snapshots over time for up to four bots.
+      summary: Official rating snapshots over time for up to eight bots.
       description: |
         Draws stored snapshots. The period selects a time range and recomputes nothing. Without
-        `bot`, the top three listed bots. Points are hourly for the last 30 days and the last
-        estimate of each UTC day before that.
+        `bot`, the top eight listed bots. Points are hourly for `7d`. Longer periods have the last
+        estimate of every six hours for the last 30 days, and of each UTC day before that.
       parameters:
         - {$ref: '#/components/parameters/Ladder'}
-        - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 4, items: {type: integer}}}
+        - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 8, items: {type: integer}}}
         - {$ref: '#/components/parameters/Period'}
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/RatingHistory'}}}}
@@ -283,7 +285,7 @@ paths:
     get:
       tags: [games]
       operationId: getGameRecord
-      summary: The gemgate-record-v1 record of a finished game.
+      summary: The facetline-record-v1 record of a finished game.
       description: Setup, every decision with its charged time, eliminations and the result. Replays to the same result with the engine.
       parameters:
         - {$ref: '#/components/parameters/GameId'}
@@ -353,7 +355,7 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /records/{game_id}.json:
-    servers: [{url: 'https://data.gemgate.example'}]
+    servers: [{url: 'https://data.facetline.example'}]
     get:
       tags: [games]
       operationId: getRecordFile
@@ -365,7 +367,7 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /replays/v1/{game_id}.json:
-    servers: [{url: 'https://data.gemgate.example'}]
+    servers: [{url: 'https://data.facetline.example'}]
     get:
       tags: [games]
       operationId: getReplayFile
@@ -377,7 +379,7 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /reports/v1/{game_id}.json:
-    servers: [{url: 'https://data.gemgate.example'}]
+    servers: [{url: 'https://data.facetline.example'}]
     get:
       tags: [games]
       operationId: getReportsFile
@@ -389,7 +391,7 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /catalogs/{sha256}.json:
-    servers: [{url: 'https://data.gemgate.example'}]
+    servers: [{url: 'https://data.facetline.example'}]
     get:
       tags: [games]
       operationId: getCatalogFile
@@ -623,7 +625,7 @@ paths:
                   version: {const: '1.0'}
                   type: {const: rich}
                   title: {type: string}
-                  provider_name: {const: Gemgate}
+                  provider_name: {const: Facetline}
                   html: {type: string}
                   width: {type: integer}
                   height: {type: integer}
@@ -973,7 +975,10 @@ paths:
       tags: [account]
       operationId: createWebhook
       summary: Add a webhook. The signing secret is returned once.
-      description: Deliveries are JSON `Notification` bodies signed with HMAC-SHA256 in `X-Gemgate-Signature`. Only public https hosts are accepted.
+      description: |
+        Deliveries are JSON `Notification` bodies. `X-Facetline-Signature` is `t=<unix seconds>,v1=<hex>`, where
+        the second part is the HMAC-SHA256 of `<t>.<body>` with the webhook's secret. Compare it in constant
+        time and refuse old times. Only public https hosts are accepted, and redirects are not followed.
       security: [{session: []}, {token: [write]}]
       requestBody:
         required: true
@@ -1572,6 +1577,10 @@ components:
         window_start: {type: string, format: date-time}
         games: {type: integer}
 
+    CurrentRun:
+      description: The rating run the answer was read from; null until a ladder's first run.
+      oneOf: [{$ref: '#/components/schemas/Run'}, {type: 'null'}]
+
     LadderCounts:
       type: object
       required: [ladder, waiting, live]
@@ -1589,9 +1598,10 @@ components:
         ruleset: {$ref: './bot-protocol.schema.yaml#/$defs/Ruleset'}
         time_control: {$ref: './bot-protocol.schema.yaml#/$defs/TimeControl'}
         counts: {$ref: '#/components/schemas/LadderCounts'}
-        anchor: {$ref: '#/components/schemas/BotRef'}
-        run:
-          oneOf: [{$ref: '#/components/schemas/Run'}, {type: 'null'}]
+        anchor:
+          description: The house policy pinned at 1500; null until it is registered.
+          oneOf: [{$ref: '#/components/schemas/BotRef'}, {type: 'null'}]
+        run: {$ref: '#/components/schemas/CurrentRun'}
 
     Status:
       type: object
@@ -1630,7 +1640,7 @@ components:
       required: [ladder, run, ranked, total, domain, rows, next]
       properties:
         ladder: {$ref: '#/components/schemas/LadderId'}
-        run: {$ref: '#/components/schemas/Run'}
+        run: {$ref: '#/components/schemas/CurrentRun'}
         ranked: {type: integer, description: 'Ranked entries on the ladder, whatever the filters.'}
         total: {type: integer, description: Rows matching the filters.}
         domain:
@@ -1667,7 +1677,9 @@ components:
         bot: {$ref: '#/components/schemas/BotRef'}
         policy: {type: string}
         anchor: {type: boolean, description: The policy pinned at 1500.}
-        official: {$ref: '#/components/schemas/Official'}
+        official:
+          description: Null until a run includes the bot.
+          oneOf: [{$ref: '#/components/schemas/Official'}, {type: 'null'}]
         quick: {$ref: '#/components/schemas/Quick'}
 
     RatingPoint:
@@ -1699,7 +1711,7 @@ components:
       type: object
       required: [run, bots, cells]
       properties:
-        run: {$ref: '#/components/schemas/Run'}
+        run: {$ref: '#/components/schemas/CurrentRun'}
         bots: {type: array, items: {$ref: '#/components/schemas/BotRef'}}
         cells:
           type: array
@@ -1717,7 +1729,7 @@ components:
       type: object
       required: [run, by_difference, quick_gap, house]
       properties:
-        run: {$ref: '#/components/schemas/Run'}
+        run: {$ref: '#/components/schemas/CurrentRun'}
         by_difference:
           type: array
           items:
@@ -1870,7 +1882,7 @@ components:
       required: [rev, open_decision, observation, clocks]
       properties:
         rev: {type: integer, minimum: 0}
-        open_decision: {type: [integer, 'null'], description: The decision open at this position; null once the game is over.}
+        open_decision: {type: [integer, 'null'], description: The decision open at this position; null if the server plays the next step alone or the game is over.}
         observation: {$ref: './bot-protocol.schema.yaml#/$defs/Observation'}
         clocks: {$ref: '#/components/schemas/Clocks'}
 
@@ -1910,7 +1922,7 @@ components:
     ReplayBundle:
       description: |
         Everything a viewer needs to replay a finished game without knowing the rules
-        (`gemgate-replay-v1`). Derived from the record; holds no names. `initial` is the position
+        (`facetline-replay-v1`). Derived from the record; holds no names. `initial` is the position
         at `rev` 0 and `steps[i]` is the step with `rev` i + 1, the same steps a live stream
         carried. To show decision d, draw the position before the step whose `decision` is d and
         label it with that step's events. A seat's own view is the public view plus the entries
@@ -1918,7 +1930,7 @@ components:
       type: object
       required: [format, game_id, ruleset, catalog_sha256, initial, steps, concealed, result]
       properties:
-        format: {const: gemgate-replay-v1}
+        format: {const: facetline-replay-v1}
         game_id: {type: integer}
         ruleset: {type: string}
         catalog_sha256: {type: string}
@@ -1941,7 +1953,7 @@ components:
 
     Record:
       description: |
-        A finished game as its referee kept it (`gemgate-record-v1`). `setup` is the outcome of
+        A finished game as its referee kept it (`facetline-record-v1`). `setup` is the outcome of
         the secret shuffle: replaying needs no random numbers, only the rules. The first four
         cards of a tier's deck fill that tier's market slots in order; later cards refill slots
         as they empty. `decisions[i]` is the move that resolved decision number i, as submitted: a
@@ -1952,7 +1964,7 @@ components:
       type: object
       required: [record, ruleset, catalog_sha256, seats, turn_cap, time_control, setup, decisions, eliminations, result, arena]
       properties:
-        record: {const: gemgate-record-v1}
+        record: {const: facetline-record-v1}
         ruleset: {type: string}
         catalog_sha256: {type: string}
         seats: {type: integer, minimum: 2, maximum: 4}
@@ -2042,7 +2054,7 @@ components:
       type: object
       required: [format, game_id, reports]
       properties:
-        format: {const: gemgate-reports-v1}
+        format: {const: facetline-reports-v1}
         game_id: {type: integer}
         reports:
           type: array
@@ -2255,7 +2267,7 @@ components:
       type: object
       required: [run, games, turns, features, similar]
       properties:
-        run: {$ref: '#/components/schemas/Run'}
+        run: {$ref: '#/components/schemas/CurrentRun'}
         games: {type: integer}
         turns: {type: integer}
         features:

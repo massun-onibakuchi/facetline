@@ -12,7 +12,7 @@
 # A Move has one byte string: padding is zero, a field its kind of move does not use holds
 # `absent` (arg, noble) or zeros (gems). Moves are ordered by these 16 bytes, compared as
 # unsigned bytes from the first; `legal` lists them in that order in both forms.
-wire: gemgate-bot-wire-v1
+wire: facetline-bot-wire-v1
 byte_order: little
 
 # Value of a u8 that stands for JSON null or an absent property.

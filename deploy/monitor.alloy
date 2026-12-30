@@ -1,0 +1,62 @@
+// What the monitor service of compose.yaml collects. The rules that raise an alarm are in alerts.yaml.
+prometheus.scrape "facetline" {
+  targets = [
+    {__address__ = "arena:9100", job = "arena"},
+    {__address__ = "web:9100", job = "web"},
+    {__address__ = "jobs:9100", job = "jobs"},
+  ]
+  scrape_interval = "15s"
+  forward_to      = [prometheus.remote_write.away.receiver]
+}
+
+prometheus.exporter.unix "host" {
+  procfs_path    = "/host/proc"
+  sysfs_path     = "/host/sys"
+  rootfs_path    = "/host/root"
+  set_collectors = ["cpu", "diskstats", "filesystem", "loadavg", "meminfo", "netdev", "pressure"]
+}
+
+prometheus.scrape "host" {
+  targets         = prometheus.exporter.unix.host.targets
+  scrape_interval = "30s"
+  forward_to      = [prometheus.remote_write.away.receiver]
+}
+
+prometheus.remote_write "away" {
+  endpoint {
+    url = sys.env("METRICS_URL")
+    basic_auth {
+      username = sys.env("METRICS_USER")
+      password = sys.env("METRICS_PASSWORD")
+    }
+  }
+}
+
+loki.source.journal "host" {
+  path          = "/var/log/journal"
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  forward_to    = [loki.write.away.receiver]
+}
+
+loki.relabel "journal" {
+  forward_to = []
+  rule {
+    source_labels = ["__journal_container_name"]
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+}
+
+loki.write "away" {
+  endpoint {
+    url = sys.env("LOGS_URL")
+    basic_auth {
+      username = sys.env("LOGS_USER")
+      password = sys.env("LOGS_PASSWORD")
+    }
+  }
+}

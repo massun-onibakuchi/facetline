@@ -1,12 +1,12 @@
-// Executes db/schema.sql and db/grants.sql in an in-process PostgreSQL, so the check needs no
+// Applies db/migrations and db/grants.sql in an in-process PostgreSQL, so the check needs no
 // running server, and proves the boundaries between processes that the design relies on.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 
 const sql = (name) => readFileSync(new URL(`../db/${name}`, import.meta.url), 'utf8');
 const db = new PGlite({ extensions: { pg_trgm } });
-await db.exec(sql('schema.sql'));
+for (const name of readdirSync(new URL('../db/migrations/', import.meta.url)).sort()) await db.exec(sql(`migrations/${name}`));
 await db.exec(sql('grants.sql'));
 // Every deploy applies the grants again.
 await db.exec(sql('grants.sql'));
@@ -22,7 +22,7 @@ await db.exec(`
            ('2p', 'r', 'ranked', 'finished', 2, 120000, 3000, now(), 'target_score', 60, 50, 2),
            ('2p', 'r', 'practice', 'finished', 2, 120000, 3000, now(), 'target_score', 60, 50, NULL);
   UPDATE games SET void_kind = 'violation', voided_at = now(), quick_excluded = true WHERE seq = 2;
-  INSERT INTO quick_rating_log VALUES ('2p', 1, 0, 1, 1500, 350, 1510, 340);`);
+  INSERT INTO quick_rating_log VALUES ('2p', 1, 0, 1, 1500, 350, 1510, 340, 1, 0);`);
 
 const DENIED = '42501';
 const KEPT = '23001';
@@ -70,13 +70,20 @@ const cases = [
   ['jobs', `DELETE FROM api_tokens WHERE expires_at < now()`, null],
   ['jobs', `INSERT INTO listing_reviews (bot_id, house_z) VALUES (1, -5)`, null],
   ['jobs', `SELECT id FROM ladders WHERE id = '2p' FOR UPDATE`, null],
+  // Whoever causes work can ask for it; only jobs sees and settles it.
+  ['arena', `INSERT INTO jobs (kind, key) VALUES ('publish', '1') ON CONFLICT DO NOTHING`, null],
+  ['web', `INSERT INTO jobs (kind, key) VALUES ('publish', '1') ON CONFLICT DO NOTHING`, null],
+  ['web', `INSERT INTO jobs (kind, key) VALUES ('publish', '1') ON CONFLICT (kind, key) DO UPDATE SET requested_at = now()`, null],
+  ['web', `SELECT payload FROM jobs`, DENIED],
+  ['arena', `DELETE FROM jobs`, DENIED],
+  ['jobs', `DELETE FROM jobs`, null],
 ];
 
 const failures = [];
 for (const [role, statement, expected] of cases) {
   let code = null;
   try {
-    const results = await db.exec(`SET ROLE gemgate_${role}; ${statement}`);
+    const results = await db.exec(`SET ROLE facetline_${role}; ${statement}`);
     if (expected === NO_ROW && results.at(-1).affectedRows === 0) code = NO_ROW;
   } catch (error) {
     code = error.code ?? String(error);

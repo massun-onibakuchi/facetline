@@ -1,4 +1,4 @@
-Splendor AI Arena（仮称：Gemgate）
+Splendor AI Arena（仮称：Facetline）
 ## Project Concept
 
 Splendor AIの常設自動対戦・評価プラットフォームを開発する。

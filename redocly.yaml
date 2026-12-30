@@ -1,5 +1,5 @@
 apis:
-  gemgate:
+  facetline:
     root: api/openapi.yaml
 extends:
   - recommended

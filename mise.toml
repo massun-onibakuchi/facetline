@@ -1,7 +1,8 @@
 # Toolchain and checks for every part of the monorepo.
 #   mise install && pnpm install     once
-#   mise run check                   contracts, schema and environment definitions
-#   mise run dev                     backing services for local development (needs Docker)
+#   mise run check                   everything that needs no server and no container
+#   mise run test                    the tests of every part; those of the server need PostgreSQL
+#   mise run dev                     the whole arena on this machine (needs Docker or Podman)
 
 [tools]
 go = "1.27"
@@ -28,7 +29,7 @@ description = "Check that every API operation asks for the authority its path pr
 run = "uv run tools/check_access.py"
 
 [tasks."check:db"]
-description = "Execute db/schema.sql and db/grants.sql in PostgreSQL and prove the boundaries between processes"
+description = "Apply db/migrations and db/grants.sql in PostgreSQL and prove the boundaries between processes"
 run = "node tools/check_schema.mjs"
 
 [tasks."check:env"]
@@ -39,10 +40,43 @@ run = [
   "caddy validate --adapter caddyfile --config deploy/Caddyfile --envfile deploy/example.env",
 ]
 
+[tasks."check:go"]
+description = "Format and vet the Go code"
+run = [
+  "test -z \"$(gofmt -l db engine internal server)\"",
+  "go vet ./...",
+  "GOOS=js GOARCH=wasm go build -o /dev/null ./engine", # the engine stays free of cgo and I/O
+]
+
+[tasks."check:web"]
+description = "Type-check the web app and its packages"
+run = "pnpm -r check"
+
+[tasks."check:sdk"]
+description = "Lint and type-check the Python package, and compare its dtypes with the wire layout"
+run = ["uv run tools/generate_layout.py --check", "cd sdk/python && uv run ruff check && uv run ruff format --check && uv run mypy"]
+
+[tasks."check:engine"]
+description = "Replay a thousand random games of splendor-game per seat count with the Go engine"
+run = [
+  "git submodule update --init extern/splendor-game",
+  "uv run tools/oracle_games.py 1000 > /tmp/oracle.jsonl",
+  "FACETLINE_ORACLE_GAMES=/tmp/oracle.jsonl go test -count=1 -run Oracle ./engine",
+]
+
 [tasks.check]
 description = "Every static check"
-depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env"]
+depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env", "check:go", "check:web", "check:sdk"]
+
+[tasks.build]
+description = "Build the facetline program into bin/"
+run = "go build -trimpath -o bin/facetline ./server/cmd/facetline"
+
+[tasks.test]
+description = "Every test. The server's need FACETLINE_TEST_DATABASE_URL, or are skipped"
+depends = ["build"]
+run = ["go test ./...", "pnpm -r test", "cd sdk/python && FACETLINE=\"$PWD/../../bin/facetline\" uv run pytest -q"]
 
 [tasks.dev]
-description = "Start PostgreSQL with the schema loaded and an S3-compatible object store"
-run = "docker-compose up --detach --wait"
+description = "Run the whole arena from source: http://localhost:5173 is the site, ws://localhost:7000/v1/bot plays"
+run = ["docker-compose up --detach --wait", "node tools/dev.mjs"]
