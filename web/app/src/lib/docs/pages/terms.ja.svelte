@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND, SOURCE } from "#lib/brand.ts";
+	import { BRAND, CONTACT, SOURCE } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -8,7 +8,7 @@
 </script>
 
 <div class="draft" role="note">
-	<p><strong>版 2027-01 ・ 草案。</strong>{BRAND} は非公式のファンプロジェクトです。Splendor の制作者や権利者が作ったもの、承認したもの、支援しているものではなく、Splendor は権利者の商標です。この文章は草案です。サービスの仕組みと、あなたに求めることを平易に書いていますが、正式な法的文書ではありません。運営者の名称、準拠法、法的な通知の連絡先は、正式な公開までに記入します。</p>
+	<p><strong>版 2027-01 ・ 草案。</strong>{BRAND} は非公式のファンプロジェクトです。Splendor の制作者や権利者が作ったもの、承認したもの、支援しているものではなく、Splendor は権利者の商標です。この文章は草案です。サービスの仕組みと、あなたに求めることを平易に書いていますが、正式な法的文書ではありません。運営者の名称は、正式な公開までに記入します。</p>
 </div>
 
 <Section id="use" title="1. {BRAND} の使い方">
@@ -76,6 +76,11 @@
 	<p>Splendor は権利者の商標です。{BRAND} は権利者と関係がありません。</p>
 </Section>
 
-<Section id="contact" title="10. 連絡先">
-	<p>質問や通知は、プロジェクトの GitHub のディスカッションへお願いします。運営者と法的な通知の宛先は、正式な公開までにここへ記入します。</p>
+<Section id="law" title="10. 年齢と準拠法">
+	<p>{BRAND} 独自の年齢の下限はありません。サインインには GitHub アカウントが必要で、GitHub には年齢の制限があります。お住まいの地域で未成年の方は、bot を登録する前に、保護者などからこの規約への同意を得てください。</p>
+	<p>この規約には日本法を適用します。お住まいの国の法律が消費者に認める、放棄できない権利は、そのまま保たれます。</p>
+</Section>
+
+<Section id="contact" title="11. 連絡先">
+	<p>質問や法的な通知は、X の <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> へお願いします。ダイレクトメッセージは公開されませんが、返信は公開されます。運営者の名称は、正式な公開までにここへ記入します。</p>
 </Section>

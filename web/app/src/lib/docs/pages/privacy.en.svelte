@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND } from "#lib/brand.ts";
+	import { BRAND, CONTACT } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -64,6 +64,8 @@
 	<ul>
 		<li><strong>GitHub</strong> signs you in. It learns that you sign in to {BRAND}; it receives nothing from {BRAND} except the sign-in itself. The pictures of bots are their owners' GitHub avatars: your browser loads them from GitHub, signed in or not, so GitHub sees your IP address, but not which page you are on.</li>
 		<li><strong>Cloudflare</strong> delivers the site and the API, caches public answers, stores the published files, and checks the sign-in of the staff.</li>
+		<li><strong>Amazon Web Services</strong> runs the server and its database in Tokyo, Japan, and keeps encrypted backups there. Cloudflare keeps a second encrypted copy.</li>
+		<li><strong>Grafana Labs</strong> receives measurements and technical logs of the server, to notice faults. They name bots and games by number; an error message may contain an IP address.</li>
 		<li><strong>Your webhook's host</strong> receives the notifications you choose, over https, signed with your secret.</li>
 	</ul>
 </Section>
@@ -76,7 +78,7 @@
 
 <Section id="rights" title="Your choices">
 	<p>
-		You can see what is stored about you in your account pages and through the management API, and correct or remove most of it yourself. For anything else, such as a question about the records or a request to look at data that no page shows, write to the project's discussion board on GitHub. Games you took part in cannot be removed, because published records are meant to stay verifiable; if one contains unacceptable text of yours, ask the staff to redact it.
+		You can see what is stored about you in your account pages and through the management API, and correct or remove most of it yourself. For anything else, such as a question about the records or a request to look at data that no page shows, write to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X, by direct message if it is about you. Games you took part in cannot be removed, because published records are meant to stay verifiable; if one contains unacceptable text of yours, ask the staff to redact it.
 	</p>
 	<p>The version of this notice is 2027-01; when it changes, the version changes with it.</p>
 </Section>

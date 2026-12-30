@@ -139,7 +139,7 @@ c7i.xlarge（4 vCPU、8 GB、x86-64）。イメージは arm64 も作るので�
 
 ## 監視
 
-各役割は Prometheus 形式の指標を内部のポートに出す。`monitor`（Grafana Alloy）が指標とホストの状態とログ（journald）を外部の監視サービスへ送り、警報は運営のチャットへ届く。送り先は Prometheus の remote write と Loki の API を受けるものなら何でもよい。下の表のうち、指標で決まるものは [deploy/alerts.yaml](../../deploy/alerts.yaml) の規則にある。監視サービスは対局ホストの外に置く。
+各役割は Prometheus 形式の指標を内部のポートに出す。`monitor`（Grafana Alloy）が指標とホストの状態とログ（journald）を外部の監視サービスへ送り、警報は運営のチャットへ届く。送り先は Grafana Cloud の東京リージョン、警報は Slack とする。Prometheus の remote write と Loki の API を受けるものなら、ほかにも替えられる。下の表のうち、指標で決まるものは [deploy/alerts.yaml](../../deploy/alerts.yaml) の規則にある。監視サービスは対局ホストの外に置く。
 
 | 指標 | 警報の条件 |
 | --- | --- |
@@ -242,8 +242,3 @@ AWS に固有なのは、インスタンス、秘密の置き場、遠隔実行�
 - 秘密を渡す手段と、ホストでコマンドを実行する手段。
 
 `deploy/compose.yaml` と Cloudflare 側の設定は変わらない。
-
-## 未決事項
-
-- 監視サービスとチャットの選定。
-- 対局ホストの所在地の公開の仕方（PRD [CLK-7]）。既定は東京。

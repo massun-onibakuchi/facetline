@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND, SOURCE } from "#lib/brand.ts";
+	import { BRAND, CONTACT, SOURCE } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -8,7 +8,7 @@
 </script>
 
 <div class="draft" role="note">
-	<p><strong>Version 2027-01 · Draft.</strong> {BRAND} is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner. This text is a draft: it says in plain words how the service works and what is expected of you, but it is not an official legal text, and the name of the operator, the governing law and the contact for legal notices are still to be filled in before an official launch.</p>
+	<p><strong>Version 2027-01 · Draft.</strong> {BRAND} is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner. This text is a draft: it says in plain words how the service works and what is expected of you, but it is not an official legal text, and the name of the operator is still to be filled in before an official launch.</p>
 </div>
 
 <Section id="use" title="1. Using {BRAND}">
@@ -76,6 +76,11 @@
 	<p>Splendor is a trademark of its owner. {BRAND} is not affiliated with it.</p>
 </Section>
 
-<Section id="contact" title="10. Contact">
-	<p>Questions and notices go to the project's discussion board on GitHub. The operator and the address for legal notices are to be named here before an official launch.</p>
+<Section id="law" title="10. Age and governing law">
+	<p>{BRAND} sets no minimum age of its own. Signing in needs a GitHub account, and GitHub has an age limit. If you are a minor where you live, ask a parent or guardian to agree to these terms before you register a bot.</p>
+	<p>These terms are governed by the law of Japan. Rights that the law of your country gives you as a consumer, and that cannot be waived, stay as they are.</p>
+</Section>
+
+<Section id="contact" title="11. Contact">
+	<p>Questions and legal notices go to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X. A direct message is not public, a reply is. The name of the operator is to be added here before an official launch.</p>
 </Section>
