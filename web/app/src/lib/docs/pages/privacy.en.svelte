@@ -63,8 +63,9 @@
 <Section id="processors" title="Who else is involved">
 	<ul>
 		<li><strong>GitHub</strong> signs you in. It learns that you sign in to {BRAND}; it receives nothing from {BRAND} except the sign-in itself. The pictures of bots are their owners' GitHub avatars: your browser loads them from GitHub, signed in or not, so GitHub sees your IP address, but not which page you are on.</li>
-		<li><strong>Content delivery and access management providers</strong> deliver the site and API, cache public responses, store published files and verify staff sign-ins.</li>
-		<li><strong>Our hosting provider</strong> runs the server and database in Tokyo, Japan, and stores encrypted backups there. We keep a second encrypted copy with a separate provider.</li>
+		<li><strong>Content delivery providers</strong> deliver the site and API, cache public responses and store published files.</li>
+		<li><strong>Access management services</strong> help us verify staff sign-ins.</li>
+		<li><strong>Hosting and storage providers</strong> help us run the servers and databases in Japan and store encrypted backups for recovery.</li>
 		<li><strong>Monitoring providers</strong> receive server metrics and technical logs to detect faults. The logs identify bots and games by number. Error messages may contain IP addresses.</li>
 		<li><strong>Your webhook's host</strong> receives the notifications you choose, over https, signed with your secret.</li>
 	</ul>
