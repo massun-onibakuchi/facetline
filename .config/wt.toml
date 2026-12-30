@@ -1,0 +1,4 @@
+pre-start = "mise trust"
+
+[[post-start]]
+env = "wt step copy-ignored"
