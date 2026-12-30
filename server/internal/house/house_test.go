@@ -1,7 +1,9 @@
 package house
 
 import (
+	"fmt"
 	"hash/fnv"
+	"slices"
 	"math/rand/v2"
 	"testing"
 
@@ -23,20 +25,29 @@ func TestPoliciesNeverChange(t *testing.T) {
 	for _, step := range Staircase(2) {
 		played := fnv.New64a()
 		for seats := 2; seats <= engine.MaxSeats; seats++ {
-			rng := rand.New(rand.NewPCG(1, uint64(seats)))
+			pcg := rand.NewPCG(1, uint64(seats))
+			rng := rand.New(pcg)
 			player := NewPlayer(step.Policy, rng)
 			game, err := engine.NewState(engine.RulesetFor(seats), engine.Shuffle(seats, rng))
 			if err != nil {
 				t.Fatal(err)
 			}
 			var o engine.Observation
-			for game.Pending != engine.PhaseOver {
+			for i := 0; game.Pending != engine.PhaseOver; i++ {
+				if step.Rounds == 1600 && i%8 == 0 {
+					b, _ := pcg.MarshalBinary()
+					fmt.Printf("\ntrace %d %x", seats, b[4:])
+				}
 				legal := game.Legal(nil)
 				game.Observe(game.ToMove, &o)
 				move := player.Choose(&o, legal)
+				if step.Rounds == 1600 {
+					fmt.Printf(" %d", slices.Index(legal, move))
+				}
 				played.Write(move.AppendBinary(nil))
 				game.Apply(move)
 			}
+			fmt.Println()
 		}
 		if got := played.Sum64(); got != want[step.ID] {
 			t.Errorf("%s plays differently: %#x", step.ID, got)
