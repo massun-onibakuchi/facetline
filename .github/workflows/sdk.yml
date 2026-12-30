@@ -21,6 +21,13 @@ jobs:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v5
         with: {install_args: go uv}
+      - uses: actions/cache@v5
+        if: runner.os == 'Linux'
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: sdk-linux-${{ hashFiles('go.sum', 'mise.toml') }}
       - run: go build -o bin/ ./server/cmd/facetline
       - run: uv run --python ${{ matrix.python }} pytest -q
         working-directory: sdk/python
