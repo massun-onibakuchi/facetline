@@ -75,7 +75,8 @@ func TestImport(t *testing.T) {
 	worked := make(chan error, 1)
 	go func() { worked <- worker.Run(working) }()
 	wait := func(sql string, enough int) {
-		for deadline := time.Now().Add(40 * time.Second); count(t, owner, sql) < enough; time.Sleep(50 * time.Millisecond) {
+		// The race detector on two cores is slow.
+		for deadline := time.Now().Add(3 * time.Minute); count(t, owner, sql) < enough; time.Sleep(50 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				t.Fatalf("%s: %d", sql, count(t, owner, sql))
 			}

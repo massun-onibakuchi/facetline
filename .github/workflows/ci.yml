@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
       - run: mise run check
       # The generated client types are not committed by hand.
@@ -34,7 +34,7 @@ jobs:
       FACETLINE_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: go test -race ./...
 
   engine:
@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {submodules: true}
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: mise run check:engine
 
   web:
@@ -51,7 +51,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r test
       - run: pnpm --filter @facetline/app build
@@ -61,12 +61,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
+      fail-fast: false # what fails on one system says nothing about the others
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-15]
         python: ["3.10", "3.14"]
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
         with: {install_args: go uv}
       - run: go build -o bin/ ./server/cmd/facetline
       - run: uv run --python ${{ matrix.python }} pytest -q
