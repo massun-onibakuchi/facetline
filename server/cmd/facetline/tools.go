@@ -45,10 +45,10 @@ func runReplay(ctx context.Context, args []string) error {
 	bundle := f.Bool("bundle", false, "write the replay bundle to standard output")
 	seat := f.Int("seat", -1, "write what the seat was told, a message per line; the first seat is 0")
 	f.Usage = func() {
-		fmt.Fprint(os.Stderr, `Usage: gemgate replay [-bundle | -seat n] <file, URL, or - for standard input>
+		fmt.Fprint(os.Stderr, `Usage: facetline replay [-bundle | -seat n] <file, URL, or - for standard input>
 
 Checks a record and prints its result. With -seat a bot can go through a game again as if it were
-played: GEMGATE_LINES=1 python bot.py < messages.jsonl prints the moves it would make now.
+played: FACETLINE_LINES=1 python bot.py < messages.jsonl prints the moves it would make now.
 
 `)
 		f.PrintDefaults()

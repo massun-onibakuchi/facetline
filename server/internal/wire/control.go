@@ -9,7 +9,7 @@ import (
 
 // Protocol names the version of the protocol, and Path is where a server speaks it.
 const (
-	Protocol = "gemgate-bot-v1"
+	Protocol = "facetline-bot-v1"
 	Path     = "/v1/bot"
 )
 

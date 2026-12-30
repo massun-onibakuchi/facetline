@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { Case } from "@gemgate/client";
-	import { send } from "@gemgate/client";
+	import type { Case } from "@facetline/client";
+	import { send } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import { terms } from "#lib/account/sanctions.ts";
 	import { words } from "#lib/text.ts";

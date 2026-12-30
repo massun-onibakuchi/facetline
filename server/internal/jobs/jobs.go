@@ -102,9 +102,9 @@ const (
 func New(c Config) *Worker {
 	w := &Worker{
 		Config: c, db: c.DB,
-		done:     prometheus.NewCounterVec(prometheus.CounterOpts{Name: "gemgate_jobs_total", Help: "Finished attempts at jobs."}, []string{"kind", "result"}),
-		took:     prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "gemgate_job_seconds", Help: "Time taken by jobs.", Buckets: prometheus.ExponentialBuckets(0.005, 4, 10)}, []string{"kind"}),
-		mismatch: prometheus.NewCounter(prometheus.CounterOpts{Name: "gemgate_replay_failures_total", Help: "Records that did not replay to their result."}),
+		done:     prometheus.NewCounterVec(prometheus.CounterOpts{Name: "facetline_jobs_total", Help: "Finished attempts at jobs."}, []string{"kind", "result"}),
+		took:     prometheus.NewHistogramVec(prometheus.HistogramOpts{Name: "facetline_job_seconds", Help: "Time taken by jobs.", Buckets: prometheus.ExponentialBuckets(0.005, 4, 10)}, []string{"kind"}),
+		mismatch: prometheus.NewCounter(prometheus.CounterOpts{Name: "facetline_replay_failures_total", Help: "Records that did not replay to their result."}),
 	}
 	c.Registry.MustRegister(w.done, w.took, w.mismatch, backlog{w})
 	return w
@@ -120,7 +120,7 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 	defer lock.Release()
 	var alone bool
-	if err := lock.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('gemgate jobs'))`).Scan(&alone); err != nil {
+	if err := lock.QueryRow(ctx, `SELECT pg_try_advisory_lock(hashtext('facetline jobs'))`).Scan(&alone); err != nil {
 		return err
 	}
 	if !alone {

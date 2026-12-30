@@ -2,19 +2,21 @@
 	import { refreshAll } from "$app/navigation";
 	import { page } from "$app/state";
 	import { account, signIn } from "#lib/account.svelte.ts";
+	import { BRAND, MARK } from "#lib/brand.ts";
 	import { words } from "#lib/text.ts";
 
 	const text = words(
-		{ main: "Main", arena: "Arena", standings: "Standings", replays: "Replays", docs: "Docs", signIn: "Sign in", mine: "My bots", language: "Language", staff: "Staff" },
-		{ main: "メイン", arena: "アリーナ", standings: "順位表", replays: "リプレイ", docs: "ドキュメント", signIn: "サインイン", mine: "マイbot", language: "言語", staff: "運営" },
+		{ main: "Main", arena: "Arena", standings: "Standings", replays: "Replays", docs: "Docs", signIn: "Sign in", mine: "My bots", guide: "Developer guide", language: "Language", staff: "Staff" },
+		{ main: "メイン", arena: "アリーナ", standings: "順位表", replays: "リプレイ", docs: "ドキュメント", signIn: "サインイン", mine: "マイbot", guide: "参加方法", language: "言語", staff: "運営" },
 	);
 	const path = $derived(page.url.pathname);
 	/** A page belongs to the section a reader comes from: a bot to the standings, a finished game to the replays. */
 	const section = $derived(
-		path === "/" ? "arena" : /^\/(standings|bots|owners)/.test(path) ? "standings" : /^\/replays/.test(path) ? "replays"
+		path === "/arena" ? "arena" : /^\/(standings|bots|owners)/.test(path) ? "standings" : /^\/replays/.test(path) ? "replays"
 			: path.startsWith("/games/") ? (page.data.live ? "arena" : "replays") : path.startsWith("/docs") ? "docs" : "",
 	);
-	const links = $derived([["arena", "/"], ["standings", "/standings/2p"], ["replays", "/replays"], ["docs", "/docs"]] as const);
+	const links = $derived([["arena", "/arena"], ["standings", "/standings/2p"], ["replays", "/replays"], ["docs", "/docs"]] as const);
+	const home = $derived(path === "/");
 	const staff = $derived(account.me?.role === "staff" || account.me?.role === "admin");
 
 	function speak(lang: string) {
@@ -24,11 +26,11 @@
 	}
 </script>
 
-<header>
+<header class={[home && "wide"]}>
 	<div class="bar">
-		<a class="home" href="/" aria-label="Gemgate">
-			<svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><path d="M10 5h17l-4 6H13L9 21h8l1.5-4H14l2-5h11l-5 14H5L2 21z" fill="var(--color-primary)" /></svg>
-			<span>Gemgate</span>
+		<a class="home" href="/" aria-label={BRAND} aria-current={home ? "page" : undefined}>
+			<svg viewBox="0 0 42 36" width="35" height="30" aria-hidden="true"><path d={MARK} fill="var(--color-primary)" fill-rule="evenodd" /></svg>
+			<span>{BRAND}</span>
 		</a>
 		<nav aria-label={text.now.main}>
 			{#each links as [name, href] (name)}
@@ -46,7 +48,8 @@
 			{#if staff}<a class="button quiet" href="/admin">{text.now.staff}</a>{/if}
 			<a class="button" href="/me" aria-current={path.startsWith("/me") ? "page" : undefined}>{text.now.mine}</a>
 		{:else}
-			<a class="button" href={signIn(path === "/" ? "/me" : path)} rel="external">{text.now.signIn}</a>
+			<a class={["button", home && "quiet"]} href={signIn(home ? "/me" : path)} rel="external">{text.now.signIn}</a>
+			{#if home}<a class="button guide" href="/docs">{text.now.guide}</a>{/if}
 		{/if}
 	</div>
 </header>
@@ -61,7 +64,11 @@
 	nav [aria-current] { border-bottom-color: var(--color-primary); color: var(--color-text) }
 	select { min-height: 44px; background: var(--color-background); border: 0; font: var(--font-label); color: var(--color-secondary); padding: 0 4px }
 	.button { min-height: 36px }
+	.wide .bar { min-height: var(--space-landing-header); width: 88%; max-width: 1320px; padding: 0 }
+	.guide { min-height: 44px }
+	@media (max-width: 960px) { .guide { display: none } }
 	@media (max-width: 767px) {
+		.wide .bar { width: 100%; padding: 4px var(--gutter) 0 }
 		.bar { flex-wrap: wrap; gap: 0 8px; padding-top: 4px }
 		.home { margin-right: auto }
 		.home span { font-size: 19px }

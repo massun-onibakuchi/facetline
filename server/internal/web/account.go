@@ -289,7 +289,7 @@ func checkURL(text string) error {
 }
 
 // reserved names pretend to speak for the arena.
-var reservedNames = []string{"gemgate", "admin", "moderator", "official", "staff"}
+var reservedNames = []string{"facetline", "admin", "moderator", "official", "staff"}
 
 func checkName(text string) (name, key string, err error) {
 	name, key, err = names.Bot(text)

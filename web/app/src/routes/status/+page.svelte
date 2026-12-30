@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { onMount } from "svelte";
-	import { type Status, read } from "@gemgate/client";
+	import { type Status, read } from "@facetline/client";
 	import { integer } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";
@@ -11,7 +12,7 @@
 
 	const text = words(
 		{
-			title: "Status · Gemgate", about: "Whether Gemgate's arena is open, how many tables are live or waiting on each ladder, and planned maintenance.", h1: "Status",
+			title: `Status · ${BRAND}`, about: `Whether ${BRAND}'s arena is open, how many tables are live or waiting on each ladder, and planned maintenance.`, h1: "Status",
 			open: "Open", holding: "Clocks held", draining: "Closing", down: "Down",
 			openWhy: "Tables form and games are played normally.", holdingWhy: "Most bots lost their connection at once, so the arena holds every clock until they return. No game is lost on time.",
 			drainingWhy: "No new tables start. Games in progress finish.", downWhy: "The arena is not serving. Games and ratings are unaffected once it returns.",
@@ -20,7 +21,7 @@
 			stale: "The latest check failed. This is the state as of the last successful one.", failedTitle: "The status could not be read", failedWhy: "The arena or this site's connection to it is not answering. That does not by itself mean games have stopped.", again: "Try again",
 		},
 		{
-			title: "稼働状況 · Gemgate", about: "Gemgate のアリーナが稼働中か、ラダーごとのライブ卓数と待機数、メンテナンスの予定を確認できます。", h1: "稼働状況",
+			title: `稼働状況 · ${BRAND}`, about: `${BRAND} のアリーナが稼働中か、ラダーごとのライブ卓数と待機数、メンテナンスの予定を確認できます。`, h1: "稼働状況",
 			open: "稼働中", holding: "時計を停止中", draining: "終了準備中", down: "停止中",
 			openWhy: "卓が組まれ、対局は通常どおり進みます。", holdingWhy: "多くの bot が同時に接続を失ったため、再接続まですべての時計を止めています。時間切れの負けにはなりません。",
 			drainingWhy: "新しい卓は始まりません。進行中の対局は最後まで続きます。", downWhy: "アリーナは応答していません。復旧後も対局とレートに影響はありません。",

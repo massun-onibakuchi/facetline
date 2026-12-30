@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type Archive, read } from "@gemgate/client";
+	import { type Archive, read } from "@facetline/client";
 	import { decimal, integer, time } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";

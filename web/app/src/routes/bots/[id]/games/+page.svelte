@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { untrack } from "svelte";
 	import { goto } from "$app/navigation";
 	import { navigating, page } from "$app/state";
@@ -88,7 +89,7 @@
 </script>
 
 <svelte:head>
-	<title>{bot.name} · {text.now.title} · Gemgate</title>
+	<title>{bot.name} · {text.now.title} · {BRAND}</title>
 </svelte:head>
 
 <section class="history" aria-labelledby="history" aria-busy={busy}>

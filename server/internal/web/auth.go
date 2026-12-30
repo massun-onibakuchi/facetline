@@ -85,8 +85,8 @@ func (s *Server) identify(r *http.Request) (*visitor, error) {
 	if err != nil {
 		return nil, err
 	}
-	if changes(r) && (r.Header.Get("X-Gemgate-CSRF") != "1" || r.Header.Get("Origin") != s.origin()) {
-		return nil, refuse(http.StatusForbidden, "cross_site", "The request did not come from Gemgate's own pages.")
+	if changes(r) && (r.Header.Get("X-Facetline-CSRF") != "1" || r.Header.Get("Origin") != s.origin()) {
+		return nil, refuse(http.StatusForbidden, "cross_site", "The request did not come from Facetline's own pages.")
 	}
 	return v, nil
 }
@@ -332,7 +332,7 @@ func (g *GitHub) user(ctx context.Context, code, verifier, callback string) (*gi
 
 func fetch(request *http.Request, into any) error {
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "Gemgate")
+	request.Header.Set("User-Agent", "Facetline")
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		return err

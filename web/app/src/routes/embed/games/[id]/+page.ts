@@ -1,4 +1,4 @@
-import { read } from "@gemgate/client";
+import { read } from "@facetline/client";
 import { error } from "@sveltejs/kit";
 import { orFail } from "#lib/load.ts";
 import type { PageLoad } from "./$types";

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type LadderId, type Me, type MyBot, send } from "@gemgate/client";
+	import { type LadderId, type Me, type MyBot, send } from "@facetline/client";
 	import { integer } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";

@@ -57,7 +57,7 @@ func (a *Arena) admit(e Entrance, w http.ResponseWriter, r *http.Request) {
 	p, err := a.store.byToken(ctx, &quick, hash[:])
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && (p.gone || p.house != e.House) {
 		a.badKeys.note(ip, now)
-		w.Header().Set("WWW-Authenticate", `Bearer realm="gemgate"`)
+		w.Header().Set("WWW-Authenticate", `Bearer realm="facetline"`)
 		http.Error(w, "unknown or revoked bot token", http.StatusUnauthorized)
 		return
 	}

@@ -1,12 +1,12 @@
 import { bindings, defineConfig, triggers } from "cf/config";
 
 /** Set when a release is deployed. Without it the Worker runs against a server on this machine. */
-const domain = process.env.GEMGATE_DOMAIN;
+const domain = process.env.FACETLINE_DOMAIN;
 const site = domain ? `https://${domain}` : undefined;
 
 export default defineConfig({
   worker: {
-    name: "gemgate",
+    name: "facetline",
     compatibilityDate: "2026-12-01",
     env: {
       API_URL: bindings.text(site ?? process.env.API_URL ?? "http://localhost:8080"),

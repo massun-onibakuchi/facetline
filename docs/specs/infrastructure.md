@@ -1,6 +1,6 @@
 ---
 title: Infrastructure
-description: Gemgate の本番と開発の環境。Cloudflare を前段、東京の 1 台を対局ホストとする構成、ホスト名と経路、資源の配分、データの保全、デプロイ、監視、拡張の段階、費用と基盤の比較。
+description: Facetline の本番と開発の環境。Cloudflare を前段、東京の 1 台を対局ホストとする構成、ホスト名と経路、資源の配分、データの保全、デプロイ、監視、拡張の段階、費用と基盤の比較。
 date: 2026-12-29
 status: active
 tags: [specs, infrastructure, operations]
@@ -67,23 +67,23 @@ flowchart TB
 
 ## ホスト名と経路
 
-ドメインは未決で、`gemgate.example` は仮である。
+ドメインは未決で、`facetline.example` は仮である。
 
 | ホスト名 | 行き先 | Cloudflare | 通るもの |
 | --- | --- | --- | --- |
-| `gemgate.example` | `/v1/` は Tunnel → `web-public:8080`、ほかは Workers（SvelteKit） | プロキシ | Web アプリ、Docs、埋め込みページ。REST、SSE、サインイン |
-| `data.gemgate.example` | R2 公開バケット | プロキシ | 記録、再生束、レポート、カタログ、アーカイブ。不変で、長く保持する |
-| `play.gemgate.example` | EC2 の Elastic IP → Caddy → `arena:7000` | **DNS のみ** | bot の WebSocket |
+| `facetline.example` | `/v1/` は Tunnel → `web-public:8080`、ほかは Workers（SvelteKit） | プロキシ | Web アプリ、Docs、埋め込みページ。REST、SSE、サインイン |
+| `data.facetline.example` | R2 公開バケット | プロキシ | 記録、再生束、レポート、カタログ、アーカイブ。不変で、長く保持する |
+| `play.facetline.example` | EC2 の Elastic IP → Caddy → `arena:7000` | **DNS のみ** | bot の WebSocket |
 
 Cloudflare の設定は次のとおり。どれも経路だけを条件にするので、無料プランの範囲に収まる。
 
 | 設定 | 内容 |
 | --- | --- |
-| Workers の経路 | `gemgate.example/*` を Worker に、`gemgate.example/v1/*` を「Worker なし」にする。細かい経路が優先されるので、API は Worker を通らずトンネルへ行く。Worker の要求数にも数えない |
+| Workers の経路 | `facetline.example/*` を Worker に、`facetline.example/v1/*` を「Worker なし」にする。細かい経路が優先されるので、API は Worker を通らずトンネルへ行く。Worker の要求数にも数えない |
 | キャッシュ | `/v1/` は応答の `Cache-Control` に従って共有する。SSE は `no-store` を返す。`/v1/me/`、`/v1/admin/`、`/v1/auth/` は迂回する。`data.` はすべて共有し、クエリを無視する。JSON は既定では共有されないので、どちらも規則が要る |
 | レート制限（1 規則） | `/v1/`、`/records/`、`/replays/`、`/reports/`、`/catalogs/`、`/archives/` を合わせて、IP ごとに 10 秒 200 要求 |
 | Access | `/admin` と `/v1/admin/` を一つのアプリケーションにする。同じオリジンなのでプリフライトは起きない。web は `Cf-Access-Jwt-Assertion` の署名と宛先を検証し、設定の漏れで素通しになることを防ぐ |
-| R2 | 期限はバケットの規則で消す。公開バケットの `reports/` は 400 日、非公開バケットの `practice/` は 30 日。CORS は GET だけを許し、公開バケットは全オリジン、非公開バケットは `gemgate.example` だけにする |
+| R2 | 期限はバケットの規則で消す。公開バケットの `reports/` は 400 日、非公開バケットの `practice/` は 30 日。CORS は GET だけを許し、公開バケットは全オリジン、非公開バケットは `facetline.example` だけにする |
 | 巡回 | AI の巡回を止める。`robots.txt` で `/games/` と `/embed/` を断り、リンクの要約を取るものだけ通す |
 
 - `play.` を直結にするのは、bot と時計の間に第三者の中継を置かないためである。プロキシ経由の WebSocket は、中継側の入れ替えで切れることがある。直結の代償はオリジンの IP が見えることで、L3/L4 の攻撃は AWS Shield Standard に任せ、接続数は IP ごとに arena で制限する。API はトンネル経由なので、この IP に Web の入口はない。
@@ -120,7 +120,7 @@ c7i.xlarge（4 vCPU、8 GB、x86-64）。イメージは arm64 も作るので�
 
 復旧の目標は、ホストの喪失から 1 時間以内に対局を再開すること。手順は次のとおりで、公開の前に一度、以後は四半期ごとに実際に行い、かかった時間を残す。手元の Podman で、88 局を終えた直後に DB とジャーナルを消した演習では、11 秒で再開し、結果とレートに欠けはなかった。
 
-1. 同じ定義（`deploy/host/cloud-init.yaml`）で新しいホストを立て、`docker compose run --rm --no-deps --user postgres postgres pgbackrest --stanza=gemgate restore` で最後の WAL まで戻し、DB だけを起動して `docker compose run --rm admin migrate` を行う。Elastic IP を付け替える。
+1. 同じ定義（`deploy/host/cloud-init.yaml`）で新しいホストを立て、`docker compose run --rm --no-deps --user postgres postgres pgbackrest --stanza=facetline restore` で最後の WAL まで戻し、DB だけを起動して `docker compose run --rm admin migrate` を行う。Elastic IP を付け替える。
 2. R2 の記録のうち、DB にない対局と、DB では `live` のまま残っている対局（通常は 1–2 分ぶん）を、通番の順に取り込む（`docker compose run --rm admin import-records`）。記録は対局 ID、ラダー、通番、席の bot ID を持つ。その間に登録された bot が座った対局は取り込めないので、障害による無効として扱い、一覧を公開する。取り込みは、使われた対局 ID が二度と出ないよう採番も進める。
 3. `arena` を起動する。それでも `live` のまま残った対局は、起動時に障害による無効になる。2 より先に行うと、公開済みの結果を消すことになる。
 4. 残りの役割を起動する。速報レートは取り込みが終局と同じ処理で進め、公式レートは次の毎時の計算が拾う。
@@ -131,12 +131,12 @@ c7i.xlarge（4 vCPU、8 GB、x86-64）。イメージは arm64 も作るので�
 
 ## デプロイ
 
-- イメージは CI が作り、レジストリへ置く。`gemgate`（Go、静的リンク、amd64 と arm64）、`gemgate-postgres`（公式の PostgreSQL と pgBackRest）。同じ `gemgate` のバイナリを Windows、macOS、Linux 向けにも出し、`gemgate local` と `gemgate connect` として配る。
+- イメージは CI が作り、レジストリへ置く。`facetline`（Go、静的リンク、amd64 と arm64）、`facetline-postgres`（公式の PostgreSQL と pgBackRest）。同じ `facetline` のバイナリを Windows、macOS、Linux 向けにも出し、`facetline local` と `facetline connect` として配る。
 - ホストへの反映は SSM の遠隔実行で `docker compose pull` と `up --detach <役割>` を行う。SSH の入口は開けない。
 - 役割ごとの入れ替え。`web` と `jobs` はいつでも入れ替えられる。`arena` は入れ替えの数秒間だけ接続が切れ、対局はジャーナルから復元して続く。`edge` を入れ替えると全 bot が切れるので、`arena` と一緒に行って時計を止める。ルール契約が変わる版だけは、告知した時刻に卓の成立を止めてから入れ替える。
 - DB の変更は `db/migrations/` に番号順のファイルとして足し、`docker compose run --rm admin migrate` で、役割の入れ替えの前に適用する。列の追加を先に、削除を後に分け、一つ前の版のバイナリが動く状態を保つ。同じ命令が、続けて `db/grants.sql` を毎回適用する。
 - Web アプリは同じ CI から Workers へ出す。API と別に戻せる。
-- 秘密情報は SSM Parameter Store に置き、反映時に `deploy/.env` へ書き出す。compose は役割ごとに必要な値だけを渡す。DB の利用者は役割ごとに分け、権限は `db/grants.sql` が決める。`housebots` が持つのは、自分たちの接続トークンを導く鍵だけである。値は `gemgate admin keys` が作る。
+- 秘密情報は SSM Parameter Store に置き、反映時に `deploy/.env` へ書き出す。compose は役割ごとに必要な値だけを渡す。DB の利用者は役割ごとに分け、権限は `db/grants.sql` が決める。`housebots` が持つのは、自分たちの接続トークンを導く鍵だけである。値は `facetline admin keys` が作る。
 - 役割の付与、ハウス bot の登録、ラダーの作成は、SSM 経由でホスト上の `docker compose run --rm admin …` から行う。Web からの経路はない。
 
 ## 監視
@@ -233,7 +233,7 @@ Cloudflare を前段に選ぶのは、棋譜の配信量（R2 の外向き）が
 
 - `mise install` が Go、Node、pnpm、uv と検査の道具を入れる。`mise run check` が、OpenAPI、操作ごとの権限、bot プロトコル、DB スキーマとプロセスごとの権限、環境定義を検査する。DB の検査はプロセス内の PostgreSQL で行うので、サーバーもコンテナも要らない。
 - `mise run dev` が、本番と同じ版の PostgreSQL と S3 互換のストアを起動し、サーバーの全役割と Web アプリをソースから動かす。サインインは、名前を入れるだけの代役が受ける。
-- bot の開発者に要るのは `gemgate` のバイナリ 1 つで、DB もコンテナも要らない。
+- bot の開発者に要るのは `facetline` のバイナリ 1 つで、DB もコンテナも要らない。
 
 ## ほかの基盤へ移すとき
 

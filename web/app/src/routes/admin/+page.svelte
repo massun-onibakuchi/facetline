@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { page } from "$app/state";
 	import Resolve from "#lib/admin/Resolve.svelte";
 	import Who from "#lib/admin/Who.svelte";
@@ -88,7 +89,7 @@
 	const target = (t: { kind: "bot" | "game" | "account"; id: number }) => (t.kind === "account" ? `/admin/accounts?account=${t.id}` : t.kind === "bot" ? `/bots/${t.id}` : `/games/${t.id}`);
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate staff</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND} staff</title></svelte:head>
 
 <h1>{text.now.title}</h1>
 <p class="secondary intro">{text.now.intro}</p>

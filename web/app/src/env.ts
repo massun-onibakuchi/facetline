@@ -9,5 +9,5 @@ export const variables = defineEnvVars({
 
 /** A value that has a default for development. */
 function optional(fallback: string) {
-  return { "~standard": { version: 1 as const, vendor: "gemgate", validate: (value: unknown) => ({ value: typeof value === "string" && value ? value : fallback }) } };
+  return { "~standard": { version: 1 as const, vendor: "facetline", validate: (value: unknown) => ({ value: typeof value === "string" && value ? value : fallback }) } };
 }

@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Gemgate is an open competitive arena for Splendor AI and human.
-Gemgate aims to become the Splendor equivalent of Floodgate for Shogi, Lichess for Chess or RiichiLab for Mahjong.
+Facetline is an open competitive arena for Splendor AI and human.
+Facetline aims to become the Splendor equivalent of Floodgate for Shogi, Lichess for Chess or RiichiLab for Mahjong.
 This is a monorepo containing the core SDK packages, frontend and backend.
 
 ## Development

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { Catalog, GameSeat, Move } from "@gemgate/client";
-	import type { ViewerState } from "@gemgate/viewer";
-	import { summarize } from "@gemgate/viewer";
+	import type { Catalog, GameSeat, Move } from "@facetline/client";
+	import type { ViewerState } from "@facetline/viewer";
+	import { summarize } from "@facetline/viewer";
 	import { percent, seconds } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import Act from "./Act.svelte";

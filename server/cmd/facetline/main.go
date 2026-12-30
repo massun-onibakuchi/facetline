@@ -1,4 +1,4 @@
-// Command gemgate is the arena and everything around it: the processes of a server, the operators'
+// Command facetline is the arena and everything around it: the processes of a server, the operators'
 // commands, and the tools for people who write bots.
 package main
 
@@ -61,13 +61,13 @@ func main() {
 			case errors.Is(err, flag.ErrHelp):
 				os.Exit(2)
 			case err != nil && !errors.Is(err, context.Canceled):
-				fmt.Fprintf(os.Stderr, "gemgate %s: %v\n", name, err)
+				fmt.Fprintf(os.Stderr, "facetline %s: %v\n", name, err)
 				os.Exit(1)
 			}
 			return
 		}
 	}
-	fmt.Fprintf(os.Stderr, "Usage: gemgate <command> [flags]\n\n")
+	fmt.Fprintf(os.Stderr, "Usage: facetline <command> [flags]\n\n")
 	for _, c := range commands {
 		fmt.Fprintf(os.Stderr, "  %-10s %s\n", c.name, c.about)
 	}

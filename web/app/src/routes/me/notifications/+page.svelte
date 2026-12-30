@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { type Notification, read, send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { type Notification, read, send } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import { page } from "$app/state";
 	import { describe } from "#lib/account/notices.ts";
@@ -57,7 +58,7 @@
 	});
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND}</title></svelte:head>
 
 <div class="head">
 	<div>

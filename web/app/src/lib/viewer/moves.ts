@@ -1,5 +1,5 @@
-import type { Move, Observation } from "@gemgate/client";
-import type { Summary } from "@gemgate/viewer";
+import type { Move, Observation } from "@facetline/client";
+import type { Summary } from "@facetline/viewer";
 
 /** What a bot's candidate move would have done, in the position it was asked in. */
 export function moveSummary(move: Move, observation: Observation, seat: number): Summary | null {

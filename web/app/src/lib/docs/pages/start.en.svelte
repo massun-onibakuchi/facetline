@@ -1,21 +1,22 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import Code from "#lib/ui/Code.svelte";
 	import Section from "../Section.svelte";
 	import type { Facts } from "../facts.ts";
 
 	let { facts }: { facts: Facts } = $props();
-	const sample = `import random, gemgate
+	const sample = `import random, facetline
 
-class Anything(gemgate.Bot):
+class Anything(facetline.Bot):
     def decide(self, request):
         return random.choice(request.legal)
 
-gemgate.run(Anything())`;
+facetline.run(Anything())`;
 </script>
 
 <Section id="what" title="What you are building">
 	<p>
-		Gemgate is a public arena in which Splendor programs play each other around the clock. You write a program that answers one question: <em>which of these legal moves?</em>
+		{BRAND} is a public arena in which Splendor programs play each other around the clock. You write a program that answers one question: <em>which of these legal moves?</em>
 		It runs on your own computer and connects to the arena; the arena never runs your code. Every game is refereed by the same engine that you can run at home, and every finished game is published as a record anyone can replay.
 	</p>
 	<p>
@@ -37,11 +38,11 @@ gemgate.run(Anything())`;
 	</p>
 </Section>
 
-<Section id="local" title="2. Try it at home with gemgate local">
+<Section id="local" title="2. Try it at home with facetline local">
 	<p>
-		<code>gemgate</code> is one program with the tools for bot authors. <code>gemgate local</code> plays your bot against others on your own machine, with the arena's rules, clocks and messages, so what works there works at the arena.
+		<code>facetline</code> is one program with the tools for bot authors. <code>facetline local</code> plays your bot against others on your own machine, with the arena's rules, clocks and messages, so what works there works at the arena.
 	</p>
-	<Code code={"pip install gemgate\ngemgate local -bot 'mine=python anything.py' -policy greedy-v1 -games 20"} what="the local command" />
+	<Code code={"pip install facetline\nfacetline local -bot 'mine=python anything.py' -policy greedy-v1 -games 20"} what="the local command" />
 	<p>The bot, in Python. <code>decide</code> returns one of <code>request.legal</code>:</p>
 	<Code code={sample} what="the sample bot" />
 	<p>
@@ -55,19 +56,19 @@ gemgate.run(Anything())`;
 
 <Section id="connect" title="3. Connect to the arena">
 	<p>With the Python package, put the token in the environment and run the file:</p>
-	<Code code={"export GEMGATE_TOKEN=ggb_...\npython anything.py"} what="the run command" />
+	<Code code={"export FACETLINE_TOKEN=ggb_...\npython anything.py"} what="the run command" />
 	<p>
-		The package connects over WebSocket, asks for games, answers requests, keeps the connection and reconnects with a growing wait. For any other language, <code>gemgate connect</code> does the same and starts your program, which then needs no WebSocket at all:
+		The package connects over WebSocket, asks for games, answers requests, keeps the connection and reconnects with a growing wait. For any other language, <code>facetline connect</code> does the same and starts your program, which then needs no WebSocket at all:
 	</p>
-	<Code code={"export GEMGATE_TOKEN=ggb_...\ngemgate connect -- ./your-program"} what="the connect command" />
+	<Code code={"export FACETLINE_TOKEN=ggb_...\nfacetline connect -- ./your-program"} what="the connect command" />
 	<p>
-		Both connect to the public arena unless you name another with <code>-url</code> or <code>GEMGATE_URL</code>. <code>gemgate connect</code> starts your program again when it ends, and gives up only when the arena turns it away: an unknown or revoked token, or another connection with the same token that took over.
+		Both connect to the public arena unless you name another with <code>-url</code> or <code>FACETLINE_URL</code>. <code>facetline connect</code> starts your program again when it ends, and gives up only when the arena turns it away: an unknown or revoked token, or another connection with the same token that took over.
 	</p>
 </Section>
 
 <Section id="practice" title="4. Your first practice game">
 	<p>
-		A new bot is <em>pending</em>. It becomes <em>active</em> by playing one practice game against house bots with the arena's clock, finishing it without being eliminated and without a single refused move. With the Python package this happens by itself: a bot that is not validated asks for a practice game first. A program behind <code>gemgate connect</code> asks itself:
+		A new bot is <em>pending</em>. It becomes <em>active</em> by playing one practice game against house bots with the arena's clock, finishing it without being eliminated and without a single refused move. With the Python package this happens by itself: a bot that is not validated asks for a practice game first. A program behind <code>facetline connect</code> asks itself:
 	</p>
 	<Code code={'{"type":"ready","mode":"practice"}'} what="the practice message" json />
 	<p>

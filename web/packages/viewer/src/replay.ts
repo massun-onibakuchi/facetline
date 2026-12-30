@@ -1,4 +1,4 @@
-import type { GameReports, PublicPosition, ReplayBundle, Report, Step } from "@gemgate/client";
+import type { GameReports, PublicPosition, ReplayBundle, Report, Step } from "@facetline/client";
 import type { Perspective } from "./query.ts";
 import { type Row, rowOf } from "./rows.ts";
 
@@ -31,7 +31,7 @@ export interface Replay {
 }
 
 export function makeReplay(bundle: ReplayBundle, reports: GameReports | null = null): Replay {
-  if (bundle.format !== "gemgate-replay-v1") throw new Error(`unsupported replay format ${String(bundle.format)}`);
+  if (bundle.format !== "facetline-replay-v1") throw new Error(`unsupported replay format ${String(bundle.format)}`);
   const rows = bundle.steps.map(rowOf);
   const xs = new Int32Array(rows.length + 1);
   rows.forEach((row, i) => { xs[i + 1] = xs[i]! + (row.decision === null ? 0 : 1); });

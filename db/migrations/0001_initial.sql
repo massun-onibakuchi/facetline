@@ -1,5 +1,5 @@
--- Gemgate metadata database. PostgreSQL 19. The files of this directory, applied in order, are the
--- schema. `gemgate admin migrate` applies those a database does not have yet, each in its own
+-- Facetline metadata database. PostgreSQL 19. The files of this directory, applied in order, are the
+-- schema. `facetline admin migrate` applies those a database does not have yet, each in its own
 -- transaction, and then grants.sql. A file that has been released never changes.
 --
 -- Conventions
@@ -264,7 +264,7 @@ CREATE INDEX game_seats_bot ON game_seats (bot_id, finished_at DESC, game_id DES
 -- result does. The publisher verifies, uploads and deletes the row.
 CREATE TABLE record_spool (
     game_id      bigint PRIMARY KEY REFERENCES games ON DELETE CASCADE,
-    -- gzip of the gemgate-record-v1 JSON.
+    -- gzip of the facetline-record-v1 JSON.
     record       bytea NOT NULL,
     -- The `arena` object published with the record: ids, seat identities, stand-in policy.
     arena_facts  jsonb NOT NULL,

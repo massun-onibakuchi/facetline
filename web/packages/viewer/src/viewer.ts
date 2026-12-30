@@ -1,4 +1,4 @@
-import type { Clocks, Game, GameDetail, GameWatcher, Link, LiveSnapshot, PublicPosition, Step } from "@gemgate/client";
+import type { Clocks, Game, GameDetail, GameWatcher, Link, LiveSnapshot, PublicPosition, Step } from "@facetline/client";
 import { type Anchor, anchor, remaining } from "./clock.ts";
 import { type Perspective, type Query, cursorOf, queryOf } from "./query.ts";
 import type { Hidden, Replay } from "./replay.ts";

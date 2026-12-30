@@ -1,13 +1,14 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
 </script>
 
 <svelte:head>
-	<title>{data.title} · Gemgate</title>
+	<title>{data.title} · {BRAND}</title>
 	<meta name="description" content={data.summary} />
-	<meta property="og:title" content="{data.title} · Gemgate" />
+	<meta property="og:title" content="{data.title} · {BRAND}" />
 	<meta property="og:description" content={data.summary} />
 	<meta property="og:type" content="article" />
 </svelte:head>

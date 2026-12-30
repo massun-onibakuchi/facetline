@@ -1,4 +1,4 @@
-import { read } from "@gemgate/client";
+import { read } from "@facetline/client";
 import { identify } from "#lib/account.svelte.ts";
 import { orFail } from "#lib/load.ts";
 import type { LayoutLoad } from "./$types";

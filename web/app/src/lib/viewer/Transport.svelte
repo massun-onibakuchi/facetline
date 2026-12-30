@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { Viewer, ViewerState } from "@gemgate/viewer";
-	import { SPEEDS } from "@gemgate/viewer";
+	import type { Viewer, ViewerState } from "@facetline/viewer";
+	import { SPEEDS } from "@facetline/viewer";
 	import { page } from "$app/state";
 	import { text, turnOf } from "./words.ts";
 

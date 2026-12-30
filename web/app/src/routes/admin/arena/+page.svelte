@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { type BotProfile, send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { type BotProfile, send } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import { page } from "$app/state";
 	import BotPick from "#lib/admin/BotPick.svelte";
@@ -115,7 +116,7 @@
 	const count = (n: number | null) => (n === null ? text.now.unknown : integer(lang, n));
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate staff</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND} staff</title></svelte:head>
 
 <div class="head">
 	<h1>{text.now.title}</h1>

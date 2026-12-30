@@ -36,7 +36,7 @@ func Run(ctx context.Context, url string, key []byte, workers int) {
 		for _, s := range Staircase(seats) {
 			players := sync.Pool{New: func() any { return NewPlayer(s.Policy, seeded()) }}
 			config := botclient.Config{
-				URL: url, Token: Token(key, s.ID, ladder), Agent: "gemgate-house", AtOnce: s.AtOnce,
+				URL: url, Token: Token(key, s.ID, ladder), Agent: "facetline-house", AtOnce: s.AtOnce,
 				Decide: func(ctx context.Context, p *wire.Position) engine.Move {
 					turn <- struct{}{}
 					defer func() { <-turn }()

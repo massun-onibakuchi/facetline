@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { type Sanction, send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { type Sanction, send } from "@facetline/client";
 	import { goto } from "$app/navigation";
 	import { forget } from "#lib/account.svelte.ts";
 	import { terms } from "#lib/account/sanctions.ts";
@@ -125,7 +126,7 @@
 	}
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND}</title></svelte:head>
 
 <h1>{text.now.title}</h1>
 

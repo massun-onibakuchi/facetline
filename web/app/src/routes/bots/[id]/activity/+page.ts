@@ -1,4 +1,4 @@
-import { read } from "@gemgate/client";
+import { read } from "@facetline/client";
 import { browser } from "$app/env";
 import { dayKey } from "#lib/charts/axis.ts";
 import { orFail } from "#lib/load.ts";

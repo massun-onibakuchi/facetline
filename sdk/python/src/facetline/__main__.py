@@ -1,4 +1,4 @@
-"""python -m gemgate mybot:MyBot [--practice] [--games N] [--at-once N] [--url URL]"""
+"""python -m facetline mybot:MyBot [--practice] [--games N] [--at-once N] [--url URL]"""
 
 import argparse
 import importlib
@@ -11,15 +11,15 @@ from .client import Refused, run
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="python -m gemgate", description="Play at the arena with the bot in a module."
+        prog="python -m facetline", description="Play at the arena with the bot in a module."
     )
-    parser.add_argument("bot", help="module:Class, such as gemgate.samples.greedy:Greedy")
+    parser.add_argument("bot", help="module:Class, such as facetline.samples.greedy:Greedy")
     parser.add_argument("--practice", action="store_true", help="unrated games against house bots")
     parser.add_argument("--games", type=int, help="stop after this many games")
     parser.add_argument(
         "--at-once", type=int, default=1, help="games to play at once, where the server allows more than one"
     )
-    parser.add_argument("--url", help="another server, such as the one of gemgate local -listen")
+    parser.add_argument("--url", help="another server, such as the one of facetline local -listen")
     options = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stderr)
     module, _, name = options.bot.partition(":")
@@ -34,7 +34,7 @@ def main() -> None:
             url=options.url,
         )
     except Refused as reason:
-        sys.exit(f"gemgate: {reason}")
+        sys.exit(f"facetline: {reason}")
     except KeyboardInterrupt:
         pass
 

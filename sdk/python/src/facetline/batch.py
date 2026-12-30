@@ -15,7 +15,7 @@ from .types import GameEnd, GameStart
 
 __all__ = ["Batch", "BatchBot"]
 
-log = logging.getLogger("gemgate")
+log = logging.getLogger("facetline")
 
 Array = NDArray[Any]
 
@@ -24,7 +24,7 @@ ACT = np.dtype([("header", layout.HEADER), ("move", layout.MOVE)])
 
 @dataclass(slots=True)
 class Batch:
-    """The decisions that are open now. Structured arrays, as described in `gemgate.layout`."""
+    """The decisions that are open now. Structured arrays, as described in `facetline.layout`."""
 
     games: Array
     decisions: Array

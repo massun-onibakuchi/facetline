@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type Game, read } from "@gemgate/client";
+	import { type Game, read } from "@facetline/client";
 	import { page } from "$app/state";
 	import { integer } from "#lib/format.ts";
 	import { words } from "#lib/text.ts";

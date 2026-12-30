@@ -10,7 +10,7 @@ import (
 )
 
 // Format names the replay bundle's form.
-const Format = "gemgate-replay-v1"
+const Format = "facetline-replay-v1"
 
 // AppendPosition appends a PublicPosition of api/openapi.yaml.
 func AppendPosition(b []byte, p *engine.Position, asOf time.Time) []byte {

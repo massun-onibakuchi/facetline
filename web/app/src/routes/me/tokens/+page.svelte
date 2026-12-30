@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { send } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import { page } from "$app/state";
 	import Token from "#lib/account/Token.svelte";
@@ -88,10 +89,10 @@
 		await send("delete", "/v1/me/tokens/{token_id}", { params: { token_id: id } });
 		await invalidate("app:tokens");
 	}
-	const sample = $derived(`curl -H "Authorization: Bearer $GEMGATE_API_TOKEN" ${page.url.origin}/v1/me/bots`);
+	const sample = $derived(`curl -H "Authorization: Bearer $FACETLINE_API_TOKEN" ${page.url.origin}/v1/me/bots`);
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND}</title></svelte:head>
 
 <div class="intro">
 	<h1>{text.now.title}</h1>

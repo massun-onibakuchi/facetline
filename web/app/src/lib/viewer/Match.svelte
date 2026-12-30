@@ -1,7 +1,8 @@
 <script lang="ts">
-	import type { GameDetail } from "@gemgate/client";
-	import type { Inspected } from "@gemgate/table";
-	import { type Perspective, bankOf, commandOf, parseQuery, series as seriesOf, summarize } from "@gemgate/viewer";
+	import { BRAND } from "#lib/brand.ts";
+	import type { GameDetail } from "@facetline/client";
+	import type { Inspected } from "@facetline/table";
+	import { type Perspective, bankOf, commandOf, parseQuery, series as seriesOf, summarize } from "@facetline/viewer";
 	import { untrack } from "svelte";
 	import { invalidate, replaceState } from "$app/navigation";
 	import { page } from "$app/state";
@@ -105,11 +106,11 @@
 		const view: Perspective = value === "public" || value === "all" ? value : Number(value.slice(4));
 		viewer?.setView(view);
 	}
-	const crumb = $derived(source === "mine" ? { href: "/me", label: text.now.mine } : live ? { href: "/", label: text.now.arena } : { href: "/replays", label: text.now.replays });
+	const crumb = $derived(source === "mine" ? { href: "/me", label: text.now.mine } : live ? { href: "/arena", label: text.now.arena } : { href: "/replays", label: text.now.replays });
 </script>
 
 <svelte:head>
-	<title>{title} · Gemgate</title>
+	<title>{title} · {BRAND}</title>
 	<meta name="description" content={about} />
 	<meta property="og:title" content={title} />
 	<meta property="og:description" content={about} />

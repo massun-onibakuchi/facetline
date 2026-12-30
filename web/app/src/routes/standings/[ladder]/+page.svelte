@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { goto } from "$app/navigation";
 	import { navigating, page } from "$app/state";
 	import { onDestroy, untrack } from "svelte";
@@ -33,7 +34,7 @@
 			noRun: "There is no official calculation on this ladder yet", noRunWhy: "The first one runs after the ladder has played its first games.",
 			provNone: "No provisional bots", provNoneWhy: "Every bot that has played is either listed or inactive.", houseNone: "No house bots on this ladder",
 			provNote: "Quick ratings, shown with their ±2σ uncertainty. Provisional bots have no rank.", houseNote: "House bots are the operator's own, with an official rating and interval but no rank.",
-			description: (ladder: string, top: string) => `Official ${ladder} standings of the Gemgate Splendor AI league${top}.`,
+			description: (ladder: string, top: string) => `Official ${ladder} standings of the ${BRAND} Splendor AI league${top}.`,
 			
 		},
 		{
@@ -48,7 +49,7 @@
 			noRun: "このラダーにはまだ公式レートの計算がありません", noRunWhy: "最初の対局が終わると、最初の計算が行われます。",
 			provNone: "暫定のbotはいません", provNoneWhy: "対局したbotはすべて掲載済みか、休止中です。", houseNone: "このラダーにハウスbotはいません",
 			provNote: "速報レートと±2σの不確かさを表示します。暫定のbotに順位はありません。", houseNote: "ハウスbotは運営のbotです。公式レートと区間を表示しますが、順位はありません。",
-			description: (ladder: string, top: string) => `Gemgateの${ladder}公式順位表${top}。`,
+			description: (ladder: string, top: string) => `${BRAND}の${ladder}公式順位表${top}。`,
 			
 		},
 	);
@@ -117,9 +118,9 @@
 </script>
 
 <svelte:head>
-	<title>{text.now.title} {ladder} · Gemgate</title>
+	<title>{text.now.title} {ladder} · {BRAND}</title>
 	<meta name="description" content={description} />
-	<meta property="og:title" content="{text.now.title} {ladder} · Gemgate" />
+	<meta property="og:title" content="{text.now.title} {ladder} · {BRAND}" />
 	<meta property="og:description" content={description} />
 	<meta property="og:type" content="website" />
 </svelte:head>

@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "gemgate"
+name = "facetline"
 version = "1.0.0"
-description = "Play Splendor at the Gemgate arena with a bot of your own: write decide(), the package does the rest."
+description = "Play Splendor at the Facetline arena with a bot of your own: write decide(), the package does the rest."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -21,7 +21,7 @@ numpy = ["numpy>=1.24"]
 dev = ["mypy>=1.14", "numpy>=1.24", "pytest>=8", "ruff>=0.9"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/gemgate"]
+packages = ["src/facetline"]
 
 [tool.mypy]
 strict = true
@@ -29,4 +29,4 @@ files = ["src"]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["src/gemgate/layout.py"]
+extend-exclude = ["src/facetline/layout.py"]

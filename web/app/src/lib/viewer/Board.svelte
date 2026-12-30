@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { Catalog } from "@gemgate/client";
-	import type { Inspected, Table } from "@gemgate/table";
-	import type { Hidden, Viewer, ViewerState } from "@gemgate/viewer";
+	import type { Catalog } from "@facetline/client";
+	import type { Inspected, Table } from "@facetline/table";
+	import type { Hidden, Viewer, ViewerState } from "@facetline/viewer";
 	import { page } from "$app/state";
 	import { text } from "./words.ts";
 
@@ -28,7 +28,7 @@
 		let gone = false, made: Table | null = null;
 		const el = host, cards = catalog;
 		requestAnimationFrame(() => requestAnimationFrame(async () => {
-			const { createTable } = await import("@gemgate/table");
+			const { createTable } = await import("@facetline/table");
 			if (gone) return;
 			made = createTable(el, { catalog: cards, locale: page.data.lang, onInspect: oninspect, onRenderer: (kind) => { renderer = kind; } });
 			table = made;

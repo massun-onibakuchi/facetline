@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { LadderCounts } from "@gemgate/client";
+	import type { LadderCounts } from "@facetline/client";
 	import { integer } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";

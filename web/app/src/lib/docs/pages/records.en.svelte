@@ -5,10 +5,10 @@
 	import Section from "../Section.svelte";
 
 	const origin = $derived(page.url.origin);
-	const fetchRecord = $derived(`curl -L ${origin}/v1/games/123/record -o 123.json\ngemgate replay 123.json\ngemgate replay -seat 0 123.json > seat0.jsonl\nGEMGATE_LINES=1 python bot.py < seat0.jsonl   # the moves your bot would make`);
+	const fetchRecord = $derived(`curl -L ${origin}/v1/games/123/record -o 123.json\nfacetline replay 123.json\nfacetline replay -seat 0 123.json > seat0.jsonl\nFACETLINE_LINES=1 python bot.py < seat0.jsonl   # the moves your bot would make`);
 	const standings = $derived(`curl ${origin}/v1/ladders/2p/standings`);
 	const games = $derived(`curl "${origin}/v1/games?ladder=2p&limit=10"`);
-	const personal = $derived(`curl -H "Authorization: Bearer $GEMGATE_API_TOKEN" ${origin}/v1/me/bots`);
+	const personal = $derived(`curl -H "Authorization: Bearer $FACETLINE_API_TOKEN" ${origin}/v1/me/bots`);
 
 	// These pages quote no numbers.
 	let {}: { facts?: Facts } = $props();
@@ -22,9 +22,9 @@
 		<table class="table">
 			<thead><tr><th>File</th><th>What it is</th><th>API</th></tr></thead>
 			<tbody>
-				<tr><td>Record <code>gemgate-record-v1</code></td><td>The game as its referee kept it: the outcome of the secret shuffle (<code>setup</code>), every submitted move in order, the eliminations and the result. Replaying it needs no random numbers, only the rules. The arena's own facts (ladder, seats and bots, times, rating changes, the stand-in policy, a void mark) are wrapped around it.</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
-				<tr><td>Replay bundle <code>gemgate-replay-v1</code></td><td>Everything a viewer needs to replay without knowing the rules: the position before the first step, every public step with its events and clocks, the cards that were reserved unseen, and the result. It holds no names.</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
-				<tr><td>Reports <code>gemgate-reports-v1</code></td><td>The self-reported analysis the bots attached to their moves, published only after the game and kept for 400 days. Not found while the game is live, after that time, or when no seat reported.</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
+				<tr><td>Record <code>facetline-record-v1</code></td><td>The game as its referee kept it: the outcome of the secret shuffle (<code>setup</code>), every submitted move in order, the eliminations and the result. Replaying it needs no random numbers, only the rules. The arena's own facts (ladder, seats and bots, times, rating changes, the stand-in policy, a void mark) are wrapped around it.</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
+				<tr><td>Replay bundle <code>facetline-replay-v1</code></td><td>Everything a viewer needs to replay without knowing the rules: the position before the first step, every public step with its events and clocks, the cards that were reserved unseen, and the result. It holds no names.</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
+				<tr><td>Reports <code>facetline-reports-v1</code></td><td>The self-reported analysis the bots attached to their moves, published only after the game and kept for 400 days. Not found while the game is live, after that time, or when no seat reported.</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
 				<tr><td>Catalog</td><td>The cards and nobles of a ruleset, immutable under its SHA-256 digest, which every ruleset names.</td><td>the link in <code>ruleset.catalog</code></td></tr>
 				<tr><td>Daily archive</td><td>The records and facts of a ladder's day, with a digest and size.</td><td><code>GET /v1/archives</code></td></tr>
 			</tbody>
@@ -32,7 +32,7 @@
 	</div>
 	<p>Games are public with their players once they finish. Practice games are private to their owner, are deleted after 30 days, and are reached through <code>/v1/me/games/{"{id}"}</code> with the owner's session or a personal API token. A live ranked game never shows who sits in it.</p>
 	<p>
-		<code>gemgate replay</code> checks a record, with the engine, and prints its result; it takes a file, an address, or <code>-</code> for standard input. With <code>-bundle</code> it writes the replay bundle instead. With <code>-seat 0</code> it writes what the first seat was told, message by message, so a bot can go through a finished game as if it were played.
+		<code>facetline replay</code> checks a record, with the engine, and prints its result; it takes a file, an address, or <code>-</code> for standard input. With <code>-bundle</code> it writes the replay bundle instead. With <code>-seat 0</code> it writes what the first seat was told, message by message, so a bot can go through a finished game as if it were played.
 	</p>
 	<Code code={fetchRecord} what="the replay commands" />
 </Section>

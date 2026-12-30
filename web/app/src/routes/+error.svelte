@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";
 	import Notice from "#lib/ui/Notice.svelte";
@@ -10,7 +11,7 @@
 	const missing = $derived(page.status === 404);
 </script>
 
-<svelte:head><title>{missing ? text.now.missing : text.now.down} · Gemgate</title></svelte:head>
+<svelte:head><title>{missing ? text.now.missing : text.now.down} · {BRAND}</title></svelte:head>
 
 <Notice title={missing ? text.now.missing : text.now.down}>
 	{missing ? text.now.missingWhy : text.now.downWhy}

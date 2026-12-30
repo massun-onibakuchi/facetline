@@ -1,4 +1,4 @@
-import { read } from "@gemgate/client";
+import { read } from "@facetline/client";
 import { orFail } from "#lib/load.ts";
 import { periodOf, periodStart } from "#lib/rating/types.ts";
 import type { PageLoad } from "./$types";

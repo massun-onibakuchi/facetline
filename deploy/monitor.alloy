@@ -1,5 +1,5 @@
 // What the monitor service of compose.yaml collects. The rules that raise an alarm are in alerts.yaml.
-prometheus.scrape "gemgate" {
+prometheus.scrape "facetline" {
   targets = [
     {__address__ = "arena:9100", job = "arena"},
     {__address__ = "web:9100", job = "web"},

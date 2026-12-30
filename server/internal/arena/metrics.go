@@ -27,29 +27,29 @@ func newMetrics(r prometheus.Registerer, a *Arena) *metrics {
 	}
 	m := &metrics{
 		answered: prometheus.NewHistogram(prometheus.HistogramOpts{
-			Name: "gemgate_answer_seconds", Help: "From reading a move to having written the next request.",
+			Name: "facetline_answer_seconds", Help: "From reading a move to having written the next request.",
 			Buckets: []float64{.00005, .0001, .00025, .0005, .001, .0025, .005, .01, .02, .05, .1, .5},
 		}),
 		finishing: prometheus.NewHistogram(prometheus.HistogramOpts{
-			Name: "gemgate_finish_seconds", Help: "From the end of a game to its stored result.",
+			Name: "facetline_finish_seconds", Help: "From the end of a game to its stored result.",
 			Buckets: []float64{.001, .0025, .005, .01, .025, .05, .1, .25, .5, 1, 5, 30},
 		}),
 		waited: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "gemgate_queue_seconds", Help: "How long general bots waited for a ranked game.",
+			Name: "facetline_queue_seconds", Help: "How long general bots waited for a ranked game.",
 			Buckets: []float64{1, 2, 5, 10, 15, 20, 25, 30, 45, 60, 120, 300},
 		}, []string{"ladder"}),
-		finished:       counters("gemgate_games_finished_total", "Stored results.", "ladder", "mode"),
-		eliminations:   counters("gemgate_eliminations_total", "Seats removed from games.", "mode", "reason"),
-		penalties:      counters("gemgate_penalties_total", "Automatic penalties.", "kind"),
-		refused:        counters("gemgate_refused_total", "Connections and queue requests refused.", "reason"),
-		missedChecks:   counter("gemgate_ready_checks_missed_total", "Ready checks left unanswered."),
-		holds:          counter("gemgate_holds_total", "Times the clocks were held because most connections broke."),
-		journalErrors:  counter("gemgate_journal_errors_total", "Games whose journal could not be written."),
-		readersDropped: counter("gemgate_feed_dropped_total", "Readers of the public feed cut off for falling behind."),
+		finished:       counters("facetline_games_finished_total", "Stored results.", "ladder", "mode"),
+		eliminations:   counters("facetline_eliminations_total", "Seats removed from games.", "mode", "reason"),
+		penalties:      counters("facetline_penalties_total", "Automatic penalties.", "kind"),
+		refused:        counters("facetline_refused_total", "Connections and queue requests refused.", "reason"),
+		missedChecks:   counter("facetline_ready_checks_missed_total", "Ready checks left unanswered."),
+		holds:          counter("facetline_holds_total", "Times the clocks were held because most connections broke."),
+		journalErrors:  counter("facetline_journal_errors_total", "Games whose journal could not be written."),
+		readersDropped: counter("facetline_feed_dropped_total", "Readers of the public feed cut off for falling behind."),
 	}
 	r.MustRegister(m.answered, m.finishing, m.waited, m.finished, m.eliminations, m.penalties, m.refused, m.missedChecks, m.holds, m.journalErrors, m.readersDropped,
-		gauge("gemgate_connections", "Connected bots.", func() float64 { return float64(a.links) }, a),
-		gauge("gemgate_connections_house", "Connected house bots.", func() float64 {
+		gauge("facetline_connections", "Connected bots.", func() float64 { return float64(a.links) }, a),
+		gauge("facetline_connections_house", "Connected house bots.", func() float64 {
 			n := 0
 			for _, b := range a.bots {
 				if b.house && b.link != nil {
@@ -58,7 +58,7 @@ func newMetrics(r prometheus.Registerer, a *Arena) *metrics {
 			}
 			return float64(n)
 		}, a),
-		gauge("gemgate_games", "Games in progress.", func() float64 { return float64(len(a.games)) }, a),
+		gauge("facetline_games", "Games in progress.", func() float64 { return float64(len(a.games)) }, a),
 	)
 	return m
 }

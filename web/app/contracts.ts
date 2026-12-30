@@ -14,7 +14,7 @@ const id = "virtual:contracts";
  */
 export function contracts(): Plugin {
   return {
-    name: "gemgate-contracts",
+    name: "facetline-contracts",
     resolveId: (name) => (name === id ? `\0${id}` : undefined),
     load(name) {
       if (name !== `\0${id}`) return;

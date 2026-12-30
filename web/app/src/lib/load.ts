@@ -1,4 +1,4 @@
-import { Problem } from "@gemgate/client";
+import { Problem } from "@facetline/client";
 import { error } from "@sveltejs/kit";
 
 /** Turns a failed read of a load function into the error page that fits it. */

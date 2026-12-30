@@ -5,7 +5,7 @@
 # [tool.uv.sources]
 # splendor-game = { path = "../extern/splendor-game" }
 # ///
-"""Plays random games with splendor-game and prints them in Gemgate's terms, one JSON object per line.
+"""Plays random games with splendor-game and prints them in Facetline's terms, one JSON object per line.
 
 `mise run check:engine` feeds them to engine/oracle_test.go, which replays each game with the Go
 engine and compares every observation, every list of legal moves and the outcome. The two engines

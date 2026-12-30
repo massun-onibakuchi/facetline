@@ -2,18 +2,18 @@
 
 import math
 
-import gemgate
-from gemgate import CARDS, COLORS, NOBLES
+import facetline
+from facetline import CARDS, COLORS, NOBLES
 
 
-def missing(cost: list[int], player: gemgate.Player) -> int:
+def missing(cost: list[int], player: facetline.Player) -> int:
     """How many tokens a player still needs for a card. Gold stands in for any gem."""
     short = sum(max(0, price - player["bonuses"][c] - player["tokens"][c]) for c, price in enumerate(cost))
     return max(0, short - player["tokens"][5])
 
 
-class Greedy(gemgate.Bot):
-    def value(self, move: gemgate.Move, o: gemgate.Observation, me: gemgate.Player) -> float:
+class Greedy(facetline.Bot):
+    def value(self, move: facetline.Move, o: facetline.Observation, me: facetline.Player) -> float:
         value = 0.0
         if "buy" in move or "buy_reserved" in move:
             source = o["market"][move["buy"]] if "buy" in move else me["reserved"][move["buy_reserved"]]["card"]
@@ -32,7 +32,7 @@ class Greedy(gemgate.Bot):
             if me["prestige"] + card["prestige"] >= 15:
                 value += 1000
         elif "take" in move:
-            after: gemgate.Player = {
+            after: facetline.Player = {
                 **me,
                 "tokens": [have + change for have, change in zip(me["tokens"], move["take"])],
             }
@@ -50,12 +50,12 @@ class Greedy(gemgate.Bot):
             value += 1
         return value
 
-    def decide(self, request: gemgate.Request) -> gemgate.Move:
+    def decide(self, request: facetline.Request) -> facetline.Move:
         o = request.observation
         me = o["players"][request.seat]
         return max(request.legal, key=lambda move: self.value(move, o, me))
 
-    def report(self, request: gemgate.Request, move: gemgate.Move) -> gemgate.Report:
+    def report(self, request: facetline.Request, move: facetline.Move) -> facetline.Report:
         strength = [
             math.exp((p["prestige"] + sum(p["bonuses"])) / 4) if not p["eliminated"] else 0
             for p in request.observation["players"]
@@ -64,4 +64,4 @@ class Greedy(gemgate.Bot):
 
 
 if __name__ == "__main__":
-    gemgate.run(Greedy())
+    facetline.run(Greedy())

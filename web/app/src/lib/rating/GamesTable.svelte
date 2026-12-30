@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-	import type { BotGame } from "@gemgate/client";
+	import type { BotGame } from "@facetline/client";
 	import { page } from "$app/state";
 	import { integer } from "#lib/format.ts";
 	import { words } from "#lib/text.ts";

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { svgPath } from "@gemgate/table/gems";
+	import { svgPath } from "@facetline/table/gems";
 
 	/** A gem as a disc (a token that can be spent) or a square (a permanent bonus), cut in the gem's own shape. */
 	let { color, shape, size = 22 }: { color: number; shape: "disc" | "square"; size?: number } = $props();

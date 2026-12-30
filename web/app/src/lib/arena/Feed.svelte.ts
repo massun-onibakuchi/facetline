@@ -1,4 +1,4 @@
-import { type Arena, type Game, type Link, type LadderCounts, read } from "@gemgate/client";
+import { type Arena, type Game, type Link, type LadderCounts, read } from "@facetline/client";
 import { type Filter, fits, query } from "./filter.ts";
 
 const byNewest = (a: Game, b: Game): number => b.id - a.id;

@@ -5,10 +5,10 @@
 	import Section from "../Section.svelte";
 
 	const origin = $derived(page.url.origin);
-	const fetchRecord = $derived(`curl -L ${origin}/v1/games/123/record -o 123.json\ngemgate replay 123.json\ngemgate replay -seat 0 123.json > seat0.jsonl\nGEMGATE_LINES=1 python bot.py < seat0.jsonl   # あなたの bot が選ぶ手`);
+	const fetchRecord = $derived(`curl -L ${origin}/v1/games/123/record -o 123.json\nfacetline replay 123.json\nfacetline replay -seat 0 123.json > seat0.jsonl\nFACETLINE_LINES=1 python bot.py < seat0.jsonl   # あなたの bot が選ぶ手`);
 	const standings = $derived(`curl ${origin}/v1/ladders/2p/standings`);
 	const games = $derived(`curl "${origin}/v1/games?ladder=2p&limit=10"`);
-	const personal = $derived(`curl -H "Authorization: Bearer $GEMGATE_API_TOKEN" ${origin}/v1/me/bots`);
+	const personal = $derived(`curl -H "Authorization: Bearer $FACETLINE_API_TOKEN" ${origin}/v1/me/bots`);
 
 	// These pages quote no numbers.
 	let {}: { facts?: Facts } = $props();
@@ -22,9 +22,9 @@
 		<table class="table">
 			<thead><tr><th>ファイル</th><th>内容</th><th>API</th></tr></thead>
 			<tbody>
-				<tr><td>記録 <code>gemgate-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナ側の事実（ラダー、席と bot、時刻、レートの増減、代打ちの方策、無効の印）が、記録を包みます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
-				<tr><td>再生束 <code>gemgate-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
-				<tr><td>レポート <code>gemgate-reports-v1</code></td><td>bot が手に添えた自己申告の分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も出さなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
+				<tr><td>記録 <code>facetline-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナ側の事実（ラダー、席と bot、時刻、レートの増減、代打ちの方策、無効の印）が、記録を包みます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
+				<tr><td>再生束 <code>facetline-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
+				<tr><td>レポート <code>facetline-reports-v1</code></td><td>bot が手に添えた自己申告の分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も出さなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
 				<tr><td>カタログ</td><td>ルールセットのカードと貴族です。SHA-256 のダイジェストのもとで不変で、ダイジェストは各ルールセットに書かれています。</td><td><code>ruleset.catalog</code> のリンク</td></tr>
 				<tr><td>日次アーカイブ</td><td>ラダーごと、1 日分の記録と事実です。ダイジェストと大きさが付きます。</td><td><code>GET /v1/archives</code></td></tr>
 			</tbody>
@@ -32,7 +32,7 @@
 	</div>
 	<p>終局した対局は、参加者の名前つきで公開されます。練習対局は本人だけに見え、30 日後に削除され、オーナーのセッションか個人 API トークンで <code>/v1/me/games/{"{id}"}</code> から参照します。進行中のランク戦では、誰が座っているかは決して分かりません。</p>
 	<p>
-		<code>gemgate replay</code> は、エンジンで記録を検証して結果を表示します。ファイル、アドレス、標準入力を表す <code>-</code> のどれかを受け取ります。<code>-bundle</code> を付けると、代わりに再生束を書き出します。<code>-seat 0</code> を付けると、最初の席が受け取ったメッセージを順に書き出すので、終わった対局を、指しているときと同じ形で bot に入力できます。
+		<code>facetline replay</code> は、エンジンで記録を検証して結果を表示します。ファイル、アドレス、標準入力を表す <code>-</code> のどれかを受け取ります。<code>-bundle</code> を付けると、代わりに再生束を書き出します。<code>-seat 0</code> を付けると、最初の席が受け取ったメッセージを順に書き出すので、終わった対局を、指しているときと同じ形で bot に入力できます。
 	</p>
 	<Code code={fetchRecord} what="リプレイのコマンド" />
 </Section>

@@ -237,13 +237,13 @@ func (s *Server) getOEmbed(r *http.Request, q *query) (any, error) {
 		if _, err := s.finished(r.Context(), id); err != nil {
 			return nil, err
 		}
-		title = fmt.Sprintf("Gemgate game %d", id)
+		title = fmt.Sprintf("Facetline game %d", id)
 	case "bots":
 		b, err := s.refsOne(r.Context(), id)
 		if err != nil {
 			return nil, err
 		}
-		title, w, h = b.Name+" on Gemgate", 480, 200
+		title, w, h = b.Name+" on Facetline", 480, 200
 	default:
 		return nil, errNotFound
 	}
@@ -258,7 +258,7 @@ func (s *Server) getOEmbed(r *http.Request, q *query) (any, error) {
 		from += "?d=" + url.QueryEscape(d)
 	}
 	return map[string]any{
-		"version": "1.0", "type": "rich", "title": title, "provider_name": "Gemgate", "width": w, "height": h,
+		"version": "1.0", "type": "rich", "title": title, "provider_name": "Facetline", "width": w, "height": h,
 		"html": fmt.Sprintf(`<iframe src="%s" width="%d" height="%d" title="%s" loading="lazy" style="border:0" allowfullscreen></iframe>`,
 			html.EscapeString(from), w, h, html.EscapeString(title)),
 	}, nil

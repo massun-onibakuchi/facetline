@@ -56,7 +56,7 @@
 	<span class="rule" aria-hidden="true"></span>
 	<Switch label={text.now.seats} options={counts} value={String(filter.seats ?? 0)} href={seatsHref} />
 	{#if filter.status !== "live"}
-		<form class="search" role="search" method="get" action="/" onsubmit={(e) => { e.preventDefault(); search(true); }}>
+		<form class="search" role="search" method="get" action="/arena" onsubmit={(e) => { e.preventDefault(); search(true); }}>
 			{#if filter.chosen !== "all"}<input type="hidden" name="status" value={filter.chosen} />{/if}
 			{#if filter.seats}<input type="hidden" name="seats" value={filter.seats} />{/if}
 			<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4.5 4.5" stroke-linecap="round" /></svg>

@@ -1,4 +1,4 @@
-import type { Catalog } from "@gemgate/client";
+import type { Catalog } from "@facetline/client";
 import type { Art, Surface } from "../art/shop.ts";
 import { svgPath } from "../gems.ts";
 import { changesOf } from "../changes.ts";
@@ -47,21 +47,21 @@ export class DomBoard {
 
   constructor(host: HTMLElement, catalog: Catalog, art: Art, p: Palette, locale: Locale, scope: Scope, hooks: DomHooks) {
     this.catalog = catalog; this.art = art; this.palette = p; this.locale = locale; this.hooks = hooks;
-    this.root = el("div", "gg-root");
+    this.root = el("div", "fl-root");
     const style = el("style", "", this.root); style.textContent = CSS;
-    this.board = el("div", "gg-board", this.root);
+    this.board = el("div", "fl-board", this.root);
     this.board.setAttribute("role", "group");
-    this.summary = el("p", "gg-summary", this.board);
+    this.summary = el("p", "fl-summary", this.board);
     this.summary.setAttribute("aria-live", "polite");
-    this.table = el("div", "gg-table", this.board);
-    this.nobles = el("ul", "gg-nobles", this.table);
-    const mk = el("ul", "gg-market", this.table);
+    this.table = el("div", "fl-table", this.board);
+    this.nobles = el("ul", "fl-nobles", this.table);
+    const mk = el("ul", "fl-market", this.table);
     for (let s = 0; s < 12; s++) { const li = el("li", "", mk); li.style.gridRow = String(3 - Math.floor(s / 4)); li.style.gridColumn = String((s % 4) + 1); this.market.push(li); }
-    const dk = el("ul", "gg-decks", this.table);
+    const dk = el("ul", "fl-decks", this.table);
     for (let t = 0; t < 3; t++) { const li = el("li", "", dk); li.style.gridRow = String(3 - t); this.decks.push(li); }
-    const bk = el("ul", "gg-bank", this.table);
-    for (let c = 0; c < 6; c++) this.stacks.push(el("li", "gg-stack", bk));
-    this.players = el("ul", "gg-players", this.board);
+    const bk = el("ul", "fl-bank", this.table);
+    for (let c = 0; c < 6; c++) this.stacks.push(el("li", "fl-stack", bk));
+    this.players = el("ul", "fl-players", this.board);
     host.append(this.root);
     scope.defer(() => this.root.remove());
     scope.defer(art.watch((s) => this.repaint(s)));
@@ -104,7 +104,7 @@ export class DomBoard {
   }
 
   private tile(parent: HTMLElement, s: Surface, w: number, h: number, cls = ""): HTMLElement {
-    const t = el("span", `gg-tile ${cls}`, parent), c = el("canvas", "", t);
+    const t = el("span", `fl-tile ${cls}`, parent), c = el("canvas", "", t);
     c.width = w; c.height = h; c.setAttribute("aria-hidden", "true");
     this.drawn.set(c, { surface: s, version: -1 });
     this.paint(c, s, true);
@@ -126,10 +126,10 @@ export class DomBoard {
     // Elements that stay keep their identity, so keyboard focus survives a live update.
     this.market.forEach((li, s) => {
       const id = o.market[s]!, label = `${w.tier(Math.floor(s / 4) + 1)}, ${w.slot((s % 4) + 1)}`;
-      li.classList.toggle("gg-changed", changed.slots.includes(s));
+      li.classList.toggle("fl-changed", changed.slots.includes(s));
       let b = li.firstElementChild as HTMLElement | null;
       if (id === null) {
-        if (b?.tagName !== "SPAN") { li.replaceChildren(); b = el("span", "gg-tile gg-empty", li); b.setAttribute("role", "img"); }
+        if (b?.tagName !== "SPAN") { li.replaceChildren(); b = el("span", "fl-tile fl-empty", li); b.setAttribute("role", "img"); }
         b.setAttribute("aria-label", `${label}: ${w.empty}`);
         return;
       }
@@ -143,17 +143,17 @@ export class DomBoard {
     this.decks.forEach((li, t) => {
       const n = o.decks[t]!;
       let tile = li.firstElementChild as HTMLElement | null;
-      if (!tile) { tile = this.tile(li, this.art.back(t + 1), 176, 126); tile.setAttribute("role", "img"); el("span", "gg-count", tile); }
-      tile.classList.toggle("gg-empty", !n);
+      if (!tile) { tile = this.tile(li, this.art.back(t + 1), 176, 126); tile.setAttribute("role", "img"); el("span", "fl-count", tile); }
+      tile.classList.toggle("fl-empty", !n);
       tile.setAttribute("aria-label", w.deck(t + 1, n));
-      tile.querySelector(".gg-count")!.textContent = n ? String(n) : "";
+      tile.querySelector(".fl-count")!.textContent = n ? String(n) : "";
     });
     const have = new Map([...this.nobles.children].map((li) => [(li as HTMLElement).dataset.id, li as HTMLElement]));
     o.nobles.forEach((id, index) => {
       let li = have.get(String(id));
       have.delete(String(id));
       if (!li) {
-        li = el("li", "gg-noble"); li.dataset.id = String(id);
+        li = el("li", "fl-noble"); li.dataset.id = String(id);
         const b = el("button", "", li);
         Object.assign(b.dataset, { kind: "noble", id });
         this.tile(b, this.art.noble(id), 128, 128);
@@ -165,12 +165,12 @@ export class DomBoard {
     });
     for (const li of have.values()) li.remove();
     this.stacks.forEach((li, c) => {
-      li.classList.toggle("gg-changed", changed.colors.includes(c));
+      li.classList.toggle("fl-changed", changed.colors.includes(c));
       let b = li.firstElementChild as HTMLElement | null;
       if (!b) {
         b = el("button", "", li);
         Object.assign(b.dataset, { kind: "stack", color: c });
-        const coin = el("span", "gg-coin", b);
+        const coin = el("span", "fl-coin", b);
         coin.style.background = this.palette.gem[c]!;
         coin.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${svgPath(c)}" fill="${this.palette.ivory}" stroke="${this.palette.ink}" stroke-width="1.6" stroke-linejoin="round"/></svg><b></b>`;
         coin.querySelector("b")!.style.color = readableOn(this.palette.gem[c]!, this.palette);

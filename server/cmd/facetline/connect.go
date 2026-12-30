@@ -21,19 +21,19 @@ import (
 	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
 )
 
-const connectUsage = `Usage: gemgate connect [flags] -- <program> [arguments]
+const connectUsage = `Usage: facetline connect [flags] -- <program> [arguments]
 
 Connects a program to the arena. The program gets every message of the protocol as one line on its
 standard input and answers with one line per message; it asks for games itself with "ready". This
 command keeps the connection up, answers pings, and starts the program again if it ends. The bot's
-token is taken from GEMGATE_TOKEN.
+token is taken from FACETLINE_TOKEN.
 
 Flags:
 `
 
 func runConnect(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("connect", flag.ContinueOnError)
-	url := f.String("url", "wss://play.gemgate.example"+wire.Path, "the arena")
+	url := f.String("url", "wss://play.facetline.example"+wire.Path, "the arena")
 	f.Usage = func() {
 		fmt.Fprint(os.Stderr, connectUsage)
 		f.PrintDefaults()
@@ -45,13 +45,13 @@ func runConnect(ctx context.Context, args []string) error {
 		f.Usage()
 		return flag.ErrHelp
 	}
-	env, err := required("GEMGATE_TOKEN")
+	env, err := required("FACETLINE_TOKEN")
 	if err != nil {
 		return err
 	}
 	for wait := time.Second; ; wait = min(2*wait, 30*time.Second) {
 		started := time.Now()
-		err := bridge(ctx, *url, env["GEMGATE_TOKEN"], f.Args())
+		err := bridge(ctx, *url, env["FACETLINE_TOKEN"], f.Args())
 		if ctx.Err() != nil || errors.Is(err, errTurnedAway) {
 			return err
 		}
@@ -75,7 +75,7 @@ var errTurnedAway = errors.New("the arena does not accept this bot")
 func bridge(ctx context.Context, url, token string, command []string) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	header := http.Header{"Authorization": {"Bearer " + token}, "User-Agent": {"gemgate-connect/" + buildVersion()}}
+	header := http.Header{"Authorization": {"Bearer " + token}, "User-Agent": {"facetline-connect/" + buildVersion()}}
 	dial, stop := context.WithTimeout(ctx, 10*time.Second)
 	ws, answer, err := websocket.Dial(dial, url, &websocket.DialOptions{HTTPHeader: header, CompressionMode: websocket.CompressionNoContextTakeover})
 	stop()

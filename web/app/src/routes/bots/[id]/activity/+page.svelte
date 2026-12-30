@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { page } from "$app/state";
 	import { DAY, dayKey, dayName, dayShort } from "#lib/charts/axis.ts";
 	import ColumnChart, { type Column } from "#lib/charts/ColumnChart.svelte";
@@ -52,7 +53,7 @@
 </script>
 
 <svelte:head>
-	<title>{bot.name} · {text.now.title} · Gemgate</title>
+	<title>{bot.name} · {text.now.title} · {BRAND}</title>
 </svelte:head>
 
 <section class="activity" aria-labelledby="activity">

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import type { BotRef } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import type { BotRef } from "@facetline/client";
 	import { words } from "#lib/text.ts";
 	import Notice from "#lib/ui/Notice.svelte";
 	import Emblem from "#lib/ui/Emblem.svelte";
@@ -10,12 +11,12 @@
 		{
 			owner: "Owner", staff: "Operator", github: "GitHub profile", games: "Games of this owner", bots: (n: number) => (n === 1 ? "1 bot" : `${n} bots`),
 			ladder: (name: string) => `${name} ladder`, standings: "Standings", house: "House bot", none: "This owner has no bots", noneWhy: "Bots appear here once they are registered on a ladder.",
-			about: (login: string, n: number) => `${login} on Gemgate: ${n === 1 ? "1 bot" : `${n} bots`} in the Splendor AI arena.`,
+			about: (login: string, n: number) => `${login} on ${BRAND}: ${n === 1 ? "1 bot" : `${n} bots`} in the Splendor AI arena.`,
 		},
 		{
 			owner: "オーナー", staff: "運営", github: "GitHub のプロフィール", games: "このオーナーの対局", bots: (n: number) => `bot ${n} 体`,
 			ladder: (name: string) => `${name}ラダー`, standings: "順位表", house: "ハウス bot", none: "このオーナーの bot はありません", noneWhy: "ラダーに登録された bot がここに表示されます。",
-			about: (login: string, n: number) => `Gemgate の ${login}:Splendor AI アリーナで ${n} 体の bot が参戦しています。`,
+			about: (login: string, n: number) => `${BRAND} の ${login}:Splendor AI アリーナで ${n} 体の bot が参戦しています。`,
 		},
 	);
 
@@ -24,7 +25,7 @@
 		for (const bot of data.bots.toSorted((a, b) => a.name.localeCompare(b.name))) by.set(bot.ladder, [...(by.get(bot.ladder) ?? []), bot]);
 		return [...by].sort(([a], [b]) => a.localeCompare(b));
 	});
-	const title = $derived(`${data.owner.login} · Gemgate`);
+	const title = $derived(`${data.owner.login} · ${BRAND}`);
 </script>
 
 <svelte:head>

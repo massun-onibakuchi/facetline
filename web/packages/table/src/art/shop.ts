@@ -1,4 +1,4 @@
-import type { Catalog } from "@gemgate/client";
+import type { Catalog } from "@facetline/client";
 import type { Palette } from "../palette.ts";
 import { CARD_PX, NOBLE_PX, bonusIndex, cardMarks, cardPlaceholder, nobleMarks, paintBack } from "./face.ts";
 import { landscape } from "./landscape.ts";

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { type Notification, send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { type Notification, send } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import { page } from "$app/state";
 	import Token from "#lib/account/Token.svelte";
@@ -70,7 +71,7 @@
 		},
 	);
 	const kinds: Notification["kind"][] = ["bot_validated", "bot_revalidate", "bot_cooldown", "bot_listed", "bot_unlisted", "rank_changed", "sanction", "appeal_decided", "games_voided", "rules_change", "maintenance"];
-	const header = "X-Gemgate-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">";
+	const header = "X-Facetline-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">";
 	const sample = `import hashlib, hmac, time
 
 def verify(body: bytes, header: str, secret: str, tolerance: int = 300) -> bool:
@@ -96,7 +97,7 @@ def verify(body: bytes, header: str, secret: str, tolerance: int = 300) -> bool:
 	const names = $derived(labels(lang));
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND}</title></svelte:head>
 
 <div class="intro">
 	<h1>{text.now.title}</h1>

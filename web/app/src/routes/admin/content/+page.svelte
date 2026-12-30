@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { type BotProfile, send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { type BotProfile, send } from "@facetline/client";
 	import BotPick from "#lib/admin/BotPick.svelte";
 	import CaseSelect from "#lib/admin/CaseSelect.svelte";
 	import { words } from "#lib/text.ts";
@@ -93,7 +94,7 @@
 	}
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate staff</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND} staff</title></svelte:head>
 
 <h1>{text.now.title}</h1>
 <p class="secondary intro">{text.now.intro}</p>

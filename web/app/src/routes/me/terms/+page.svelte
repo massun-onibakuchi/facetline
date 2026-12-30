@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { send } from "@facetline/client";
 	import { goto, invalidate } from "$app/navigation";
 	import { page } from "$app/state";
 	import { within } from "#lib/account.svelte.ts";
@@ -14,7 +15,7 @@
 			title: "Terms of use",
 			version: (v: string) => `Version ${v}`,
 			draft: "Draft for an unofficial fan project",
-			lead: "Gemgate is an unofficial fan project. These are the points that matter most; the full text is on its own page.",
+			lead: `${BRAND} is an unofficial fan project. These are the points that matter most; the full text is on its own page.`,
 			points: {
 				a: "One person, one account. Accounts that one person or team actually controls count as one owner, and are held to the same limits.",
 				b: "Do not manipulate ratings: no throwing games, no feeding wins to a friend's bot, no collusion at a table.",
@@ -32,7 +33,7 @@
 			title: "利用規約",
 			version: (v: string) => `版 ${v}`,
 			draft: "非公式のファンプロジェクトとしての草案",
-			lead: "Gemgate は非公式のファンプロジェクトです。特に大切な点をまとめます。全文は別のページにあります。",
+			lead: `${BRAND} は非公式のファンプロジェクトです。特に大切な点をまとめます。全文は別のページにあります。`,
 			points: {
 				a: "1 人 1 アカウントです。同じ人やチームが実質的に管理するアカウントは同一オーナーとして扱い、同じ上限に従います。",
 				b: "レートの操作をしません。故意の敗北、友人の bot への勝ちの譲渡、同卓での結託を禁じます。",
@@ -59,7 +60,7 @@
 	});
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND}</title></svelte:head>
 
 {#if me}
 	<div class="terms">

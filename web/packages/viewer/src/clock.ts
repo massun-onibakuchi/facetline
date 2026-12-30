@@ -1,4 +1,4 @@
-import type { Clocks } from "@gemgate/client";
+import type { Clocks } from "@facetline/client";
 
 /** Clocks as they were received, with when. The running seat's bank counts down from there. */
 export interface Anchor {

@@ -83,7 +83,7 @@ const failures = [];
 for (const [role, statement, expected] of cases) {
   let code = null;
   try {
-    const results = await db.exec(`SET ROLE gemgate_${role}; ${statement}`);
+    const results = await db.exec(`SET ROLE facetline_${role}; ${statement}`);
     if (expected === NO_ROW && results.at(-1).affectedRows === 0) code = NO_ROW;
   } catch (error) {
     code = error.code ?? String(error);

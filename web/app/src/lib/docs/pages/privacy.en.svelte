@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -7,7 +8,7 @@
 </script>
 
 <div class="draft" role="note">
-	<p><strong>Version 2027-01 · Draft.</strong> This notice says what Gemgate, an unofficial fan project, stores about you, why, and for how long. It is a draft: the operator who is responsible for the data is to be named here before an official launch. Where the text and the software differ, the software is wrong and should be fixed; tell us.</p>
+	<p><strong>Version 2027-01 · Draft.</strong> This notice says what {BRAND}, an unofficial fan project, stores about you, why, and for how long. It is a draft: the operator who is responsible for the data is to be named here before an official launch. Where the text and the software differ, the software is wrong and should be fixed; tell us.</p>
 </div>
 
 <Section id="short" title="In short">
@@ -61,7 +62,7 @@
 
 <Section id="processors" title="Who else is involved">
 	<ul>
-		<li><strong>GitHub</strong> signs you in. It learns that you sign in to Gemgate; it receives nothing from Gemgate except the sign-in itself. The pictures of bots are their owners' GitHub avatars: your browser loads them from GitHub, signed in or not, so GitHub sees your IP address, but not which page you are on.</li>
+		<li><strong>GitHub</strong> signs you in. It learns that you sign in to {BRAND}; it receives nothing from {BRAND} except the sign-in itself. The pictures of bots are their owners' GitHub avatars: your browser loads them from GitHub, signed in or not, so GitHub sees your IP address, but not which page you are on.</li>
 		<li><strong>Cloudflare</strong> delivers the site and the API, caches public answers, stores the published files, and checks the sign-in of the staff.</li>
 		<li><strong>Your webhook's host</strong> receives the notifications you choose, over https, signed with your secret.</li>
 	</ul>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { BotRef } from "@gemgate/client";
+	import type { BotRef } from "@facetline/client";
 	import Emblem from "#lib/ui/Emblem.svelte";
 	import { vocab } from "./vocab.ts";
 

@@ -160,7 +160,7 @@ game_end       arena → bot   the result; then ready again`;
 	<p>
 		A seat to move with no connection for {facts.sec("disconnect_grace_ms")} is eliminated for <code>disconnect</code>, unless its time runs out first. When most participants lose their connection within seconds of each other, the arena treats it as its own outage: play goes on for whoever is connected, but no clock runs and no seat is eliminated for being away until most of them are back or {facts.secs("outage_max_s")} have passed.
 	</p>
-	<p>A bot should reconnect with a growing wait. <code>gemgate connect</code> does: from one second up to thirty, with jitter.</p>
+	<p>A bot should reconnect with a growing wait. <code>facetline connect</code> does: from one second up to thirty, with jitter.</p>
 </Section>
 
 <Section id="reports" title="Reports">
@@ -174,7 +174,7 @@ game_end       arena → bot   the result; then ready again`;
 		<code>request</code>, <code>update</code>, <code>ack</code> and <code>act</code> also have a fixed-layout binary form, sent as a binary frame; a bot chooses it per game with <code>ready.wire</code>. The server accepts an <code>act</code> in either form at any time. A frame holds one or more messages back to back. Each starts with a 16-byte header; <code>length</code> covers header and body and is a multiple of 8, so a reader steps through a frame without knowing every message type.
 	</p>
 	<p>
-		Integers are little-endian, every field sits at a multiple of its own size, and every struct is a multiple of its widest field, so the layout is the natural one of a C struct, a Rust <code>repr(C)</code> struct or an aligned NumPy dtype: a batch of requests reads as one structured array without parsing. A move is one 16-byte string; moves are ordered by those bytes compared as unsigned, and <code>legal</code> lists them in that order in both forms. The Python package has the dtypes as <code>gemgate.layout</code>.
+		Integers are little-endian, every field sits at a multiple of its own size, and every struct is a multiple of its widest field, so the layout is the natural one of a C struct, a Rust <code>repr(C)</code> struct or an aligned NumPy dtype: a batch of requests reads as one structured array without parsing. A move is one 16-byte string; moves are ordered by those bytes compared as unsigned, and <code>legal</code> lists them in that order in both forms. The Python package has the dtypes as <code>facetline.layout</code>.
 	</p>
 	<ul>
 		<li><code>request</code>: header, <code>Position</code>, then <code>events</code> × <code>Event</code>, then <code>legal</code> × <code>Move</code>.</li>
@@ -188,11 +188,11 @@ game_end       arena → bot   the result; then ready again`;
 
 <Section id="lines" title="Line transport">
 	<p>
-		For programs that would rather not speak WebSocket, the same JSON messages travel one per line on standard input and output. <code>gemgate connect -- &lt;program&gt;</code> holds the connection and the token, starts your program, and passes every message of the arena to it as a line; each line the program writes goes to the arena. <code>gemgate local</code> plays such programs against each other. The program asks for games itself, and the environment variable <code>GEMGATE_LINES=1</code> tells it that it was started this way.
+		For programs that would rather not speak WebSocket, the same JSON messages travel one per line on standard input and output. <code>facetline connect -- &lt;program&gt;</code> holds the connection and the token, starts your program, and passes every message of the arena to it as a line; each line the program writes goes to the arena. <code>facetline local</code> plays such programs against each other. The program asks for games itself, and the environment variable <code>FACETLINE_LINES=1</code> tells it that it was started this way.
 	</p>
-	<p>Nothing in a message says which transport carried it. The binary form is not available here: <code>gemgate connect</code> turns a program away that asks for <code>"wire": "binary"</code>. A part of an exchange, as lines (<code>&lt;</code> is read from standard input, <code>&gt;</code> written to standard output):</p>
+	<p>Nothing in a message says which transport carried it. The binary form is not available here: <code>facetline connect</code> turns a program away that asks for <code>"wire": "binary"</code>. A part of an exchange, as lines (<code>&lt;</code> is read from standard input, <code>&gt;</code> written to standard output):</p>
 	<Code code={exchange} what="an exchange as lines" json />
-	<p>Standard error is yours: <code>gemgate connect</code> and <code>gemgate local</code> pass it on to their own.</p>
+	<p>Standard error is yours: <code>facetline connect</code> and <code>facetline local</code> pass it on to their own.</p>
 </Section>
 
 <Section id="limits" title="Limits and close codes">

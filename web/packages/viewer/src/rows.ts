@@ -1,4 +1,4 @@
-import type { EliminationReason, GameEvent, Step } from "@gemgate/client";
+import type { EliminationReason, GameEvent, Step } from "@facetline/client";
 
 /** One public step of a game as a line of its history. `rev` is the step's number from 1; the position it leads to has the same rev. */
 export interface Row {

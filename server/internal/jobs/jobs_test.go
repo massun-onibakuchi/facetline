@@ -63,7 +63,7 @@ type office struct {
 func open(t *testing.T) *office {
 	db := pgtest.Open(t)
 	o := &office{t: t, owner: db.As(""), public: &shelf{files: map[string][]byte{}}, private: &shelf{files: map[string][]byte{}}, rng: randv2.New(randv2.NewPCG(1, 2)), seq: 1}
-	o.worker = New(Config{DB: db.As("jobs"), Public: o.public, Private: o.private, DataURL: "https://data.gemgate.test", HeavyWorkers: 4, Registry: prometheus.NewRegistry()})
+	o.worker = New(Config{DB: db.As("jobs"), Public: o.public, Private: o.private, DataURL: "https://data.facetline.test", HeavyWorkers: 4, Registry: prometheus.NewRegistry()})
 	return o
 }
 
@@ -141,7 +141,7 @@ func (o *office) play(mode string, at time.Time, winner int, bots ...int64) (id 
 			id, seat, bot, mode, at, r.Placements[seat], r.Prestige[seat], r.Purchased[seat], order, reason, decision)
 	}
 	record := ref.Record()
-	reports := zip([]byte(`{"format":"gemgate-reports-v1","game_id":` + strconv.FormatInt(id, 10) +
+	reports := zip([]byte(`{"format":"facetline-reports-v1","game_id":` + strconv.FormatInt(id, 10) +
 		`,"reports":[{"decision":0,"seat":0,"report":{"note":"rude","nodes":3}},{"decision":1,"seat":1,"report":{"note":"kind"}}]}`))
 	o.exec(`INSERT INTO record_spool (game_id, record, arena_facts, reports) VALUES ($1, $2, jsonb_build_object('game_id', $1::bigint), $3)`, id, zip(record.AppendJSON(nil, nil)), reports)
 	o.exec(`INSERT INTO jobs (kind, key) VALUES ('publish', $1)`, strconv.FormatInt(id, 10))
@@ -424,7 +424,7 @@ func TestArchiveWaits(t *testing.T) {
 	}
 	o.exec(`UPDATE jobs SET run_at = now()`)
 	o.work("publish")
-	o.exec(`INSERT INTO games (ladder_id, ruleset_id, mode, seats, initial_ms, increment_ms, started_at) VALUES ('2p', 'gemgate-splendor-2p-v1', 'ranked', 2, 1, 1, $1)`, yesterday)
+	o.exec(`INSERT INTO games (ladder_id, ruleset_id, mode, seats, initial_ms, increment_ms, started_at) VALUES ('2p', 'facetline-splendor-2p-v1', 'ranked', 2, 1, 1, $1)`, yesterday)
 	if n := archive(); n != 1 {
 		t.Errorf("%d days were archived while a game that began yesterday goes on", n)
 	}
@@ -451,9 +451,9 @@ func TestWebhooks(t *testing.T) {
 	fail := false
 	receiver := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		stamp, _, _ := strings.Cut(strings.TrimPrefix(r.Header.Get("X-Gemgate-Signature"), "t="), ",")
+		stamp, _, _ := strings.Cut(strings.TrimPrefix(r.Header.Get("X-Facetline-Signature"), "t="), ",")
 		at, _ := strconv.ParseInt(stamp, 10, 64)
-		if signature(body, secret, time.Unix(at, 0)) != r.Header.Get("X-Gemgate-Signature") {
+		if signature(body, secret, time.Unix(at, 0)) != r.Header.Get("X-Facetline-Signature") {
 			t.Error("the signature does not fit")
 		}
 		got = append(got, string(body))

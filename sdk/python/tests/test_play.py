@@ -1,4 +1,4 @@
-"""Plays the samples at a real referee: `gemgate local` runs the arena's rules, clocks and protocol."""
+"""Plays the samples at a real referee: `facetline local` runs the arena's rules, clocks and protocol."""
 
 import json
 import os
@@ -10,12 +10,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import gemgate
-from gemgate import layout
-from gemgate.batch import _binary
-from gemgate.client import Session
+import facetline
+from facetline import layout
+from facetline.batch import _binary
+from facetline.client import Session
 
-GEMGATE = os.environ.get("GEMGATE", "gemgate")
+FACETLINE = os.environ.get("FACETLINE", "facetline")
 SAMPLES = ["anything:Anything", "greedy:Greedy", "batched:Batched"]
 
 
@@ -37,9 +37,9 @@ def finish(process: subprocess.Popen[str], games: int) -> None:
 @pytest.mark.parametrize("sample", SAMPLES)
 @pytest.mark.parametrize("seats", [2, 4])
 def test_lines(sample: str, seats: int) -> None:
-    command = f"bot={sys.executable} -m gemgate gemgate.samples.{sample}"
+    command = f"bot={sys.executable} -m facetline facetline.samples.{sample}"
     local = subprocess.Popen(
-        [GEMGATE, "local", "-bot", command, *others(seats), "-seats", str(seats), "-games", "8", "-at-once", "4"],
+        [FACETLINE, "local", "-bot", command, *others(seats), "-seats", str(seats), "-games", "8", "-at-once", "4"],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )  # fmt: skip
     finish(local, 8)
@@ -49,22 +49,22 @@ def test_lines(sample: str, seats: int) -> None:
 def test_connection(sample: str) -> None:
     listen = "127.0.0.1:7461"
     local = subprocess.Popen(
-        [GEMGATE, "local", "-remote", "bot", *others(3), "-seats", "3", "-games", "6", "-at-once", "3", "-listen", listen],
+        [FACETLINE, "local", "-remote", "bot", *others(3), "-seats", "3", "-games", "6", "-at-once", "3", "-listen", listen],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )  # fmt: skip
     time.sleep(0.5)
     module, name = sample.split(":")
-    bot = getattr(__import__(f"gemgate.samples.{module}", fromlist=[name]), name)()
-    gemgate.run(bot, "bot", games=6, at_once=3, url=f"ws://{listen}/v1/bot")
+    bot = getattr(__import__(f"facetline.samples.{module}", fromlist=[name]), name)()
+    facetline.run(bot, "bot", games=6, at_once=3, url=f"ws://{listen}/v1/bot")
     finish(local, 6)
 
 
 def test_a_failing_bot_still_answers(tmp_path: Path) -> None:
     program = tmp_path / "broken.py"
     program.write_text(
-        "import gemgate\n\n\nclass Broken(gemgate.Bot):\n    def decide(self, request):\n        return 1 / 0\n\n\ngemgate.run(Broken())\n"
+        "import facetline\n\n\nclass Broken(facetline.Bot):\n    def decide(self, request):\n        return 1 / 0\n\n\nfacetline.run(Broken())\n"
     )
-    command = [GEMGATE, "local", "-bot", f"bot={sys.executable} {program}", "-policy", "uniform-v1", "-games", "2"]
+    command = [FACETLINE, "local", "-bot", f"bot={sys.executable} {program}", "-policy", "uniform-v1", "-games", "2"]
     local = subprocess.run(command, capture_output=True, text=True, timeout=60, check=False)
     assert local.returncode == 0 and "2 of 2 games" in local.stderr, local.stderr
     assert "ZeroDivisionError" in local.stderr
@@ -75,19 +75,28 @@ def test_a_program_gets_every_ending_and_no_token(tmp_path: Path) -> None:
     program.write_text(
         """
 import os
-import gemgate
-from gemgate.samples.anything import Anything
+import facetline
+from facetline.samples.anything import Anything
 
 class Counting(Anything):
     def game_end(self, game):
         with open(__file__ + ".seen", "a") as file:
-            file.write(f"{game['type']} {'GEMGATE_TOKEN' in os.environ}\\n")
+            file.write(f"{game['type']} {'FACETLINE_TOKEN' in os.environ}\\n")
 
-gemgate.run(Counting())
+facetline.run(Counting())
 """
     )
-    command = [GEMGATE, "local", "-bot", f"bot='{sys.executable}' '{program}'", "-policy", "uniform-v1", "-games", "3"]
-    subprocess.run(command, env={**os.environ, "GEMGATE_TOKEN": "secret"}, timeout=60, check=True)
+    command = [
+        FACETLINE,
+        "local",
+        "-bot",
+        f"bot='{sys.executable}' '{program}'",
+        "-policy",
+        "uniform-v1",
+        "-games",
+        "3",
+    ]
+    subprocess.run(command, env={**os.environ, "FACETLINE_TOKEN": "secret"}, timeout=60, check=True)
     assert Path(f"{program}.seen").read_text() == "game_end False\n" * 3
 
 
@@ -114,12 +123,12 @@ with open(__file__ + ".seen", "w") as seen:
 """
     )
     subprocess.run(
-        [GEMGATE, "local", "-bot", f"bot='{sys.executable}' '{program}'", "-policy", "greedy-v1", "-games", "1", "-out", str(tmp_path)],
+        [FACETLINE, "local", "-bot", f"bot='{sys.executable}' '{program}'", "-policy", "greedy-v1", "-games", "1", "-out", str(tmp_path)],
         timeout=60, check=True,
     )  # fmt: skip
     live = [json.loads(line) for line in Path(f"{program}.seen").read_text().splitlines()]
     replayed = subprocess.run(
-        [GEMGATE, "replay", "-seat", str(live[0]["seat"]), str(tmp_path / "000001.record.json")], capture_output=True, text=True, check=True
+        [FACETLINE, "replay", "-seat", str(live[0]["seat"]), str(tmp_path / "000001.record.json")], capture_output=True, text=True, check=True
     )  # fmt: skip
     again = [json.loads(line) for line in replayed.stdout.splitlines()]
     del live[0]["opponents"]  # a record holds no names
@@ -129,18 +138,20 @@ with open(__file__ + ".seen", "w") as seen:
 
 def test_a_bot_goes_through_a_record_in_order(tmp_path: Path) -> None:
     subprocess.run(
-        [GEMGATE, "local", "-policy", "greedy-v1", "-policy", "uniform-v1", "-games", "1", "-out", str(tmp_path)],
+        [FACETLINE, "local", "-policy", "greedy-v1", "-policy", "uniform-v1", "-games", "1", "-out", str(tmp_path)],
         check=True,
     )
     messages = tmp_path / "messages.jsonl"
     with messages.open("w") as file:
-        subprocess.run([GEMGATE, "replay", "-seat", "0", str(tmp_path / "000001.record.json")], stdout=file, check=True)
+        subprocess.run(
+            [FACETLINE, "replay", "-seat", "0", str(tmp_path / "000001.record.json")], stdout=file, check=True
+        )
     program = tmp_path / "order.py"
     program.write_text(
         """
-import gemgate
+import facetline
 
-class Order(gemgate.Bot):
+class Order(facetline.Bot):
     seen = []
     def game_start(self, game): self.seen.append("start")
     def decide(self, request):
@@ -148,12 +159,12 @@ class Order(gemgate.Bot):
         return request.legal[0]
     def game_end(self, game): self.seen.append("end"); print(*self.seen)
 
-gemgate.run(Order())
+facetline.run(Order())
 """
     )
     with messages.open() as file:
         played = subprocess.run(
-            [sys.executable, str(program)], stdin=file, env={**os.environ, "GEMGATE_LINES": "1"}, capture_output=True, text=True, check=True
+            [sys.executable, str(program)], stdin=file, env={**os.environ, "FACETLINE_LINES": "1"}, capture_output=True, text=True, check=True
         )  # fmt: skip
     asked = [json.loads(line) for line in messages.read_text().splitlines()]
     decisions = [str(m["decision"]) for m in asked if m["type"] == "request"]
@@ -181,7 +192,7 @@ class Recorded:
 
 def test_a_resumed_bot_asks_again() -> None:
     link = Recorded()
-    session = Session(gemgate.Bot(), link, "ranked", None, 1)
+    session = Session(facetline.Bot(), link, "ranked", None, 1)
     session.limit = 1
     session.ask()
     session.ask()
@@ -205,7 +216,7 @@ def test_a_resumed_bot_asks_again() -> None:
 def test_the_last_game_ends_the_session() -> None:
     """The server may leave right after the last result. Taken for a lost connection, that means trying forever."""
     end = {"type": "game_end", "game_id": 7, "result": {"placements": [1, 2]}, "urls": {"game": ""}}
-    session = Session(gemgate.Bot(), Recorded(end), "ranked", 1, 1)
+    session = Session(facetline.Bot(), Recorded(end), "ranked", 1, 1)
     session.playing = {7: 0}
     session.serve()
     assert session.done
@@ -214,7 +225,7 @@ def test_the_last_game_ends_the_session() -> None:
 def test_both_forms_say_the_same() -> None:
     """The arrays made from a request in JSON are byte for byte those of its binary form."""
     vectors = subprocess.run(
-        [GEMGATE, "vectors", "-seats", "4", "-games", "2"], capture_output=True, text=True, check=True
+        [FACETLINE, "vectors", "-seats", "4", "-games", "2"], capture_output=True, text=True, check=True
     ).stdout
     seen = 0
     for line in vectors.splitlines():
@@ -223,7 +234,7 @@ def test_both_forms_say_the_same() -> None:
             continue
         seen += 1
         message, frame = vector["request"], bytes.fromhex(vector["request_hex"])
-        request = gemgate.Request(
+        request = facetline.Request(
             message["game_id"], message["decision"], message["kind"], message["observation"], message["legal"],
             message["events"], message["clocks_ms"], message["time_left_ms"],
         )  # fmt: skip

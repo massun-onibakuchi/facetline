@@ -2,7 +2,7 @@
 // PRD.md. It registers its bots straight in the database and lifts the limits per address, so it is
 // for a server of one's own.
 //
-//	go run ./server/cmd/load -database postgres://owner@localhost/gemgate -bots 400 -streams 1000
+//	go run ./server/cmd/load -database postgres://owner@localhost/facetline -bots 400 -streams 1000
 package main
 
 import (
@@ -64,7 +64,7 @@ func run(ctx context.Context, database, play, api, metrics string, bots, streams
 	defer stop()
 	for i, token := range tokens {
 		go botclient.Run(playing, botclient.Config{
-			URL: play, Token: token, Agent: "gemgate-load",
+			URL: play, Token: token, Agent: "facetline-load",
 			Decide: func(ctx context.Context, p *wire.Position) engine.Move {
 				moves.Add(1)
 				select {
@@ -130,19 +130,19 @@ func run(ctx context.Context, database, play, api, metrics string, bots, streams
 	measuring.Store(false)
 	after := readings(metrics)
 	seconds := length.Seconds()
-	fmt.Printf("%d bots, %.0f games in progress, %d streams\n", bots, after["arena"]["gemgate_games"], open.Load())
+	fmt.Printf("%d bots, %.0f games in progress, %d streams\n", bots, after["arena"]["facetline_games"], open.Load())
 	fmt.Printf("%.1f moves/s, %.0f events/s to spectators\n", float64(moves.Load()-firstMoves)/seconds, float64(events.Load()-firstEvents)/seconds)
 	fmt.Printf("move to acknowledgement, as the bot sees it: %s\n", acks.String())
 	fmt.Printf("event to spectator:                          %s\n", delays.String())
 	var buckets []string
-	count := after["arena"]["gemgate_answer_seconds_count"] - before["arena"]["gemgate_answer_seconds_count"]
+	count := after["arena"]["facetline_answer_seconds_count"] - before["arena"]["facetline_answer_seconds_count"]
 	for _, limit := range []string{"0.0005", "0.001", "0.005", "0.02"} {
-		name := `gemgate_answer_seconds_bucket{le="` + limit + `"}`
+		name := `facetline_answer_seconds_bucket{le="` + limit + `"}`
 		buckets = append(buckets, fmt.Sprintf("%.2f%% within %s s", 100*(after["arena"][name]-before["arena"][name])/count, limit))
 	}
 	fmt.Printf("move read to next request written:           %s\n", strings.Join(buckets, ", "))
-	if n := after["arena"]["gemgate_finish_seconds_count"] - before["arena"]["gemgate_finish_seconds_count"]; n > 0 {
-		fmt.Printf("results stored:                              %.0f, %.1f ms on average\n", n, 1000*(after["arena"]["gemgate_finish_seconds_sum"]-before["arena"]["gemgate_finish_seconds_sum"])/n)
+	if n := after["arena"]["facetline_finish_seconds_count"] - before["arena"]["facetline_finish_seconds_count"]; n > 0 {
+		fmt.Printf("results stored:                              %.0f, %.1f ms on average\n", n, 1000*(after["arena"]["facetline_finish_seconds_sum"]-before["arena"]["facetline_finish_seconds_sum"])/n)
 	}
 	for name := range after {
 		cpu := after[name]["process_cpu_seconds_total"] - before[name]["process_cpu_seconds_total"]

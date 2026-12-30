@@ -1,5 +1,5 @@
 # A tag v1.2.3 makes images, programs for people who write bots, the Python package and the web app from
-# one commit. Nothing reaches the arena's host by itself: an operator sets GEMGATE_VERSION there.
+# one commit. Nothing reaches the arena's host by itself: an operator sets FACETLINE_VERSION there.
 name: release
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: |
-          if grep -rn 'gemgate\.example' server/cmd/gemgate sdk/python/src; then echo "The arena's address is still a placeholder."; exit 1; fi
+          if grep -rn 'facetline\.example' server/cmd/facetline sdk/python/src; then echo "The arena's address is still a placeholder."; exit 1; fi
           grep -qx "version = \"${GITHUB_REF_NAME#v}\"" sdk/python/pyproject.toml || { echo "sdk/python/pyproject.toml has another version."; exit 1; }
 
   images:
@@ -33,16 +33,16 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: deploy/gemgate/Dockerfile
+          file: deploy/facetline/Dockerfile
           platforms: linux/amd64,linux/arm64
           build-args: VERSION=${{ github.ref_name }}
-          tags: ghcr.io/${{ github.repository_owner }}/gemgate:${{ github.ref_name }}
+          tags: ghcr.io/${{ github.repository_owner }}/facetline:${{ github.ref_name }}
           push: true
       - uses: docker/build-push-action@v6
         with:
           context: deploy/postgres
           platforms: linux/amd64,linux/arm64
-          tags: ghcr.io/${{ github.repository_owner }}/gemgate-postgres:19-${{ github.ref_name }}
+          tags: ghcr.io/${{ github.repository_owner }}/facetline-postgres:19-${{ github.ref_name }}
           push: true
 
   programs:
@@ -55,8 +55,8 @@ jobs:
         with: {install_args: go}
       - run: |
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
-            name=gemgate-${target%/*}-${target#*/}; suffix=; [ "${target%/*}" = windows ] && suffix=.exe
-            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -ldflags "-s -w -X main.version=${{ github.ref_name }}" -o "dist/$name$suffix" ./server/cmd/gemgate
+            name=facetline-${target%/*}-${target#*/}; suffix=; [ "${target%/*}" = windows ] && suffix=.exe
+            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -ldflags "-s -w -X main.version=${{ github.ref_name }}" -o "dist/$name$suffix" ./server/cmd/facetline
           done
           (cd dist && sha256sum -- * > SHA256SUMS)
       - run: gh release create "${{ github.ref_name }}" dist/* --generate-notes
@@ -84,12 +84,12 @@ jobs:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v3
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @gemgate/app build
+      - run: pnpm --filter @facetline/app build
         env:
-          GEMGATE_DOMAIN: ${{ vars.GEMGATE_DOMAIN }}
-          DATA_URL: https://data.${{ vars.GEMGATE_DOMAIN }}
-      - run: pnpm --filter @gemgate/app exec cf deploy --prebuilt --tag "$GITHUB_REF_NAME"
+          FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
+          DATA_URL: https://data.${{ vars.FACETLINE_DOMAIN }}
+      - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --tag "$GITHUB_REF_NAME"
         env:
-          GEMGATE_DOMAIN: ${{ vars.GEMGATE_DOMAIN }}
+          FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

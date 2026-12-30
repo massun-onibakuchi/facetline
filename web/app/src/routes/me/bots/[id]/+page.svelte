@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { send } from "@facetline/client";
 	import { goto, invalidate } from "$app/navigation";
 	import { page } from "$app/state";
 	import Conduct from "#lib/account/Conduct.svelte";
@@ -98,7 +99,7 @@
 	}
 </script>
 
-<svelte:head><title>{bot?.bot.name ?? text.now.back} · Gemgate</title></svelte:head>
+<svelte:head><title>{bot?.bot.name ?? text.now.back} · {BRAND}</title></svelte:head>
 
 {#if bot}
 	<p class="back"><a class="link" href="/me">← {text.now.back}</a></p>

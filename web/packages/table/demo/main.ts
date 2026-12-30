@@ -1,4 +1,4 @@
-import type { Catalog, ReplayBundle, Step } from "@gemgate/client";
+import type { Catalog, ReplayBundle, Step } from "@facetline/client";
 import type { Table } from "../src/index.ts";
 
 // ?fixed: every call of window.__step(n) advances the page clock by n frames of 1/60 s, for deterministic captures.

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type MyBot, send } from "@gemgate/client";
+	import { type MyBot, send } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import { words } from "#lib/text.ts";
 	import Problem from "#lib/ui/Problem.svelte";

@@ -1,11 +1,11 @@
 <script module lang="ts">
-	import type { BotRef, Owner } from "@gemgate/client";
+	import type { BotRef, Owner } from "@facetline/client";
 
 	export type Pick = { kind: "bot"; bot: BotRef } | { kind: "owner"; owner: Owner } | { kind: "name"; text: string };
 </script>
 
 <script lang="ts">
-	import { read } from "@gemgate/client";
+	import { read } from "@facetline/client";
 	import { words } from "#lib/text.ts";
 	import Emblem from "#lib/ui/Emblem.svelte";
 

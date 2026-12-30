@@ -1,6 +1,6 @@
 // Package pgtest gives a test a database of its own, set up like the real one: the same migrations,
 // the same grants, and a login for every process. Tests that use it need a PostgreSQL server, named by
-// GEMGATE_TEST_DATABASE_URL with a user who may create databases, and are skipped without one.
+// FACETLINE_TEST_DATABASE_URL with a user who may create databases, and are skipped without one.
 package pgtest
 
 import (
@@ -39,9 +39,9 @@ const password = "for tests"
 // Open makes a database that is dropped when the test ends.
 func Open(t testing.TB) *DB {
 	t.Helper()
-	server := os.Getenv("GEMGATE_TEST_DATABASE_URL")
+	server := os.Getenv("FACETLINE_TEST_DATABASE_URL")
 	if server == "" {
-		t.Skip("needs GEMGATE_TEST_DATABASE_URL")
+		t.Skip("needs FACETLINE_TEST_DATABASE_URL")
 	}
 	base, err := url.Parse(server)
 	if err != nil {
@@ -53,7 +53,7 @@ func Open(t testing.TB) *DB {
 		t.Fatal(err)
 	}
 	defer owner.Close(ctx)
-	name := fmt.Sprintf("gemgate_test_%d_%d", time.Now().Unix(), rand.Uint32())
+	name := fmt.Sprintf("facetline_test_%d_%d", time.Now().Unix(), rand.Uint32())
 	once.Do(func() { template, failed = prepare(ctx, owner, *base, name+"_template") })
 	if failed != nil {
 		t.Fatal(failed)
@@ -89,7 +89,7 @@ func prepare(ctx context.Context, owner *pgx.Conn, base url.URL, name string) (s
 		return "", err
 	}
 	defer owner.Exec(ctx, "SELECT pg_advisory_unlock(7043)")
-	_, err = admin.Migrate(ctx, conn, map[string]string{"gemgate_arena": password, "gemgate_web": password, "gemgate_jobs": password})
+	_, err = admin.Migrate(ctx, conn, map[string]string{"facetline_arena": password, "facetline_web": password, "facetline_jobs": password})
 	if err != nil {
 		return "", err
 	}
@@ -101,7 +101,7 @@ func (d *DB) As(role string) *pgxpool.Pool {
 	d.t.Helper()
 	u := d.url
 	if role != "" {
-		u.User = url.UserPassword("gemgate_"+role, password)
+		u.User = url.UserPassword("facetline_"+role, password)
 	}
 	pool, err := pgxpool.New(context.Background(), u.String())
 	if err != nil {

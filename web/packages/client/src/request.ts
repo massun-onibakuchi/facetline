@@ -65,7 +65,7 @@ export async function send<M extends Changing, P extends { [K in keyof paths]: p
   options: With<"params", Params<Operation<P, M>>> & With<"body", Body<Operation<P, M>>>,
 ): Promise<Answer<Operation<P, M>>> {
   const o = options as { params?: Record<string, unknown>; body?: unknown };
-  const headers: Record<string, string> = { "X-Gemgate-CSRF": "1" };
+  const headers: Record<string, string> = { "X-Facetline-CSRF": "1" };
   if (o.body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(address(path, o.params), { method: method.toUpperCase(), headers, body: o.body === undefined ? null : JSON.stringify(o.body) });
   return (await answer(response)) as Answer<Operation<P, M>>;

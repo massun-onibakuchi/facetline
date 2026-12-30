@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { type MyBot } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { type MyBot } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import { page } from "$app/state";
 	import Register from "#lib/account/Register.svelte";
@@ -80,7 +81,7 @@
 	const spread = (bot: MyBot): number => Math.round((bot.quick.high - bot.quick.low) / 2);
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND}</title></svelte:head>
 
 <h1>{text.now.title}</h1>
 

@@ -112,7 +112,7 @@ func (w *Worker) webhook(ctx context.Context, j *job) error {
 	return err
 }
 
-// signature is the value of X-Gemgate-Signature: when the message was sent, and the HMAC-SHA256 of that
+// signature is the value of X-Facetline-Signature: when the message was sent, and the HMAC-SHA256 of that
 // time, a dot and the body.
 func signature(body, secret []byte, at time.Time) string {
 	stamp := strconv.FormatInt(at.Unix(), 10)
@@ -174,8 +174,8 @@ func deliver(ctx context.Context, address string, body, secret []byte) error {
 		return err
 	}
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("User-Agent", "Gemgate-Webhook/1")
-	request.Header.Set("X-Gemgate-Signature", signature(body, secret, time.Now()))
+	request.Header.Set("User-Agent", "Facetline-Webhook/1")
+	request.Header.Set("X-Facetline-Signature", signature(body, secret, time.Now()))
 	response, err := hooks.Do(request)
 	if failed := (*url.Error)(nil); errors.As(err, &failed) {
 		return failed.Err // without the address, which may hold a secret and would end up in the log

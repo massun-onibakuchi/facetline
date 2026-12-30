@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type BotProfile, read } from "@gemgate/client";
+	import { type BotProfile, read } from "@facetline/client";
 	import { words } from "#lib/text.ts";
 	import Emblem from "#lib/ui/Emblem.svelte";
 	import Problem from "#lib/ui/Problem.svelte";

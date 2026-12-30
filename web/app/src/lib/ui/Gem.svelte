@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { svgPath } from "@gemgate/table/gems";
+	import { svgPath } from "@facetline/table/gems";
 
 	/** The mark of a gem color, 0 to 5 in the order white, blue, green, red, black, gold: every color has a cut of its own. */
 	let { color, size = 16 }: { color: number; size?: number } = $props();

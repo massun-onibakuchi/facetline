@@ -1,4 +1,4 @@
-import type { Step } from "@gemgate/client";
+import type { Step } from "@facetline/client";
 
 /** What a step touched on the table: market slots that were refilled and token colours that moved. */
 export function changesOf(step: Step | undefined): { slots: number[]; colors: number[] } {

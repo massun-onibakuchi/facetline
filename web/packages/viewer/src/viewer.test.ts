@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Step } from "@gemgate/client";
+import type { Step } from "@facetline/client";
 import { makeReplay } from "./replay.ts";
 import { detail, fixture, fold, game, manual, snapshotAt, synthetic } from "./testing.ts";
 import { PACE, Viewer, bankOf } from "./viewer.ts";

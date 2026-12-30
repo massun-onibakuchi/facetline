@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { Catalog } from "@gemgate/client";
-	import type { Inspected } from "@gemgate/table";
+	import type { Catalog } from "@facetline/client";
+	import type { Inspected } from "@facetline/table";
 	import { onMount } from "svelte";
 	import { page } from "$app/state";
 	import Mark from "./Mark.svelte";

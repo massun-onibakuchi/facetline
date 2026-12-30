@@ -14,10 +14,10 @@ import (
 type backlog struct{ w *Worker }
 
 var (
-	scheduleAge = prometheus.NewDesc("gemgate_schedule_age_seconds", "Time since a periodic job last succeeded.", []string{"name"}, nil)
-	waitingJobs = prometheus.NewDesc("gemgate_jobs_waiting", "Jobs that are due.", []string{"kind"}, nil)
-	unpublished = prometheus.NewDesc("gemgate_unpublished_oldest_seconds", "Age of the oldest finished game without published files.", nil, nil)
-	walAge      = prometheus.NewDesc("gemgate_wal_archive_age_seconds", "Time since the database last archived a segment of its log, or since it started if it never has; 0 if it is not to archive.", nil, nil)
+	scheduleAge = prometheus.NewDesc("facetline_schedule_age_seconds", "Time since a periodic job last succeeded.", []string{"name"}, nil)
+	waitingJobs = prometheus.NewDesc("facetline_jobs_waiting", "Jobs that are due.", []string{"kind"}, nil)
+	unpublished = prometheus.NewDesc("facetline_unpublished_oldest_seconds", "Age of the oldest finished game without published files.", nil, nil)
+	walAge      = prometheus.NewDesc("facetline_wal_archive_age_seconds", "Time since the database last archived a segment of its log, or since it started if it never has; 0 if it is not to archive.", nil, nil)
 )
 
 // Describe implements prometheus.Collector.

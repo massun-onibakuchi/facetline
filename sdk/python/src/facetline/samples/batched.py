@@ -3,14 +3,14 @@
 import numpy as np
 from numpy.typing import NDArray
 
-import gemgate
-from gemgate import layout
+import facetline
+from facetline import layout
 
-PRESTIGE = np.array([card["prestige"] for card in gemgate.CARDS] + [0], "f4")
+PRESTIGE = np.array([card["prestige"] for card in facetline.CARDS] + [0], "f4")
 
 
-class Batched(gemgate.BatchBot):
-    def scores(self, batch: gemgate.Batch) -> NDArray[np.float32]:
+class Batched(facetline.BatchBot):
+    def scores(self, batch: facetline.Batch) -> NDArray[np.float32]:
         """How good every legal move of every decision looks."""
         moves, market = batch.moves, batch.positions["observation"]["market"]
         owner = batch.owners()
@@ -23,10 +23,10 @@ class Batched(gemgate.BatchBot):
         scores += np.random.default_rng().random(len(scores), "f4") / 100
         return scores
 
-    def decide(self, batch: gemgate.Batch) -> NDArray[np.int64]:
+    def decide(self, batch: facetline.Batch) -> NDArray[np.int64]:
         scores = self.scores(batch)
         return np.array([scores[a:b].argmax() for a, b in zip(batch.offsets, batch.offsets[1:])])
 
 
 if __name__ == "__main__":
-    gemgate.run(Batched(), at_once=64)
+    facetline.run(Batched(), at_once=64)

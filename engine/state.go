@@ -68,16 +68,16 @@ type Ruleset struct {
 
 // Rulesets are the rulesets this package plays, for two, three and four seats.
 var Rulesets = [...]Ruleset{
-	{ID: "gemgate-splendor-2p-v1", Seats: 2, TurnCap: 160},
-	{ID: "gemgate-splendor-3p-v1", Seats: 3, TurnCap: 240},
-	{ID: "gemgate-splendor-4p-v1", Seats: 4, TurnCap: 320},
+	{ID: "facetline-splendor-2p-v1", Seats: 2, TurnCap: 160},
+	{ID: "facetline-splendor-3p-v1", Seats: 3, TurnCap: 240},
+	{ID: "facetline-splendor-4p-v1", Seats: 4, TurnCap: 320},
 }
 
 // Names of the contracts shared by all rulesets of this package.
 const (
-	ActionContract      = "gemgate-action-v1"
-	ObservationContract = "gemgate-observation-v1"
-	RecordContract      = "gemgate-record-v1"
+	ActionContract      = "facetline-action-v1"
+	ObservationContract = "facetline-observation-v1"
+	RecordContract      = "facetline-record-v1"
 )
 
 // RulesetFor returns the ruleset for a number of seats from 2 to 4.

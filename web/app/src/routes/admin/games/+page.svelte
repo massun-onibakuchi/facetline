@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { type Game, send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { type Game, send } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import CaseSelect from "#lib/admin/CaseSelect.svelte";
 	import { byId, numbers, recent, together } from "#lib/admin/preview.ts";
@@ -169,7 +170,7 @@
 	const stateOf = (g: Game) => (g.void ? terms.now.void[g.void] : text.now.state[g.status === "finished" ? "valid" : g.status]);
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate staff</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND} staff</title></svelte:head>
 
 <h1>{text.now.title}</h1>
 <p class="secondary intro">{text.now.intro}</p>

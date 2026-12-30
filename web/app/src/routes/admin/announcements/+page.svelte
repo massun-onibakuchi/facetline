@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { send } from "@gemgate/client";
+	import { BRAND } from "#lib/brand.ts";
+	import { send } from "@facetline/client";
 	import { invalidate } from "$app/navigation";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";
@@ -69,7 +70,7 @@
 	}
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate staff</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND} staff</title></svelte:head>
 
 <h1>{text.now.title}</h1>
 <p class="secondary intro">{text.now.intro}</p>

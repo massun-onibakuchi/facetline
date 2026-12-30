@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import type { Clocks, Game, GameDetail, GameEvent, GameReports, LiveSnapshot, Observation, PublicPosition, ReplayBundle, Step } from "@gemgate/client";
+import type { Clocks, Game, GameDetail, GameEvent, GameReports, LiveSnapshot, Observation, PublicPosition, ReplayBundle, Step } from "@facetline/client";
 import type { Env } from "./viewer.ts";
 
 export const fixture = (name: string): ReplayBundle => JSON.parse(readFileSync(new URL(`../test/fixtures/${name}.json`, import.meta.url), "utf8"));
@@ -50,7 +50,7 @@ export function synthetic(seats: number, plan: Plan): ReplayBundle {
     if (step.decision !== null) decision++;
     steps.push(step);
   });
-  return { format: "gemgate-replay-v1", game_id: 1, ruleset: "test", catalog_sha256: "0".repeat(64), initial: positionOf(0, []), steps, concealed: [], result: { termination: "target_score", placements: Array(seats).fill(1), prestige: Array(seats).fill(0), purchased_cards: Array(seats).fill(0), eliminations: [] } };
+  return { format: "facetline-replay-v1", game_id: 1, ruleset: "test", catalog_sha256: "0".repeat(64), initial: positionOf(0, []), steps, concealed: [], result: { termination: "target_score", placements: Array(seats).fill(1), prestige: Array(seats).fill(0), purchased_cards: Array(seats).fill(0), eliminations: [] } };
 }
 
 export const game = (seats: number, status: Game["status"] = "live"): Game => ({ id: 1, ladder: "4p", seats, mode: "ranked", status, started_at: "2026-01-01T00:00:00Z", finished_at: null, decision: 0, turn: 0, players: [] }) as unknown as Game;
@@ -62,4 +62,4 @@ export function snapshotAt(bundle: ReplayBundle, rev: number): LiveSnapshot {
   return { rev, open_decision: position.open_decision, observation: position.observation, clocks: position.clocks, game: game(bundle.initial.observation.players.length), history: bundle.steps.slice(0, rev).flatMap((s) => s.events) };
 }
 
-export const reportsOf = (entries: { decision: number; seat: number; first_place?: number[] }[]): GameReports => ({ format: "gemgate-reports-v1", game_id: 1, reports: entries.map(({ decision, seat, first_place }) => ({ decision, seat, report: first_place ? { first_place } : { note: "x" } })) });
+export const reportsOf = (entries: { decision: number; seat: number; first_place?: number[] }[]): GameReports => ({ format: "facetline-reports-v1", game_id: 1, reports: entries.map(({ decision, seat, first_place }) => ({ decision, seat, report: first_place ? { first_place } : { note: "x" } })) });

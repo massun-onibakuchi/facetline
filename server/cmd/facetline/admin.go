@@ -16,7 +16,7 @@ import (
 	"github.com/massun-onibakuchi/gemgate/server/internal/recovery"
 )
 
-const adminUsage = `Usage: gemgate admin <command>
+const adminUsage = `Usage: facetline admin <command>
 
   keys                         print new values for every secret of deploy/example.env that this
                                installation makes for itself
@@ -81,7 +81,7 @@ func adminKeys(context.Context, []string) error {
 
 func adminMigrate(ctx context.Context, _ []string) error {
 	passwords := map[string]string{}
-	for role, variable := range map[string]string{"gemgate_arena": "ARENA_DB_PASSWORD", "gemgate_web": "WEB_DB_PASSWORD", "gemgate_jobs": "JOBS_DB_PASSWORD"} {
+	for role, variable := range map[string]string{"facetline_arena": "ARENA_DB_PASSWORD", "facetline_web": "WEB_DB_PASSWORD", "facetline_jobs": "JOBS_DB_PASSWORD"} {
 		if password := os.Getenv(variable); password != "" {
 			passwords[role] = password
 		}

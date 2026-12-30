@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { StandingRow } from "@gemgate/client";
+	import type { StandingRow } from "@facetline/client";
 	import { page } from "$app/state";
 	import Bars from "#lib/charts/Bars.svelte";
 	import { integer, percent } from "#lib/format.ts";

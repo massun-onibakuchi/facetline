@@ -1,4 +1,4 @@
-import { read } from "@gemgate/client";
+import { read } from "@facetline/client";
 import type { PageLoad } from "./$types";
 
 /** The state of the arena is what this page is for, so a failure to read it is part of the page. */

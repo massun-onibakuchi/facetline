@@ -1,4 +1,4 @@
-import type { CatalogCard, CatalogNoble } from "@gemgate/client";
+import type { CatalogCard, CatalogNoble } from "@facetline/client";
 import { drawGem } from "../gems.ts";
 import type { Palette } from "../palette.ts";
 import { readableOn } from "../palette.ts";

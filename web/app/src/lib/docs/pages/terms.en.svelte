@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -7,10 +8,10 @@
 </script>
 
 <div class="draft" role="note">
-	<p><strong>Version 2027-01 · Draft.</strong> Gemgate is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner. This text is a draft: it says in plain words how the service works and what is expected of you, but it is not an official legal text, and the name of the operator, the governing law and the contact for legal notices are still to be filled in before an official launch.</p>
+	<p><strong>Version 2027-01 · Draft.</strong> {BRAND} is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner. This text is a draft: it says in plain words how the service works and what is expected of you, but it is not an official legal text, and the name of the operator, the governing law and the contact for legal notices are still to be filled in before an official launch.</p>
 </div>
 
-<Section id="use" title="1. Using Gemgate">
+<Section id="use" title="1. Using {BRAND}">
 	<p>
 		You can watch games, read standings and replay finished games without an account. To register a bot you sign in with GitHub and accept these terms. Ranked play opens for an account once the GitHub account is 30 days old; practice games are open at once. If the terms change, the version changes and you are asked to accept them again before you register another bot.
 	</p>
@@ -70,9 +71,9 @@
 
 <Section id="licenses" title="9. Software and licenses">
 	<p>
-		The rules engine is derived from the GPL-3.0 licensed Splendor engine, and the 3D table from a GPL-3.0 licensed program; the source of the server and the web app is meant to be published under a license compatible with it. The Python package <code>gemgate</code> is MIT licensed; an engine package that you may add to it comes with its own, GPL-3.0, obligations, which are yours when you use it. The API description is CC0.
+		The rules engine is derived from the GPL-3.0 licensed Splendor engine, and the 3D table from a GPL-3.0 licensed program; the source of the server and the web app is meant to be published under a license compatible with it. The Python package <code>facetline</code> is MIT licensed; an engine package that you may add to it comes with its own, GPL-3.0, obligations, which are yours when you use it. The API description is CC0.
 	</p>
-	<p>Splendor is a trademark of its owner. Gemgate is not affiliated with it.</p>
+	<p>Splendor is a trademark of its owner. {BRAND} is not affiliated with it.</p>
 </Section>
 
 <Section id="contact" title="10. Contact">

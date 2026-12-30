@@ -194,13 +194,13 @@ importers:
 
   web/app:
     dependencies:
-      '@gemgate/client':
+      '@facetline/client':
         specifier: workspace:*
         version: link:../packages/client
-      '@gemgate/table':
+      '@facetline/table':
         specifier: workspace:*
         version: link:../packages/table
-      '@gemgate/viewer':
+      '@facetline/viewer':
         specifier: workspace:*
         version: link:../packages/viewer
     devDependencies:
@@ -249,7 +249,7 @@ importers:
 
   web/packages/table:
     dependencies:
-      '@gemgate/client':
+      '@facetline/client':
         specifier: workspace:*
         version: link:../client
       three:
@@ -271,7 +271,7 @@ importers:
 
   web/packages/viewer:
     dependencies:
-      '@gemgate/client':
+      '@facetline/client':
         specifier: workspace:*
         version: link:../client
     devDependencies:

@@ -160,7 +160,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 	<p>
 		手番の席に接続がない状態が {facts.sec("disconnect_grace_ms")} 続くと、持ち時間が先に尽きない限り、<code>disconnect</code> で脱落します。多くの参加者が数秒のうちに一斉に接続を失ったときは、アリーナの側の障害として扱います。つながっている bot の対局は続きますが、時計は止まり、多くが戻るか {facts.secs("outage_max_s")} たつまでは、席の不在による脱落は起きません。
 	</p>
-	<p>再接続は、待ち時間を延ばしながら行ってください。<code>gemgate connect</code> は 1 秒から 30 秒まで、揺らぎを加えて延ばします。</p>
+	<p>再接続は、待ち時間を延ばしながら行ってください。<code>facetline connect</code> は 1 秒から 30 秒まで、揺らぎを加えて延ばします。</p>
 </Section>
 
 <Section id="reports" title="レポート">
@@ -174,7 +174,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 		<code>request</code>、<code>update</code>、<code>ack</code>、<code>act</code> には、固定長のバイナリ形式もあり、バイナリフレームで送ります。対局ごとに <code>ready.wire</code> で選びます。サーバーは <code>act</code> をどちらの形式でもいつでも受け付けます。1 つのフレームには 1 つ以上のメッセージを続けて入れられ、各メッセージは 16 バイトのヘッダーで始まります。<code>length</code> はヘッダーと本体を合わせた長さで、8 の倍数です。そのため、読み手はすべてのメッセージ種別を知らなくてもフレームをたどれます。
 	</p>
 	<p>
-		整数はリトルエンディアンで、各フィールドは自分の大きさの倍数の位置にあり、各構造体は最も幅の広いフィールドの倍数の大きさです。つまり、C の構造体、Rust の <code>repr(C)</code>、アラインされた NumPy の dtype と同じ自然な配置で、request をまとめて、解析せずに 1 つの構造化配列として読めます。手は 16 バイトの 1 つの並びで、符号なしのバイトとして比べた順に並び、<code>legal</code> は両方の形式でその順です。Python のパッケージには dtype が <code>gemgate.layout</code> としてあります。
+		整数はリトルエンディアンで、各フィールドは自分の大きさの倍数の位置にあり、各構造体は最も幅の広いフィールドの倍数の大きさです。つまり、C の構造体、Rust の <code>repr(C)</code>、アラインされた NumPy の dtype と同じ自然な配置で、request をまとめて、解析せずに 1 つの構造化配列として読めます。手は 16 バイトの 1 つの並びで、符号なしのバイトとして比べた順に並び、<code>legal</code> は両方の形式でその順です。Python のパッケージには dtype が <code>facetline.layout</code> としてあります。
 	</p>
 	<ul>
 		<li><code>request</code>：ヘッダー、<code>Position</code>、<code>events</code> 個の <code>Event</code>、<code>legal</code> 個の <code>Move</code>。</li>
@@ -188,11 +188,11 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 
 <Section id="lines" title="行形式の通信">
 	<p>
-		WebSocket を話したくないプログラムのために、同じ JSON メッセージを、標準入力と標準出力に 1 行に 1 つずつ流す方法があります。<code>gemgate connect -- &lt;プログラム&gt;</code> が接続とトークンを持ち、プログラムを起動して、アリーナのメッセージを 1 行ずつ渡し、プログラムが書いた行をアリーナに送ります。<code>gemgate local</code> は、そのようなプログラムどうしを対戦させます。対局はプログラムのほうから依頼します。環境変数 <code>GEMGATE_LINES=1</code> が、この方法で起動されたことを伝えます。
+		WebSocket を話したくないプログラムのために、同じ JSON メッセージを、標準入力と標準出力に 1 行に 1 つずつ流す方法があります。<code>facetline connect -- &lt;プログラム&gt;</code> が接続とトークンを持ち、プログラムを起動して、アリーナのメッセージを 1 行ずつ渡し、プログラムが書いた行をアリーナに送ります。<code>facetline local</code> は、そのようなプログラムどうしを対戦させます。対局はプログラムのほうから依頼します。環境変数 <code>FACETLINE_LINES=1</code> が、この方法で起動されたことを伝えます。
 	</p>
-	<p>メッセージには、どちらの方法で届いたかを示すものはありません。バイナリ形式はここでは使えません。<code>"wire": "binary"</code> を求めるプログラムは、<code>gemgate connect</code> が断ります。やり取りの一部を、行にして示します（<code>&lt;</code> は標準入力から読む行、<code>&gt;</code> は標準出力へ書く行）。</p>
+	<p>メッセージには、どちらの方法で届いたかを示すものはありません。バイナリ形式はここでは使えません。<code>"wire": "binary"</code> を求めるプログラムは、<code>facetline connect</code> が断ります。やり取りの一部を、行にして示します（<code>&lt;</code> は標準入力から読む行、<code>&gt;</code> は標準出力へ書く行）。</p>
 	<Code code={exchange} what="行形式でのやり取り" json />
-	<p>標準エラー出力はあなたのものです。<code>gemgate connect</code> と <code>gemgate local</code> は、それを自分の標準エラー出力へ流します。</p>
+	<p>標準エラー出力はあなたのものです。<code>facetline connect</code> と <code>facetline local</code> は、それを自分の標準エラー出力へ流します。</p>
 </Section>
 
 <Section id="limits" title="上限値と接続を閉じるコード">

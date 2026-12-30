@@ -256,7 +256,7 @@ func reportsJSON(gameID int64, reports []report) []byte {
 		return nil
 	}
 	var b bytes.Buffer
-	fmt.Fprintf(&b, `{"format":"gemgate-reports-v1","game_id":%d,"reports":`, gameID)
+	fmt.Fprintf(&b, `{"format":"facetline-reports-v1","game_id":%d,"reports":`, gameID)
 	if err := json.NewEncoder(&b).Encode(reports); err != nil {
 		panic("arena: " + err.Error()) // the reports were checked when they came in
 	}

@@ -23,7 +23,7 @@
 	<ul>
 		<li>Changing your bot at any time under the same token. Its rating follows: the quick rating adapts to a new strength within some tens of games, and the official one is fitted day by day.</li>
 		<li>Using any computer, any language and any amount of computing power. These are conditions the developer brings; they cannot be verified, so they are shown only as self-reported and never used to split rankings.</li>
-		<li>Studying finished games. Every record is public and free to use, and the engine is yours to run with <code>gemgate local</code>.</li>
+		<li>Studying finished games. Every record is public and free to use, and the engine is yours to run with <code>facetline local</code>.</li>
 		<li>Playing the same program on all three ladders, as separate bots.</li>
 	</ul>
 	<p>Nobody runs your bot for you: the arena never executes a participant's code.</p>

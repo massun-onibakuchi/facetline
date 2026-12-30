@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { read } from "@gemgate/client";
-	import type { BotRef, Owner } from "@gemgate/client";
+	import { read } from "@facetline/client";
+	import type { BotRef, Owner } from "@facetline/client";
 	import { afterNavigate } from "$app/navigation";
 	import { words } from "#lib/text.ts";
 	import Emblem from "#lib/ui/Emblem.svelte";

@@ -1,38 +1,38 @@
 #cloud-config
 # A new host, on any provider: Ubuntu 26.04, 4 vCPU, 8 GB, 100 GB. It needs a public IPv4 address with ports 80
-# and 443 open and nothing else. Afterwards deploy/ goes to /srv/gemgate and its .env is filled in from the
+# and 443 open and nothing else. Afterwards deploy/ goes to /srv/facetline and its .env is filled in from the
 # secret store. The first host of all:
 #   docker compose run --rm admin migrate; docker compose run --rm admin init
-#   docker compose up --detach; systemctl start gemgate-backup@full
+#   docker compose up --detach; systemctl start facetline-backup@full
 # A host that takes over follows docs/specs/infrastructure.md, section データの保全.
 package_update: true
 package_upgrade: true
 packages: [docker.io, docker-compose-v2, unattended-upgrades]
 write_files:
-  - path: /etc/systemd/journald.conf.d/gemgate.conf
+  - path: /etc/systemd/journald.conf.d/facetline.conf
     content: |
       [Journal]
       Storage=persistent
       SystemMaxUse=2G
-  - path: /etc/systemd/system/gemgate-backup@.service
+  - path: /etc/systemd/system/facetline-backup@.service
     content: |
       [Unit]
       Description=Database backup (%i)
       [Service]
       Type=oneshot
-      WorkingDirectory=/srv/gemgate
+      WorkingDirectory=/srv/facetline
       # Does nothing once the repositories exist. Until they do, PostgreSQL keeps all of its WAL.
-      ExecStart=/usr/bin/docker compose exec --no-TTY --user postgres postgres pgbackrest --stanza=gemgate stanza-create
-      ExecStart=/usr/bin/docker compose exec --no-TTY --user postgres postgres pgbackrest --stanza=gemgate --repo=1 --type=%i backup
-      ExecStart=/usr/bin/docker compose exec --no-TTY --user postgres postgres pgbackrest --stanza=gemgate --repo=2 --type=%i backup
-  - path: /etc/systemd/system/gemgate-backup@full.timer
+      ExecStart=/usr/bin/docker compose exec --no-TTY --user postgres postgres pgbackrest --stanza=facetline stanza-create
+      ExecStart=/usr/bin/docker compose exec --no-TTY --user postgres postgres pgbackrest --stanza=facetline --repo=1 --type=%i backup
+      ExecStart=/usr/bin/docker compose exec --no-TTY --user postgres postgres pgbackrest --stanza=facetline --repo=2 --type=%i backup
+  - path: /etc/systemd/system/facetline-backup@full.timer
     content: |
       [Timer]
       OnCalendar=Sun *-*-* 18:00:00 UTC
       Persistent=true
       [Install]
       WantedBy=timers.target
-  - path: /etc/systemd/system/gemgate-backup@diff.timer
+  - path: /etc/systemd/system/facetline-backup@diff.timer
     content: |
       [Timer]
       OnCalendar=Mon..Sat *-*-* 18:00:00 UTC
@@ -41,4 +41,4 @@ write_files:
       WantedBy=timers.target
 runcmd:
   - systemctl restart systemd-journald
-  - systemctl enable --now docker gemgate-backup@full.timer gemgate-backup@diff.timer
+  - systemctl enable --now docker facetline-backup@full.timer facetline-backup@diff.timer

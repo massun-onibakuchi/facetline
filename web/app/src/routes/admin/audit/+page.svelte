@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { goto } from "$app/navigation";
 	import Who from "#lib/admin/Who.svelte";
 	import { words } from "#lib/text.ts";
@@ -58,7 +59,7 @@
 	}
 </script>
 
-<svelte:head><title>{text.now.title} · Gemgate staff</title></svelte:head>
+<svelte:head><title>{text.now.title} · {BRAND} staff</title></svelte:head>
 
 <h1>{text.now.title}</h1>
 <p class="secondary intro">{text.now.intro}</p>

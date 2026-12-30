@@ -25,7 +25,7 @@ func runWeb(ctx context.Context, args []string) error {
 	proxied := f.Bool("proxied", false, "the client's address is in CF-Connecting-IP")
 	feedURL := f.String("arena-live-url", "http://localhost:7001", "the arena's address for the public events")
 	publicURL := f.String("public-url", "http://localhost:5173", "where the web app and the API are")
-	dataURL := f.String("data-url", "http://localhost:7070/gemgate-public", "where the published files are")
+	dataURL := f.String("data-url", "http://localhost:7070/facetline-public", "where the published files are")
 	region := f.String("region", "local", "where the arena runs, for people who host bots")
 	open := f.Bool("no-edge-sign-in", false, "let staff in without a token of Cloudflare Access; for development")
 	gitHubURL := f.String("github-url", "https://github.com", "where people sign in")
@@ -77,7 +77,7 @@ func runWeb(ctx context.Context, args []string) error {
 func runJobs(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("jobs", flag.ContinueOnError)
 	metricsListen := f.String("metrics-listen", ":9100", "address of the metrics")
-	dataURL := f.String("data-url", "http://localhost:7070/gemgate-public", "where the published files are")
+	dataURL := f.String("data-url", "http://localhost:7070/facetline-public", "where the published files are")
 	workers := f.Int("workers", 2, "cores that rating runs may use")
 	if err := parse(f, args); err != nil {
 		return err
@@ -125,7 +125,7 @@ func runJobs(ctx context.Context, args []string) error {
 	return errors.Join(err, <-served)
 }
 
-// secrets reads keys that must be hard to guess. `gemgate admin keys` makes them.
+// secrets reads keys that must be hard to guess. `facetline admin keys` makes them.
 func secrets(names ...string) (map[string][]byte, error) {
 	env, err := required(names...)
 	if err != nil {
@@ -134,7 +134,7 @@ func secrets(names ...string) (map[string][]byte, error) {
 	keys := map[string][]byte{}
 	for name, value := range env {
 		if len(value) < 32 {
-			return nil, fmt.Errorf("%s is too short to be a key; gemgate admin keys makes one", name)
+			return nil, fmt.Errorf("%s is too short to be a key; facetline admin keys makes one", name)
 		}
 		keys[name] = []byte(value)
 	}
@@ -144,7 +144,7 @@ func secrets(names ...string) (map[string][]byte, error) {
 func curveKey(text string) (*[32]byte, error) {
 	key, err := base64.RawURLEncoding.DecodeString(text)
 	if err != nil || len(key) != 32 {
-		return nil, errors.New("not a key made by gemgate admin keys")
+		return nil, errors.New("not a key made by facetline admin keys")
 	}
 	return (*[32]byte)(key), nil
 }

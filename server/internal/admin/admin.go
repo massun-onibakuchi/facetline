@@ -24,7 +24,7 @@ import (
 // processes' roles.
 func Migrate(ctx context.Context, conn *pgx.Conn, passwords map[string]string) (applied []string, err error) {
 	// Held until the connection ends: two migrations cannot run at once.
-	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtext('gemgate admin migrate'))`); err != nil {
+	if _, err := conn.Exec(ctx, `SELECT pg_advisory_lock(hashtext('facetline admin migrate'))`); err != nil {
 		return nil, err
 	}
 	if _, err := conn.Exec(ctx, `
@@ -89,7 +89,7 @@ func Init(ctx context.Context, conn *pgx.Conn, key []byte) error {
 		err := tx.QueryRow(ctx, `SELECT id FROM accounts WHERE role = 'system'`).Scan(&operator)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = tx.QueryRow(ctx, `
-				INSERT INTO accounts (login, login_key, role, staff_affiliated) VALUES ('gemgate', 'gemgate', 'system', true) RETURNING id`).Scan(&operator)
+				INSERT INTO accounts (login, login_key, role, staff_affiliated) VALUES ('facetline', 'facetline', 'system', true) RETURNING id`).Scan(&operator)
 		}
 		if err != nil {
 			return err

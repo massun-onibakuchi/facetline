@@ -22,12 +22,12 @@ from .types import Ack, Eliminated, GameEnd, GameStart, Move, Report, Request, U
 
 __all__ = ["ARENA", "Bot", "Refused", "run"]
 
-log = logging.getLogger("gemgate")
+log = logging.getLogger("facetline")
 
-ARENA = "wss://play.gemgate.example/v1/bot"
-"""Where bots connect unless GEMGATE_URL or `url` says otherwise."""
+ARENA = "wss://play.facetline.example/v1/bot"
+"""Where bots connect unless FACETLINE_URL or `url` says otherwise."""
 
-PROTOCOL = "gemgate-bot-v1"
+PROTOCOL = "facetline-bot-v1"
 
 
 class Refused(Exception):
@@ -91,7 +91,7 @@ class Socket:
 
 
 class Lines:
-    """Standard input and output, one message per line, as `gemgate local` and `gemgate connect` start a program."""
+    """Standard input and output, one message per line, as `facetline local` and `facetline connect` start a program."""
 
     binary = False
 
@@ -209,9 +209,9 @@ class Session:
 
     def greet(self, hello: dict[str, Any]) -> None:
         if hello["protocol"] != PROTOCOL:
-            raise Refused(f"the arena speaks {hello['protocol']}; update the gemgate package")
+            raise Refused(f"the arena speaks {hello['protocol']}; update the facetline package")
         if hello["ruleset"]["catalog"]["sha256"] != catalog.SHA256:
-            raise Refused("the arena plays with other cards; update the gemgate package")
+            raise Refused("the arena plays with other cards; update the facetline package")
         status = hello["bot"]["status"]
         if status == "retired":
             raise Refused("this bot is retired")
@@ -308,7 +308,7 @@ def session_for(bot: Any) -> type[Session]:
 
     if isinstance(bot, BatchBot):
         return BatchSession
-    raise TypeError("a bot is a gemgate.Bot or a gemgate.BatchBot")
+    raise TypeError("a bot is a facetline.Bot or a facetline.BatchBot")
 
 
 def run(
@@ -322,21 +322,21 @@ def run(
 ) -> None:
     """Plays with a bot until `games` are over, or for good.
 
-    The token comes from the bot's page and is best kept in the environment, as GEMGATE_TOKEN. A bot that
-    has not proven itself yet plays a practice game first. Started by `gemgate local` or `gemgate connect`,
+    The token comes from the bot's page and is best kept in the environment, as FACETLINE_TOKEN. A bot that
+    has not proven itself yet plays a practice game first. Started by `facetline local` or `facetline connect`,
     the same program plays over standard input and output instead.
     """
     kind = session_for(bot)
-    if os.environ.get("GEMGATE_LINES"):
+    if os.environ.get("FACETLINE_LINES"):
         try:
             kind(bot, Lines(), mode, games, at_once).serve()
         except EOFError:
             pass
         return
-    token = token or os.environ.get("GEMGATE_TOKEN")
+    token = token or os.environ.get("FACETLINE_TOKEN")
     if not token:
-        raise Refused("no token: set GEMGATE_TOKEN to the one from your bot's page")
-    url = url or os.environ.get("GEMGATE_URL", ARENA)
+        raise Refused("no token: set FACETLINE_TOKEN to the one from your bot's page")
+    url = url or os.environ.get("FACETLINE_URL", ARENA)
     pause = 1.0
     while True:
         session = None

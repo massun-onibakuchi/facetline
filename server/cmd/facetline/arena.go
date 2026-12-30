@@ -34,7 +34,7 @@ func runArena(ctx context.Context, args []string) error {
 	journal := f.String("journal", "journal", "directory of the games in progress")
 	proxied := f.Bool("proxied", false, "the client's address is the last one in X-Forwarded-For")
 	publicURL := f.String("public-url", "http://localhost:5173", "where the web app and the API are")
-	dataURL := f.String("data-url", "http://localhost:7070/gemgate-public", "where the published files are")
+	dataURL := f.String("data-url", "http://localhost:7070/facetline-public", "where the published files are")
 	if err := parse(f, args); err != nil {
 		return err
 	}

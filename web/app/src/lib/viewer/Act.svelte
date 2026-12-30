@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { Catalog } from "@gemgate/client";
-	import type { Summary } from "@gemgate/viewer";
+	import type { Catalog } from "@facetline/client";
+	import type { Summary } from "@facetline/viewer";
 	import { page } from "$app/state";
 	import { COLORS, sentence, text } from "./words.ts";
 

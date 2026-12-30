@@ -7,7 +7,7 @@
 
 <Section id="authority" title="The engine decides">
 	<p>
-		One referee, the <code>engine</code> package of this project, decides the rules, the legal moves, the clocks, eliminations, final places and the record of every game. The arena, <code>gemgate local</code> and the replay check all run it; nothing else judges a game. This page describes what it does. The ruleset of a game is named in its records (<code>gemgate-splendor-2p-v1</code>, <code>-3p-v1</code>, <code>-4p-v1</code>) and never changes: a change of behavior would be a new ruleset, announced at least 14 days before it is used.
+		One referee, the <code>engine</code> package of this project, decides the rules, the legal moves, the clocks, eliminations, final places and the record of every game. The arena, <code>facetline local</code> and the replay check all run it; nothing else judges a game. This page describes what it does. The ruleset of a game is named in its records (<code>facetline-splendor-2p-v1</code>, <code>-3p-v1</code>, <code>-4p-v1</code>) and never changes: a change of behavior would be a new ruleset, announced at least 14 days before it is used.
 	</p>
 </Section>
 

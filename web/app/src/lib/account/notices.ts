@@ -1,4 +1,4 @@
-import type { Notification } from "@gemgate/client";
+import type { Notification } from "@facetline/client";
 import { time } from "#lib/format.ts";
 import { type Locale, words } from "#lib/text.ts";
 import { terms } from "./sanctions.ts";

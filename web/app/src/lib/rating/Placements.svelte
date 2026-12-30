@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { BotStats } from "@gemgate/client";
+	import type { BotStats } from "@facetline/client";
 	import Donut from "#lib/charts/Donut.svelte";
 	import { placeColor } from "./places.ts";
 

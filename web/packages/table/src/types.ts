@@ -1,4 +1,4 @@
-import type { Catalog, Observation, Step } from "@gemgate/client";
+import type { Catalog, Observation, Step } from "@facetline/client";
 
 export type Locale = "en" | "ja";
 

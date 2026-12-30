@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { read } from "@gemgate/client";
+import { read } from "@facetline/client";
 import { orFail } from "#lib/load.ts";
 import type { PageLoad } from "./$types";
 

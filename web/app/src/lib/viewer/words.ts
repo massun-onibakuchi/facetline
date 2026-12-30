@@ -1,5 +1,6 @@
-import type { Catalog, EliminationReason, Termination } from "@gemgate/client";
-import type { Summary, ViewerState } from "@gemgate/viewer";
+import { BRAND } from "#lib/brand.ts";
+import type { Catalog, EliminationReason, Termination } from "@facetline/client";
+import type { Summary, ViewerState } from "@facetline/viewer";
 import { type Locale, words } from "#lib/text.ts";
 
 export const COLORS = ["white", "blue", "green", "red", "black", "gold"] as const;
@@ -36,7 +37,7 @@ export const text = words(
     turn: (n: number) => `Turn ${n}`, now: "Shown position",
     view: "View", viewPublic: "Public view", viewSeat: (n: number) => `Seat ${n}'s view`, viewAll: "Everything revealed",
     share: "Share", shareLink: "Link", shareEmbed: "Embed code", copy: "Copy", copied: "Copied", shareHere: "Open at the shown position", shareSend: "Send…", shareClose: "Close sharing",
-    open: "Open on Gemgate", embedTitle: (id: number) => `Gemgate game ${id}`,
+    open: `Open on ${BRAND}`, embedTitle: (id: number) => `${BRAND} game ${id}`,
     chart: "Win probability", selfReported: "Self-reported", chartHelp: "Each bot's own estimate of the chance that a seat finishes first. Estimates are independent and need not add up to 100%.",
     noReport: "No report", noReports: "No bot attached a report to this game.", reportFrom: (seat: number) => `Reported by seat ${seat}`,
     target: "Compare estimates for", targetOwn: "Each bot's own seat", targetSeat: (n: number) => `Seat ${n}`,
@@ -46,7 +47,7 @@ export const text = words(
     reportOf: "Report", candidates: "Candidates", visits: "visits", nodes: "Search size", note: "Note", value: "Value", noCandidates: "No candidates were reported.",
     selected: "Selected", noteOf: "Self-reported note",
     take: "Took", takeNone: "Took nothing", returned: "Returned", reserve: "Reserved", buy: "Bought", pass: "Passed", noble: "Noble", elim: "Eliminated",
-    embedBy: "Gemgate", embedNotice: "Self-reported analysis is not shown here.",
+    embedBy: `${BRAND}`, embedNotice: "Self-reported analysis is not shown here.",
     signIn: "Sign in", signInWhy: "Practice games are shown to the person who owns the bots.", notYours: "This practice game is not yours, or has expired.",
     stillPlaying: "This practice game is still being played. It opens here when it ends.",
   },
@@ -75,7 +76,7 @@ export const text = words(
     turn: (n: number) => `${n}手番目`, now: "表示中の局面",
     view: "視点", viewPublic: "公開の視点", viewSeat: (n: number) => `席${n}の視点`, viewAll: "すべて公開",
     share: "共有", shareLink: "リンク", shareEmbed: "埋め込みコード", copy: "コピー", copied: "コピーしました", shareHere: "表示中の局面を開く", shareSend: "送る…", shareClose: "共有を閉じる",
-    open: "Gemgate で開く", embedTitle: (id: number) => `Gemgate 対局 ${id}`,
+    open: `${BRAND} で開く`, embedTitle: (id: number) => `${BRAND} 対局 ${id}`,
     chart: "勝率", selfReported: "Botの自己申告", chartHelp: "各 bot が自分で見積もった、その席が 1 位になる確率です。見積もりは独立しており、合計が 100% になるとは限りません。",
     noReport: "未提出", noReports: "この対局にレポートを添えた bot はありません。", reportFrom: (seat: number) => `席${seat}の報告`,
     target: "比べる対象", targetOwn: "各 bot 自身の席", targetSeat: (n: number) => `席${n}`,
@@ -85,7 +86,7 @@ export const text = words(
     reportOf: "レポート", candidates: "候補手", visits: "訪問", nodes: "探索量", note: "メモ", value: "評価", noCandidates: "候補手は報告されていません。",
     selected: "選択中", noteOf: "自己申告のメモ",
     take: "取得", takeNone: "取得なし", returned: "返却", reserve: "予約", buy: "購入", pass: "パス", noble: "貴族", elim: "脱落",
-    embedBy: "Gemgate", embedNotice: "自己申告の分析はここには表示されません。",
+    embedBy: `${BRAND}`, embedNotice: "自己申告の分析はここには表示されません。",
     signIn: "サインイン", signInWhy: "練習対局は bot の持ち主にだけ表示されます。", notYours: "この練習対局はあなたのものではないか、期限が切れています。",
     stillPlaying: "この練習対局は進行中です。終わるとここで開きます。",
   },

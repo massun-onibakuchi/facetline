@@ -11,20 +11,20 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const owner = process.env.DATABASE_URL ?? 'postgres://gemgate:gemgate@127.0.0.1:5432/gemgate';
+const owner = process.env.DATABASE_URL ?? 'postgres://facetline:facetline@127.0.0.1:5432/facetline';
 const objects = process.env.OBJECTS_ENDPOINT ?? 'http://localhost:7070';
 const app = process.env.PUBLIC_URL ?? 'http://localhost:5173';
 const github = 'http://localhost:7080';
 const key = (name) => createHash('sha256').update(`development ${name}`).digest('hex');
 const as = (role) => {
   const url = new URL(owner);
-  url.username = `gemgate_${role}`;
+  url.username = `facetline_${role}`;
   url.password = key(role);
   return url.href;
 };
 
-const binary = join(mkdtempSync(join(tmpdir(), 'gemgate-')), 'gemgate');
-execFileSync('go', ['build', '-o', binary, './server/cmd/gemgate'], { stdio: 'inherit' });
+const binary = join(mkdtempSync(join(tmpdir(), 'facetline-')), 'facetline');
+execFileSync('go', ['build', '-o', binary, './server/cmd/facetline'], { stdio: 'inherit' });
 const passwords = { ARENA_DB_PASSWORD: key('arena'), WEB_DB_PASSWORD: key('web'), JOBS_DB_PASSWORD: key('jobs') };
 const admin = (...args) =>
   execFileSync(binary, ['admin', ...args], { stdio: 'inherit', env: { ...process.env, ...passwords, DATABASE_URL: owner, HOUSEBOTS_KEY: key('house') } });
@@ -32,10 +32,10 @@ admin('migrate');
 admin('init');
 
 const stores = {
-  OBJECTS_ENDPOINT: objects, OBJECTS_REGION: 'us-east-1', OBJECTS_PUBLIC_BUCKET: 'gemgate-public', OBJECTS_PRIVATE_BUCKET: 'gemgate-private',
-  OBJECTS_ACCESS_KEY_ID: 'gemgate', OBJECTS_SECRET_ACCESS_KEY: 'gemgate-dev-secret',
+  OBJECTS_ENDPOINT: objects, OBJECTS_REGION: 'us-east-1', OBJECTS_PUBLIC_BUCKET: 'facetline-public', OBJECTS_PRIVATE_BUCKET: 'facetline-private',
+  OBJECTS_ACCESS_KEY_ID: 'facetline', OBJECTS_SECRET_ACCESS_KEY: 'facetline-dev-secret',
 };
-const data = `${objects}/gemgate-public`;
+const data = `${objects}/facetline-public`;
 
 // Anybody may read the public bucket, and the web app's pages both, as in production.
 const configure = (bucket, what, body) =>
@@ -43,10 +43,10 @@ const configure = (bucket, what, body) =>
     '--user', `${stores.OBJECTS_ACCESS_KEY_ID}:${stores.OBJECTS_SECRET_ACCESS_KEY}`, '--request', 'PUT', `${objects}/${bucket}?${what}`,
     '--header', `Content-MD5: ${createHash('md5').update(body).digest('base64')}`,
     '--header', `x-amz-content-sha256: ${createHash('sha256').update(body).digest('hex')}`, '--data-binary', '@-'], { input: body });
-configure('gemgate-public', 'policy', JSON.stringify({
-  Version: '2012-10-17', Statement: [{ Effect: 'Allow', Principal: '*', Action: 's3:GetObject', Resource: 'arn:aws:s3:::gemgate-public/*' }],
+configure('facetline-public', 'policy', JSON.stringify({
+  Version: '2012-10-17', Statement: [{ Effect: 'Allow', Principal: '*', Action: 's3:GetObject', Resource: 'arn:aws:s3:::facetline-public/*' }],
 }));
-for (const [bucket, origin] of [['gemgate-public', '*'], ['gemgate-private', app]]) {
+for (const [bucket, origin] of [['facetline-public', '*'], ['facetline-private', app]]) {
   configure(bucket, 'cors', `<CORSConfiguration><CORSRule><AllowedOrigin>${origin}</AllowedOrigin><AllowedMethod>GET</AllowedMethod></CORSRule></CORSConfiguration>`);
 }
 
@@ -82,7 +82,7 @@ createServer((request, response) => {
 }).listen(7080, '127.0.0.1');
 
 const running = [...Object.entries(processes).map(([name, [args, env]]) => [name, binary, args, env]),
-  ['app', 'pnpm', ['--filter', '@gemgate/app', 'dev'], { HOME: process.env.HOME, DATA_URL: objects }],
+  ['app', 'pnpm', ['--filter', '@facetline/app', 'dev'], { HOME: process.env.HOME, DATA_URL: objects }],
 ].map(([name, program, args, env]) => {
   const child = spawn(program, args, { env: { PATH: process.env.PATH, ...env }, stdio: ['ignore', 'inherit', 'inherit'] });
   child.on('exit', (code) => { console.error(`${name} ended with ${code}`); stop(); });

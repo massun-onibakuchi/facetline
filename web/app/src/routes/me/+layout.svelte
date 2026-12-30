@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { send } from "@gemgate/client";
+	import { send } from "@facetline/client";
 	import type { Snippet } from "svelte";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";

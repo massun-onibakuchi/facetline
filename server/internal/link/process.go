@@ -33,14 +33,14 @@ var (
 	errLine  = errors.New("it wrote a line longer than any message")
 )
 
-// StartProcess runs a program. Its standard error goes to ours. GEMGATE_LINES tells a program that
+// StartProcess runs a program. Its standard error goes to ours. FACETLINE_LINES tells a program that
 // can also connect by itself that it has been started to read and write lines. The token stays here:
 // the program may be somebody else's.
 func StartProcess(command *exec.Cmd) (*Process, error) {
 	command.Env = append(slices.DeleteFunc(command.Environ(), func(variable string) bool {
 		name, _, _ := strings.Cut(variable, "=")
-		return strings.EqualFold(name, "GEMGATE_TOKEN")
-	}), "GEMGATE_LINES=1")
+		return strings.EqualFold(name, "FACETLINE_TOKEN")
+	}), "FACETLINE_LINES=1")
 	in, err := command.StdinPipe()
 	if err != nil {
 		return nil, err

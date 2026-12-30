@@ -67,7 +67,7 @@ func New(c Config) *Server {
 		Config: c, db: c.DB, mux: http.NewServeMux(), settings: &cached{db: c.DB},
 		anonymous: newLimiter(10 * time.Second), accounts: newLimiter(time.Minute), changes: newLimiter(time.Minute), signIns: newLimiter(10 * time.Minute),
 		took: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "gemgate_request_seconds", Help: "Time to answer a request, streams excepted.", Buckets: prometheus.ExponentialBuckets(0.001, 3, 9),
+			Name: "facetline_request_seconds", Help: "Time to answer a request, streams excepted.", Buckets: prometheus.ExponentialBuckets(0.001, 3, 9),
 		}, []string{"operation", "status"}),
 	}
 	s.cursorKey = derive(c.SessionKey, "cursors")
@@ -85,7 +85,7 @@ func (s *Server) Run(ctx context.Context) {
 
 func derive(key []byte, purpose string) []byte {
 	h := hmac.New(sha256.New, key)
-	h.Write([]byte("gemgate " + purpose))
+	h.Write([]byte("facetline " + purpose))
 	return h.Sum(nil)
 }
 

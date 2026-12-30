@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { tick } from "svelte";
-	import { type Game, read } from "@gemgate/client";
+	import { type Game, read } from "@facetline/client";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import { integer } from "#lib/format.ts";
@@ -16,7 +17,7 @@
 
 	const text = words(
 		{
-			title: "Replays · Gemgate", about: "Finished Splendor AI games: filter by ladder, bot or owner, day, ending and place, and open any one as a replay.",
+			title: `Replays · ${BRAND}`, about: "Finished Splendor AI games: filter by ladder, bot or owner, day, ending and place, and open any one as a replay.",
 			h1: "Replays", intro: "Finished ranked games, newest first. A game that is still being played has no names yet and appears in the Arena.",
 			filters: "Filters", ladder: "Ladder", all: "All", highlight: "Highlight", end: "Ended by", place: "Place of the bot or owner", from: "From", to: "To",
 			any: "Any", upset: "Upsets", comeback: "Comebacks", target_score: "Target score", turn_cap: "Turn limit", arena_end: "Arena ended",
@@ -29,7 +30,7 @@
 			more: "Load more", again: "Try again", failed: "The next games could not be loaded.", loaded: (n: number) => `${n} more games loaded`,
 		},
 		{
-			title: "リプレイ · Gemgate", about: "終局した Splendor AI の対局を、ラダー、bot・オーナー、日付、終局の理由、順位で絞り込み、リプレイで開けます。",
+			title: `リプレイ · ${BRAND}`, about: "終局した Splendor AI の対局を、ラダー、bot・オーナー、日付、終局の理由、順位で絞り込み、リプレイで開けます。",
 			h1: "リプレイ", intro: "終局したランク戦を新しい順に並べています。進行中の対局は名前がまだ出ないため、アリーナに表示されます。",
 			filters: "絞り込み", ladder: "ラダー", all: "すべて", highlight: "注目局", end: "終局の理由", place: "bot・オーナーの順位", from: "開始日", to: "終了日",
 			any: "指定なし", upset: "番狂わせ", comeback: "逆転", target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "アリーナが終了",

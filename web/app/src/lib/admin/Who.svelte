@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { BotRef, Owner } from "@gemgate/client";
+	import type { BotRef, Owner } from "@facetline/client";
 	import Emblem from "#lib/ui/Emblem.svelte";
 
 	/** Who is meant, as people and bots are named everywhere: with a link to what staff can look at. */

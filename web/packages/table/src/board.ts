@@ -1,4 +1,4 @@
-import type { Observation } from "@gemgate/client";
+import type { Observation } from "@facetline/client";
 
 /** What the table itself shows of a position. Seats' holdings live in the app's panels. */
 export interface Board {

@@ -1,161 +1,119 @@
 <script lang="ts">
-	import { onMount, tick } from "svelte";
-	import { read, watchArena } from "@gemgate/client";
-	import { snapshot } from "$app/navigation";
+	import { BRAND, LEAGUE } from "#lib/brand.ts";
+	import Preview from "#lib/home/Preview.svelte";
 	import { words } from "#lib/text.ts";
-	import Notice from "#lib/ui/Notice.svelte";
-	import Activity from "#lib/arena/Activity.svelte";
-	import { Feed } from "#lib/arena/Feed.svelte.ts";
-	import Tile from "#lib/arena/Tile.svelte";
-	import Toolbar from "#lib/arena/Toolbar.svelte";
-	import { query } from "#lib/arena/filter.ts";
 
 	let { data } = $props();
-
+	const game = $derived(data.deciding);
 	const text = words(
 		{
-			title: "Arena · Gemgate", about: "Splendor AI matches as they are played, and the games that just ended.",
-			now: "Updating live", polling: "Refreshing every few seconds", reconnecting: "Reconnecting. What you see may be out of date.",
-			waiting: (n: number) => (n === 1 ? "1 new table" : `${n} new tables`), more: "Load more", again: "Try again", failed: "The next tables could not be loaded.",
-			loaded: (n: number) => `${n} more tables loaded`, reset: "Reset filters", grid: "Tables",
-			none: "There are no tables yet", noneLive: "No live tables right now", noneFinished: "No finished games yet",
-			noneSeats: (n: number) => `${n}P`, noName: (q: string) => `No finished game has “${q}” in a bot or owner name`,
-			nameOnly: "Names are searched in finished games only, never in live ones.", otherFilter: "Nothing matches this combination. Reset the filters to see every table.",
+			league: LEAGUE, about: "A continuous league in which bots play Splendor. Watch the games, step through the replays, or enter a bot of your own.",
+			title: "Watch the deciding move", stop: ".", first: "Splendor", second: "AI League",
+			desc: "Bots play Splendor around the clock. Step through a finished game to see which cards each of them passed up, or enter a bot of your own.",
+			view: "View replay", arena: "Arena", open: "Open Arena", enter: "Enter a bot",
+			watch: "Watch matches", watchWhy: "Pick a table and follow the score as each bot plays. No account required.",
+			explore: "Explore replays", exploreWhy: "Rewind a game to see what was on the table before a key purchase.",
+			compare: "Compare bots", compareWhy: "See how they rank with 2, 3 and 4 players, then open one for its record and recent opponents.",
 		},
 		{
-			title: "アリーナ · Gemgate", about: "進行中の Splendor AI 対局と、終わったばかりの対局。",
-			now: "リアルタイムで更新中", polling: "数秒ごとに更新中", reconnecting: "再接続しています。表示が古い可能性があります。",
-			waiting: (n: number) => `新しい卓 ${n} 件`, more: "さらに読み込む", again: "もう一度試す", failed: "続きの卓を読み込めませんでした。",
-			loaded: (n: number) => `${n} 件の卓を追加しました`, reset: "絞り込みをリセット", grid: "卓の一覧",
-			none: "まだ卓がありません", noneLive: "いまライブの卓はありません", noneFinished: "終局した対局はまだありません",
-			noneSeats: (n: number) => `${n}P`, noName: (q: string) => `bot 名・オーナー名に「${q}」を含む終局済みの対局はありません`,
-			nameOnly: "名前での検索は終局した対局だけが対象で、ライブの卓は検索されません。", otherFilter: "この組み合わせに合う卓はありません。リセットすると、すべての卓が見えます。",
+			league: "宝石の煌き AIリーグ", about: "bot どうしが宝石の煌き（Splendor）を指し続けるリーグです。対局の観戦、棋譜の再生、自作 bot の参加ができます。",
+			title: "勝負を分けた一手を見る", stop: "", first: "宝石の煌き", second: "AIリーグ",
+			desc: "bot どうしが休まず対局しています。終わった対局を一手ずつ戻って、見送られたカードを確かめられます。自作の bot も参加できます。",
+			view: "棋譜を見る", arena: "アリーナ", open: "観戦する", enter: "botを参加させる",
+			watch: "対局を観る", watchWhy: "好きな卓を選び、一手ごとに動く点差を追えます。ログインは要りません。",
+			explore: "棋譜をたどる", exploreWhy: "勝負を決めた購入の直前に戻り、場に残っていたカードを確認できます。",
+			compare: "強さを比べる", compareWhy: "2人戦・3人戦・4人戦の順位表から bot を選び、戦績と最近の相手を見られます。",
 		},
 	);
-
-	const feed = new Feed();
-	let shown: typeof data | undefined;
-	function seed(): void {
-		if (data === shown) return;
-		shown = data;
-		feed.load(data.arena, data.filter);
-	}
-	seed();
-	$effect.pre(seed);
-
-	let list = $state<HTMLElement>();
-	let focused = false, hovered = false;
-	function settle(): void {
-		feed.calm = window.scrollY <= 16 && !focused && !hovered;
-		if (feed.calm) feed.release();
-	}
-	onMount(() => {
-		settle();
-		return watchArena({ sync: feed.sync, tile: feed.tile, activity: feed.counts, link: (state) => (feed.link = state) });
-	});
-
-	async function show(): Promise<void> {
-		feed.release();
-		await tick();
-		list?.querySelector<HTMLElement>("a.tile")?.focus({ preventScroll: false });
-	}
-
-	let loading = $state(false), failed = $state(false), loaded = $state("");
-	async function more(): Promise<void> {
-		const at = feed.generation, cursor = feed.next;
-		if (!cursor || loading) return;
-		loading = true; failed = false; loaded = "";
-		try {
-			const arena = await read(fetch, "/v1/arena", { query: { ...query(feed.filter), cursor } });
-			const before = feed.tiles.length;
-			if (feed.append(arena, at)) {
-				loaded = text.now.loaded(feed.tiles.length - before);
-				await tick();
-				list?.querySelectorAll<HTMLElement>("a.tile")[before]?.focus();
-			}
-		} catch {
-			failed = true;
-		} finally {
-			loading = false;
-		}
-	}
-
-	snapshot({
-		capture: () => ({ tiles: feed.tiles, next: feed.next, focus: Number((document.activeElement as HTMLElement | null)?.dataset?.tile) || null }),
-		restore: ({ tiles, next, focus }) => {
-			feed.restore(tiles, next);
-			if (focus) void tick().then(() => list?.querySelector<HTMLElement>(`[data-tile="${focus}"]`)?.focus({ preventScroll: true }));
-		},
-	});
-
-	const filtered = $derived(data.filter.status !== "all" || data.filter.seats !== null || data.filter.q !== "");
-	const empty = $derived.by(() => {
-		const { status, seats, q } = data.filter;
-		const n = seats ? ` ${text.now.noneSeats(seats)}` : "";
-		if (q) return { title: text.now.noName(q) + n, why: text.now.nameOnly };
-		if (status === "live") return { title: text.now.noneLive + (n ? ` (${n.trim()})` : ""), why: text.now.otherFilter };
-		if (status === "finished") return { title: text.now.noneFinished + (n ? ` (${n.trim()})` : ""), why: text.now.otherFilter };
-		return seats ? { title: text.now.none + ` (${n.trim()})`, why: text.now.otherFilter } : { title: text.now.none, why: "" };
-	});
+	const features = $derived([
+		{ href: "/arena", name: text.now.watch, why: text.now.watchWhy, icon: "M8 5a8 8 0 0 0 0 14M16 5a8 8 0 0 1 0 14M5 2a12 12 0 0 0 0 20M19 2a12 12 0 0 1 0 20M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0" },
+		{ href: "/replays", name: text.now.explore, why: text.now.exploreWhy, icon: "M2 4v6h6M2 10a10 10 0 1 1 2 9M10 8v8l6-4z" },
+		{ href: "/standings/2p", name: text.now.compare, why: text.now.compareWhy, icon: "M3 18l6-7 4 3 8-10M15 4h6v6" },
+	]);
 </script>
 
 <svelte:head>
-	<title>{text.now.title}</title>
+	<title>{BRAND} · {text.now.league}</title>
 	<meta name="description" content={text.now.about} />
-	<meta property="og:title" content={text.now.title} />
+	<meta property="og:title" content="{BRAND} · {text.now.league}" />
 	<meta property="og:description" content={text.now.about} />
 	<meta property="og:type" content="website" />
 </svelte:head>
-<svelte:window onscroll={settle} />
 
-<Activity ladders={feed.activity} />
-<div class="toolbar"><Toolbar filter={data.filter} /></div>
+{#snippet arrow()}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>{/snippet}
 
-<div class="page">
-	<div class="stream caption">
-		<span>{#if feed.waiting.length}<button class="button primary" type="button" onclick={show}>{text.now.waiting(feed.waiting.length)}</button>{/if}</span>
-		<span role="status">
-			{#if feed.link === "live"}{text.now.now}{:else if feed.link === "polling"}{text.now.polling}{:else if feed.link === "reconnecting"}<b>{text.now.reconnecting}</b>{/if}
-		</span>
-	</div>
-
-	{#if feed.tiles.length}
-		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-		<ul
-			bind:this={list} class="grid" aria-label={text.now.grid}
-			onfocusin={() => { focused = true; settle(); }}
-			onfocusout={(e) => { focused = e.currentTarget.contains(e.relatedTarget as Node | null); settle(); }}
-			onpointerenter={() => { hovered = true; settle(); }}
-			onpointerleave={() => { hovered = false; settle(); }}
-		>
-			{#each feed.tiles as game (game.id)}
-				<li><Tile {game} /></li>
-			{/each}
-		</ul>
-		<div class="more">
-			{#if feed.next}
-				<button class="button" type="button" onclick={more} disabled={loading} aria-busy={loading}>{failed ? text.now.again : text.now.more}</button>
-			{/if}
-			{#if failed}<p class="secondary" role="alert">{text.now.failed}</p>{/if}
-			<p class="sr" role="status">{loaded}</p>
+<div class={["home", !game && "table"]}>
+	<section class="hero">
+		<div class="wrap">
+			<div class="copy">
+				{#if game}
+					<p class="eyebrow">{text.now.league}</p>
+					<h1>{text.now.title}<em>{text.now.stop}</em></h1>
+				{:else}
+					<h1>{text.now.first}<br /><em>{text.now.second}</em></h1>
+				{/if}
+				<p class="intro">{text.now.desc}</p>
+				<div class="actions">
+					{#if game}
+						<a class="button primary" href="/games/{game.id}?d={game.decision}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8z" /></svg>{text.now.view}</a>
+						<a class="button" href="/arena">{text.now.arena}{@render arrow()}</a>
+					{:else}
+						<a class="button primary" href="/arena">{text.now.open}{@render arrow()}</a>
+						<a class="button" href="/docs">{text.now.enter}</a>
+					{/if}
+				</div>
+			</div>
+			{#if game}<Preview {game} />{/if}
 		</div>
-	{:else}
-		<Notice title={empty.title}>
-			{empty.why}
-			{#snippet action()}{#if filtered}<a class="button primary" href="/">{text.now.reset}</a>{/if}{/snippet}
-		</Notice>
-	{/if}
+	</section>
+	<ul class="features wrap">
+		{#each features as f (f.href)}
+			<li><a href={f.href}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={f.icon} /></svg><h2>{f.name}{@render arrow()}</h2><p>{f.why}</p></a></li>
+		{/each}
+	</ul>
 </div>
 
 <style>
-	.toolbar { border-bottom: 1px solid var(--color-divider) }
-	.page { padding-top: 0 }
-	.stream { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px }
-	.stream b { color: var(--color-text); font-weight: 600 }
-	.stream .button { min-height: 36px }
-	.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px }
-	.grid > li { min-width: 0 }
-	.more { display: grid; justify-items: center; gap: 8px; margin-top: 24px }
-	@media (max-width: 1199px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-	@media (max-width: 767px) { .grid { grid-template-columns: minmax(0, 1fr); gap: 12px } .stream { min-height: 40px } }
+	.wrap { width: 88%; max-width: 1320px; margin: 0 auto }
+	svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; flex: none }
+	.copy { text-align: center; padding: 54px 0 38px }
+	.eyebrow { display: flex; align-items: center; justify-content: center; gap: 13px; font: 700 13px/1.4 var(--sans); letter-spacing: .16em; text-transform: uppercase }
+	.eyebrow::before, .eyebrow::after { content: ""; width: 36px; height: 3px; background: var(--color-primary) }
+	h1 { font: var(--font-display); font-size: clamp(36px, 5.6vw, 90px); line-height: 1.08; letter-spacing: -.055em; margin: 16px 0; text-wrap: balance }
+	em { color: var(--color-primary); font-style: normal }
+	.intro { font: var(--font-intro); font-size: clamp(16px, 1.4vw, 20px); color: var(--color-secondary); max-width: 40em; margin: 0 auto; text-wrap: pretty }
+	.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 24px }
+	.actions .button { min-height: var(--space-landing-action); padding: 0 24px }
+	:global(:lang(ja)) h1 { font-size: clamp(32px, 5vw, 80px); line-height: 1.16; letter-spacing: -.04em; word-break: auto-phrase }
+	.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--color-divider); padding: 38px 0 46px }
+	.features li + li { border-left: 1px solid var(--color-divider) }
+	.features a { display: block; height: 100%; padding: 0 12% }
+	.features li:first-child a { padding-left: 0 }
+	.features li:last-child a { padding-right: 0 }
+	.features a > svg { width: 32px; height: 32px; color: var(--color-primary) }
+	.features h2 { display: flex; align-items: center; gap: 12px; letter-spacing: -.02em; margin: 10px 0 6px }
+	.features a:hover h2 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px }
+	.features p { color: var(--color-secondary); font-size: 15px; line-height: 1.6; max-width: 340px }
+
+	/* Nothing to replay yet: the table itself. */
+	.table .hero { background: linear-gradient(90deg, var(--color-background) 41%, rgb(11 12 14 / .7) 50%, transparent 68%), linear-gradient(0deg, var(--color-background), transparent 22%), url("../lib/home/table.webp") right center / auto 100% no-repeat }
+	.table .copy { text-align: left; padding: clamp(64px, 6.5vw, 108px) 0 }
+	.table h1 { font-size: clamp(55px, 7.6vw, 108px); line-height: .98; letter-spacing: -.065em; margin: 0 0 26px }
+	.table .intro { max-width: 25em; margin: 0 }
+	.table .actions { justify-content: flex-start; margin-top: 34px }
+	@media (max-width: 780px) {
+		.wrap { width: 90% }
+		.copy { padding: 36px 0 26px }
+		.eyebrow { font-size: 11px }
+		.actions { gap: 10px }
+		.actions .button { padding: 0 18px }
+		.features { display: block; padding: 0 0 12px }
+		.features li, .features li + li { border: 0; border-bottom: 1px solid var(--color-divider) }
+		.features a, .features li:first-child a, .features li:last-child a { position: relative; padding: 22px 0 22px 44px }
+		.features a > svg { position: absolute; left: 0; top: 24px; width: 26px; height: 26px }
+		.features h2 { margin: 0 0 4px; font-size: 19px }
+		.features p { max-width: none }
+		.table .hero { background: linear-gradient(180deg, var(--color-background) 52%, transparent 74%, var(--color-background)), url("../lib/home/table.webp") center bottom / auto 62vw no-repeat; padding-bottom: 56vw }
+		.table .copy { padding: 42px 0 20px }
+	}
 </style>

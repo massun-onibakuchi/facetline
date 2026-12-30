@@ -1,4 +1,4 @@
-import { Problem, read } from "@gemgate/client";
+import { Problem, read } from "@facetline/client";
 import { orFail } from "#lib/load.ts";
 import type { PageLoad } from "./$types";
 

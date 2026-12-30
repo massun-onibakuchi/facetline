@@ -10,7 +10,7 @@ import sys
 import yaml
 
 root = pathlib.Path(__file__).parent.parent
-target = root / "sdk/python/src/gemgate/layout.py"
+target = root / "sdk/python/src/facetline/layout.py"
 layout = yaml.safe_load((root / "api/bot-wire.layout.yaml").read_text())
 scalars = {"u8": "u1", "i8": "i1", "u16": "<u2", "u32": "<u4", "u64": "<u8"}
 
@@ -42,7 +42,7 @@ for name, struct in layout["structs"].items():
 text = "\n".join(lines) + "\n"
 if "--check" in sys.argv:
     if target.read_text() != text:
-        sys.exit("sdk/python/src/gemgate/layout.py is out of date: uv run tools/generate_layout.py")
+        sys.exit("sdk/python/src/facetline/layout.py is out of date: uv run tools/generate_layout.py")
     print("the SDK's dtypes match the layout")
 else:
     target.write_text(text)

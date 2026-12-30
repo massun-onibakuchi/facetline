@@ -2,4 +2,4 @@
 __pycache__/
 .*_cache/
 # Part of the package, even where a global ignore file hides such directories.
-!src/gemgate/samples/
+!src/facetline/samples/

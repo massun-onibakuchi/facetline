@@ -1,4 +1,4 @@
-import type { Catalog, Observation } from "@gemgate/client";
+import type { Catalog, Observation } from "@facetline/client";
 import type { Locale } from "./types.ts";
 
 interface Words {

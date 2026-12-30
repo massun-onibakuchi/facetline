@@ -13,7 +13,7 @@ const DESIGN = new URL("../../DESIGN.md", import.meta.url).pathname;
 function tokens(): Plugin {
   const id = "virtual:tokens.css";
   return {
-    name: "gemgate-tokens",
+    name: "facetline-tokens",
     resolveId: (source) => (source === id ? `\0${id}` : undefined),
     load(source) {
       if (source !== `\0${id}`) return;

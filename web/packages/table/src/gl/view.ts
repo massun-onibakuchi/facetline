@@ -1,5 +1,5 @@
 import { type PerspectiveCamera, Vector3 } from "three";
-import type { Catalog, Step } from "@gemgate/client";
+import type { Catalog, Step } from "@facetline/client";
 import type { Art } from "../art/shop.ts";
 import { type Board, boardOf, sameBoard } from "../board.ts";
 import { type CameraPose, contractPose, exitReach, position, project } from "../camera.ts";

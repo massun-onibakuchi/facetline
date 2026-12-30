@@ -62,7 +62,7 @@ func (h *hall) start() {
 	h.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	a, err := New(ctx, Config{
-		DB: h.db.As("arena"), JournalDir: h.journal, PublicURL: "https://gemgate.test", DataURL: "https://data.gemgate.test",
+		DB: h.db.As("arena"), JournalDir: h.journal, PublicURL: "https://facetline.test", DataURL: "https://data.facetline.test",
 		Registry: prometheus.NewRegistry(),
 	})
 	if err != nil {
@@ -249,14 +249,14 @@ func TestDatabaseOutage(t *testing.T) {
 		})
 	}
 	h.eventually(1, `SELECT count(*) FROM games WHERE status = 'live'`)
-	h.exec(`REVOKE UPDATE ON ladders FROM gemgate_arena`)
-	h.exec(`REVOKE UPDATE (next_seq) ON ladders FROM gemgate_arena`)
+	h.exec(`REVOKE UPDATE ON ladders FROM facetline_arena`)
+	h.exec(`REVOKE UPDATE (next_seq) ON ladders FROM facetline_arena`)
 	select {
 	case <-over:
 		t.Error("a game ended before its result was stored")
 	case <-time.After(3 * time.Second):
 	}
-	h.exec(`GRANT UPDATE (next_seq) ON ladders TO gemgate_arena`)
+	h.exec(`GRANT UPDATE (next_seq) ON ladders TO facetline_arena`)
 	players.Wait()
 	if n := h.query(`SELECT count(*) FROM games WHERE status = 'finished'`); n != 1 {
 		t.Errorf("%d results", n)

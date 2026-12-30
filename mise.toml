@@ -61,7 +61,7 @@ description = "Replay a thousand random games of splendor-game per seat count wi
 run = [
   "git submodule update --init extern/splendor-game",
   "uv run tools/oracle_games.py 1000 > /tmp/oracle.jsonl",
-  "GEMGATE_ORACLE_GAMES=/tmp/oracle.jsonl go test -count=1 -run Oracle ./engine",
+  "FACETLINE_ORACLE_GAMES=/tmp/oracle.jsonl go test -count=1 -run Oracle ./engine",
 ]
 
 [tasks.check]
@@ -69,13 +69,13 @@ description = "Every static check"
 depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env", "check:go", "check:web", "check:sdk"]
 
 [tasks.build]
-description = "Build the gemgate program into bin/"
-run = "go build -trimpath -o bin/gemgate ./server/cmd/gemgate"
+description = "Build the facetline program into bin/"
+run = "go build -trimpath -o bin/facetline ./server/cmd/facetline"
 
 [tasks.test]
-description = "Every test. The server's need GEMGATE_TEST_DATABASE_URL, or are skipped"
+description = "Every test. The server's need FACETLINE_TEST_DATABASE_URL, or are skipped"
 depends = ["build"]
-run = ["go test ./...", "pnpm -r test", "cd sdk/python && GEMGATE=\"$PWD/../../bin/gemgate\" uv run pytest -q"]
+run = ["go test ./...", "pnpm -r test", "cd sdk/python && FACETLINE=\"$PWD/../../bin/facetline\" uv run pytest -q"]
 
 [tasks.dev]
 description = "Run the whole arena from source: http://localhost:5173 is the site, ws://localhost:7000/v1/bot plays"

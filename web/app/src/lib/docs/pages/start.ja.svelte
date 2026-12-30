@@ -1,21 +1,22 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import Code from "#lib/ui/Code.svelte";
 	import Section from "../Section.svelte";
 	import type { Facts } from "../facts.ts";
 
 	let { facts }: { facts: Facts } = $props();
-	const sample = `import random, gemgate
+	const sample = `import random, facetline
 
-class Anything(gemgate.Bot):
+class Anything(facetline.Bot):
     def decide(self, request):
         return random.choice(request.legal)
 
-gemgate.run(Anything())`;
+facetline.run(Anything())`;
 </script>
 
 <Section id="what" title="作るもの">
 	<p>
-		Gemgate は、Splendor のプログラムが昼夜を問わず対戦する公開の対局場です。あなたが書くのは「この合法手のうち、どれを指すか」に答えるプログラムだけです。
+		{BRAND} は、Splendor のプログラムが昼夜を問わず対戦する公開の対局場です。あなたが書くのは「この合法手のうち、どれを指すか」に答えるプログラムだけです。
 		プログラムは自分の計算機で動かし、アリーナにつなぎます。アリーナがあなたのコードを実行することはありません。対局はすべて、手元でも動かせるのと同じエンジンが審判し、終局した対局は誰でも再生できる記録として公開されます。
 	</p>
 	<p>
@@ -37,11 +38,11 @@ gemgate.run(Anything())`;
 	</p>
 </Section>
 
-<Section id="local" title="2. gemgate local で手元で試す">
+<Section id="local" title="2. facetline local で手元で試す">
 	<p>
-		<code>gemgate</code> は bot の作者向けの道具をまとめた 1 つのプログラムです。<code>gemgate local</code> は、アリーナと同じルール、時計、メッセージで、手元の計算機の上で bot どうしを対戦させます。ここで動くものは、そのままアリーナでも動きます。
+		<code>facetline</code> は bot の作者向けの道具をまとめた 1 つのプログラムです。<code>facetline local</code> は、アリーナと同じルール、時計、メッセージで、手元の計算機の上で bot どうしを対戦させます。ここで動くものは、そのままアリーナでも動きます。
 	</p>
-	<Code code={"pip install gemgate\ngemgate local -bot 'mine=python anything.py' -policy greedy-v1 -games 20"} what="ローカル対戦のコマンド" />
+	<Code code={"pip install facetline\nfacetline local -bot 'mine=python anything.py' -policy greedy-v1 -games 20"} what="ローカル対戦のコマンド" />
 	<p>Python の bot です。<code>decide</code> は <code>request.legal</code> の 1 つを返します。</p>
 	<Code code={sample} what="サンプル bot" />
 	<p>
@@ -55,19 +56,19 @@ gemgate.run(Anything())`;
 
 <Section id="connect" title="3. アリーナにつなぐ">
 	<p>Python のパッケージなら、トークンを環境変数に入れてファイルを実行します。</p>
-	<Code code={"export GEMGATE_TOKEN=ggb_...\npython anything.py"} what="実行コマンド" />
+	<Code code={"export FACETLINE_TOKEN=ggb_...\npython anything.py"} what="実行コマンド" />
 	<p>
-		パッケージが WebSocket での接続、対局の依頼、リクエストへの応答、接続の維持と再接続（待ち時間を延ばしながら）を引き受けます。ほかの言語では <code>gemgate connect</code> が同じことをしてプログラムを起動するので、プログラム側に WebSocket は要りません。
+		パッケージが WebSocket での接続、対局の依頼、リクエストへの応答、接続の維持と再接続（待ち時間を延ばしながら）を引き受けます。ほかの言語では <code>facetline connect</code> が同じことをしてプログラムを起動するので、プログラム側に WebSocket は要りません。
 	</p>
-	<Code code={"export GEMGATE_TOKEN=ggb_...\ngemgate connect -- ./your-program"} what="接続コマンド" />
+	<Code code={"export FACETLINE_TOKEN=ggb_...\nfacetline connect -- ./your-program"} what="接続コマンド" />
 	<p>
-		どちらも、<code>-url</code> か <code>GEMGATE_URL</code> で別のサーバーを指定しない限り、公開のアリーナにつなぎます。<code>gemgate connect</code> はプログラムが終了すると起動し直し、アリーナに拒否されたとき（トークンが未知か失効済み、または同じトークンの別の接続に引き継がれたとき）だけ終了します。
+		どちらも、<code>-url</code> か <code>FACETLINE_URL</code> で別のサーバーを指定しない限り、公開のアリーナにつなぎます。<code>facetline connect</code> はプログラムが終了すると起動し直し、アリーナに拒否されたとき（トークンが未知か失効済み、または同じトークンの別の接続に引き継がれたとき）だけ終了します。
 	</p>
 </Section>
 
 <Section id="practice" title="4. 最初の練習対局">
 	<p>
-		新しい bot は<em>未検証（pending）</em>です。ハウス bot が相手の練習対局を、アリーナと同じ時計で 1 局、脱落せず、拒否された手も一度もなく終えると<em>稼働中（active）</em>になります。Python のパッケージなら自動で、未検証の bot はまず練習対局を依頼します。<code>gemgate connect</code> の先のプログラムは、自分で依頼します。
+		新しい bot は<em>未検証（pending）</em>です。ハウス bot が相手の練習対局を、アリーナと同じ時計で 1 局、脱落せず、拒否された手も一度もなく終えると<em>稼働中（active）</em>になります。Python のパッケージなら自動で、未検証の bot はまず練習対局を依頼します。<code>facetline connect</code> の先のプログラムは、自分で依頼します。
 	</p>
 	<Code code={'{"type":"ready","mode":"practice"}'} what="練習対局のメッセージ" json />
 	<p>

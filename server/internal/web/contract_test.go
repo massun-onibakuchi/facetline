@@ -13,7 +13,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-const contracts = "https://gemgate.test/api/"
+const contracts = "https://facetline.test/api/"
 
 // contract checks answers against api/openapi.yaml.
 type contract struct {

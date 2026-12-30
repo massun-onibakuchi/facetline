@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { BotRef } from "@gemgate/client";
+	import type { BotRef } from "@facetline/client";
 
 	/**
 	 * The picture of a bot: its owner's GitHub avatar. House bots, and those whose avatar is missing or does not

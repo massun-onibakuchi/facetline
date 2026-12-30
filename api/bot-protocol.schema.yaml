@@ -1,6 +1,6 @@
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: https://gemgate.example/schemas/bot-protocol-v1.schema.json
-title: Gemgate bot protocol v1
+$id: https://facetline.example/schemas/bot-protocol-v1.schema.json
+title: Facetline bot protocol v1
 description: |
   Messages between a bot and the arena. Source of truth for the data model: the server's parser,
   the SDK's models, the binary layout (bot-wire.layout.yaml) and the game types of the public
@@ -13,8 +13,8 @@ description: |
   delivered the previous one.
 
   Line transport. The same JSON messages, one per line on standard input and output, for engines
-  that would rather not speak WebSocket: `gemgate connect -- <program>` holds the connection
-  and the token and starts the engine, and `gemgate local` plays such engines against each other.
+  that would rather not speak WebSocket: `facetline connect -- <program>` holds the connection
+  and the token and starts the engine, and `facetline local` plays such engines against each other.
   Nothing in a message says which transport carried it.
 
   Encodings. Every message has a JSON form, sent as a text frame. The four messages of the
@@ -32,7 +32,7 @@ description: |
   `update` carries the events since the previous one, and an event states the change it makes:
   folding the events over the opening position gives every later position without knowing the
   rules. A bot may keep its own state that way, as MJAI bots do, or read the full `observation`
-  that comes with every request and keep none. `gemgate replay -seat 0` prints a finished game's
+  that comes with every request and keep none. `facetline replay -seat 0` prints a finished game's
   record as the game_start, requests and game_end that the seat received, so a log and a live game
   feed a bot the same way.
 
@@ -171,7 +171,7 @@ $defs:
 
   Move:
     description: |
-      The answer to one decision (gemgate-action-v1): a main move to a `main` request, a cleanup
+      The answer to one decision (facetline-action-v1): a main move to a `main` request, a cleanup
       move to a `cleanup` request. A main move may carry the cleanup of its turn, and then all
       of it: `discard` and `noble`, each exactly when it would be asked for after the main
       action.
@@ -276,7 +276,7 @@ $defs:
 
   Observation:
     description: |
-      A position as one seat or the public knows it (gemgate-observation-v1). Every card not
+      A position as one seat or the public knows it (facetline-observation-v1). Every card not
       listed in the market, in `cards` or as a visible reserved card is still unseen.
     type: object
     required: [viewer, turn, turn_cap, to_move, pending, final_round, bank, nobles, market, decks, players]
@@ -497,7 +497,7 @@ $defs:
     required: [type, protocol, server_time, bot, ruleset, colors, time_control, limits, game_ids]
     properties:
       type: {const: hello}
-      protocol: {const: gemgate-bot-v1}
+      protocol: {const: facetline-bot-v1}
       server_time: {type: string, format: date-time}
       bot:
         type: object
@@ -541,19 +541,19 @@ $defs:
         items: {type: integer}
     examples:
       - type: hello
-        protocol: gemgate-bot-v1
+        protocol: facetline-bot-v1
         server_time: '2027-03-01T09:00:00Z'
         bot: {id: 412, name: Jasper, ladder: 2p, status: active, queue_after: null}
         ruleset:
-          id: gemgate-splendor-2p-v1
+          id: facetline-splendor-2p-v1
           seats: 2
-          action_contract: gemgate-action-v1
-          observation_contract: gemgate-observation-v1
-          record_contract: gemgate-record-v1
+          action_contract: facetline-action-v1
+          observation_contract: facetline-observation-v1
+          record_contract: facetline-record-v1
           turn_cap: 160
           catalog:
             sha256: b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9
-            url: https://data.gemgate.example/catalogs/b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9.json
+            url: https://data.facetline.example/catalogs/b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9.json
         colors: [white, blue, green, red, black, gold]
         time_control: {initial_ms: 120000, increment_ms: 3000}
         limits: {concurrent_games: 1, message_bytes: 16384, messages_per_second: 20, ready_check_ms: 3000, disconnect_grace_ms: 30000, violations: 3, report_bytes: 4096, report_game_bytes: 65536, ranked_games_per_day: 300}
@@ -595,7 +595,7 @@ $defs:
         mode: ranked
         seat: 1
         seats: 2
-        ruleset: gemgate-splendor-2p-v1
+        ruleset: facetline-splendor-2p-v1
         time_control: {initial_ms: 120000, increment_ms: 3000}
         resumed: false
         observation:
@@ -854,8 +854,8 @@ $defs:
           - {seat: 0, bot: {id: 412, name: Jasper}, owner: {id: 31, login: jasper-dev}, quick: {before: 1712.4, after: 1717.2}}
           - {seat: 1, bot: {id: 498, name: Opal}, owner: {id: 77, login: opal-labs}, quick: {before: 1698.0, after: 1693.1}}
         urls:
-          game: https://gemgate.example/games/857
-          record: https://data.gemgate.example/records/857.json
+          game: https://facetline.example/games/857
+          record: https://data.facetline.example/records/857.json
 
   Notice:
     description: |

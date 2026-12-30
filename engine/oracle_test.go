@@ -55,9 +55,9 @@ func text(v any) string {
 // TestOracle replays games played by splendor-game, the independent C++ engine. `mise run
 // check:engine` writes them to the file the environment names.
 func TestOracle(t *testing.T) {
-	path := os.Getenv("GEMGATE_ORACLE_GAMES")
+	path := os.Getenv("FACETLINE_ORACLE_GAMES")
 	if path == "" {
-		t.Skip("GEMGATE_ORACLE_GAMES is not set; run `mise run check:engine`")
+		t.Skip("FACETLINE_ORACLE_GAMES is not set; run `mise run check:engine`")
 	}
 	file, err := os.Open(path)
 	if err != nil {

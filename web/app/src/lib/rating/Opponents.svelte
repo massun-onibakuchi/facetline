@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { GameSeat } from "@gemgate/client";
+	import type { GameSeat } from "@facetline/client";
 	import Emblem from "#lib/ui/Emblem.svelte";
 
 	/** The other bots of a finished game, each linking to its page. */

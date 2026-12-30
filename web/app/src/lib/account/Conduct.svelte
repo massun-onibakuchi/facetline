@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Conduct } from "@gemgate/client";
+	import type { Conduct } from "@facetline/client";
 	import { page } from "$app/state";
 	import { integer } from "#lib/format.ts";
 	import { words } from "#lib/text.ts";

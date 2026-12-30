@@ -31,7 +31,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 30
     env:
-      GEMGATE_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+      FACETLINE_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v3
@@ -54,7 +54,7 @@ jobs:
       - uses: jdx/mise-action@v3
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r test
-      - run: pnpm --filter @gemgate/app build
+      - run: pnpm --filter @facetline/app build
       - run: node tools/check_budget.mjs
 
   sdk:
@@ -68,12 +68,12 @@ jobs:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v3
         with: {install_args: go uv}
-      - run: go build -o bin/ ./server/cmd/gemgate
+      - run: go build -o bin/ ./server/cmd/facetline
       - run: uv run --python ${{ matrix.python }} pytest -q
         working-directory: sdk/python
         shell: bash
         env:
-          GEMGATE: ${{ github.workspace }}/bin/gemgate
+          FACETLINE: ${{ github.workspace }}/bin/facetline
 
   images:
     runs-on: ubuntu-24.04

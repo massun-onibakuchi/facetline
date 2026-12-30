@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { page } from "$app/state";
 	import LineChart, { type Line, type Point } from "#lib/charts/LineChart.svelte";
 	import { integer, percent } from "#lib/format.ts";
@@ -77,7 +78,7 @@
 </script>
 
 <svelte:head>
-	<title>{bot.name} · {text.now.title} · Gemgate</title>
+	<title>{bot.name} · {text.now.title} · {BRAND}</title>
 </svelte:head>
 
 <div class="overview">

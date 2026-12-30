@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import type { Catalog, ReplayBundle } from "@gemgate/client";
+import type { Catalog, ReplayBundle } from "@facetline/client";
 import { boardOf } from "./board.ts";
 import { planEnd, planStep } from "./plan.ts";
 

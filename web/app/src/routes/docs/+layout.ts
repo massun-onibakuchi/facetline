@@ -1,4 +1,4 @@
-import { read } from "@gemgate/client";
+import { read } from "@facetline/client";
 import { facts } from "#lib/docs/facts.ts";
 import type { LayoutLoad } from "./$types";
 

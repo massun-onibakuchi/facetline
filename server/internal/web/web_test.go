@@ -114,7 +114,7 @@ func build(t *testing.T) *town {
 	town.origin = town.web.URL
 	t.Cleanup(town.web.Close)
 
-	a, err := arena.New(ctx, arena.Config{DB: arenaDB, JournalDir: t.TempDir(), PublicURL: town.origin, DataURL: "https://data.gemgate.test", Registry: prometheus.NewRegistry()})
+	a, err := arena.New(ctx, arena.Config{DB: arenaDB, JournalDir: t.TempDir(), PublicURL: town.origin, DataURL: "https://data.facetline.test", Registry: prometheus.NewRegistry()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,13 +128,13 @@ func build(t *testing.T) *town {
 	t.Cleanup(func() { events.CloseClientConnections(); events.Close() })
 
 	server = web.New(web.Config{
-		DB: webDB, FeedURL: events.URL, PublicURL: town.origin, DataURL: "https://data.gemgate.test", Region: "ap-northeast-1", Build: "test", Proxied: true,
+		DB: webDB, FeedURL: events.URL, PublicURL: town.origin, DataURL: "https://data.facetline.test", Region: "ap-northeast-1", Build: "test", Proxied: true,
 		Private:    &objects.Bucket{Endpoint: "https://private.test", Name: "private", Region: "auto", KeyID: "k", SecretKey: "s"},
 		SessionKey: []byte("session"), AccountKey: []byte("account"), WebhookLock: &[32]byte{9},
 		GitHub: web.GitHub{ClientID: "id", ClientSecret: "secret", SiteURL: town.github.URL, APIURL: town.github.URL}, Registry: prometheus.NewRegistry(),
 	})
 	all.Go(func() { server.Run(ctx) })
-	worker := jobs.New(jobs.Config{DB: jobsDB, Public: town.files, Private: town.files, DataURL: "https://data.gemgate.test", WebhookKey: &[32]byte{1}, HeavyWorkers: 2, Registry: prometheus.NewRegistry()})
+	worker := jobs.New(jobs.Config{DB: jobsDB, Public: town.files, Private: town.files, DataURL: "https://data.facetline.test", WebhookKey: &[32]byte{1}, HeavyWorkers: 2, Registry: prometheus.NewRegistry()})
 	all.Go(func() {
 		if err := worker.Run(ctx); err != nil {
 			t.Error(err)
@@ -221,7 +221,7 @@ func (p *person) call(town *town, method, template, path string, body any, want 
 	r.Header.Set("CF-Connecting-IP", fmt.Sprintf("192.0.2.%d", rand.IntN(250))) // nobody asks too often
 	if p != nil {
 		r.AddCookie(p.session)
-		r.Header.Set("X-Gemgate-CSRF", "1")
+		r.Header.Set("X-Facetline-CSRF", "1")
 		r.Header.Set("Origin", town.origin)
 	}
 	answer, err := http.DefaultTransport.RoundTrip(r)
@@ -425,7 +425,7 @@ func TestLifeOfABot(t *testing.T) {
 	r, _ := http.NewRequest("DELETE", town.origin+"/v1/me", nil)
 	r.AddCookie(ann.session)
 	r.Header.Set("Origin", "https://evil.test")
-	r.Header.Set("X-Gemgate-CSRF", "1")
+	r.Header.Set("X-Facetline-CSRF", "1")
 	if answer, err := http.DefaultClient.Do(r); err != nil || answer.StatusCode != 403 {
 		t.Errorf("a foreign page deleted the account: %v", answer)
 	}

@@ -1,4 +1,4 @@
-import type { GameEvent, Step } from "@gemgate/client";
+import type { GameEvent, Step } from "@facetline/client";
 import { type Board, boardOf, cloneBoard, sameBoard } from "./board.ts";
 
 export type Spot = { at: "market"; slot: number } | { at: "deck"; tier: number } | { at: "seat"; seat: number };

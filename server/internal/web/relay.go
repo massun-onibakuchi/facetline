@@ -68,9 +68,9 @@ const (
 func newRelay(s *Server) *relay {
 	r := &relay{
 		server: s, live: map[int64]*watched{}, arena: newAudience(), perIP: map[string]int{},
-		refused: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "gemgate_streams_refused_total", Help: "Streams refused for lack of room."}, []string{"limit"}),
+		refused: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "facetline_streams_refused_total", Help: "Streams refused for lack of room."}, []string{"limit"}),
 	}
-	s.Registry.MustRegister(r.refused, prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "gemgate_streams", Help: "Open streams of spectators."}, func() float64 {
+	s.Registry.MustRegister(r.refused, prometheus.NewGaugeFunc(prometheus.GaugeOpts{Name: "facetline_streams", Help: "Open streams of spectators."}, func() float64 {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		return float64(r.streams)

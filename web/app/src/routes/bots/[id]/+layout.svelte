@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import type { Snippet } from "svelte";
 	import { afterNavigate } from "$app/navigation";
 	import { page } from "$app/state";
@@ -14,7 +15,7 @@
 	import Switch from "#lib/ui/Switch.svelte";
 	import When from "#lib/ui/When.svelte";
 
-	let { data, children }: { data: { profile: import("@gemgate/client").BotProfile }; children: Snippet } = $props();
+	let { data, children }: { data: { profile: import("@facetline/client").BotProfile }; children: Snippet } = $props();
 
 	const text = words(
 		{
@@ -24,7 +25,7 @@
 			house: "House bot", houseWhy: "No rank", provisional: "Provisional", unlisted: "Unlisted", suspended: "Suspended", review: "Held for review",
 			status: { pending: "Not yet active", active: "Active", paused: "Paused", revalidate: "Awaiting re-validation", suspended: "Suspended", retired: "Retired" },
 			sanction: "Sanction in force", sanctionEnds: "until", 
-			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `${name} by @${owner} on the ${ladder} ladder of Gemgate${rating}${rank}.`,
+			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `${name} by @${owner} on the ${ladder} ladder of ${BRAND}${rating}${rank}.`,
 		},
 		{
 			back: "順位表", names: "名前の履歴", until: "まで", tabs: "botのページ", overview: "概要", activity: "アクティビティ", statistics: "統計", history: "対戦履歴",
@@ -33,7 +34,7 @@
 			house: "ハウスbot", houseWhy: "順位なし", provisional: "暫定", unlisted: "掲載なし", suspended: "停止中", review: "確認中",
 			status: { pending: "稼働前", active: "稼働中", paused: "休止中", revalidate: "再検証待ち", suspended: "停止中", retired: "引退済み" },
 			sanction: "処分中", sanctionEnds: "まで", 
-			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `Gemgateの${ladder}ラダーの${name}（@${owner}）${rating}${rank}。`,
+			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `${BRAND}の${ladder}ラダーの${name}（@${owner}）${rating}${rank}。`,
 		},
 	);
 	const lang = $derived(page.data.lang);
@@ -80,7 +81,7 @@
 
 <svelte:head>
 	<meta name="description" content={description} />
-	<meta property="og:title" content="{bot.name} · {ladder} · Gemgate" />
+	<meta property="og:title" content="{bot.name} · {ladder} · {BRAND}" />
 	<meta property="og:description" content={description} />
 	<meta property="og:type" content="profile" />
 </svelte:head>

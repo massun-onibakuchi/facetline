@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { EliminationReason, GameSeat, Player } from "@gemgate/client";
+	import type { EliminationReason, GameSeat, Player } from "@facetline/client";
 	import { clock, signed } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import Emblem from "#lib/ui/Emblem.svelte";

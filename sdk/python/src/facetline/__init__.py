@@ -1,14 +1,14 @@
-"""Play Splendor at the Gemgate arena.
+"""Play Splendor at the Facetline arena.
 
-    import random, gemgate
+    import random, facetline
 
-    class Anything(gemgate.Bot):
+    class Anything(facetline.Bot):
         def decide(self, request):
             return random.choice(request.legal)
 
-    gemgate.run(Anything())          # with the bot's token in GEMGATE_TOKEN
+    facetline.run(Anything())          # with the bot's token in FACETLINE_TOKEN
 
-The same file plays on your own machine: gemgate local -bot 'mine=python anything.py' -policy greedy-v1
+The same file plays on your own machine: facetline local -bot 'mine=python anything.py' -policy greedy-v1
 """
 
 from typing import TYPE_CHECKING, Any

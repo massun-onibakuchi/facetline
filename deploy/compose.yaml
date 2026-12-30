@@ -1,4 +1,4 @@
-# One Gemgate host: every role as its own container, so that a role can move to another host by
+# One Facetline host: every role as its own container, so that a role can move to another host by
 # moving its service and pointing its connection settings at the right place.
 # docs/specs/infrastructure.md explains the topology, the edge in front of it and how it scales.
 #
@@ -12,13 +12,13 @@
 # object-store key with another, and house bots hold nothing but their connection key. A role
 # joins only the networks of the roles it talks to: house bots reach the arena and nothing else,
 # the tunnel reaches web and nothing else, and the edge never sees the database.
-name: gemgate
+name: facetline
 
-x-gemgate: &gemgate
-  image: ${GEMGATE_IMAGE}:${GEMGATE_VERSION}
+x-facetline: &facetline
+  image: ${FACETLINE_IMAGE}:${FACETLINE_VERSION}
   build:
     context: ..
-    dockerfile: deploy/gemgate/Dockerfile
+    dockerfile: deploy/facetline/Dockerfile
   restart: unless-stopped
   read_only: true
   cap_drop: [ALL]
@@ -33,7 +33,7 @@ services:
     image: docker.io/library/caddy:2.11
     restart: unless-stopped
     environment:
-      GEMGATE_DOMAIN: ${GEMGATE_DOMAIN}
+      FACETLINE_DOMAIN: ${FACETLINE_DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL}
     ports:
       - 80:80
@@ -59,30 +59,30 @@ services:
   # Bot gateway, matchmaking, referees and the result log. The journal volume lets a restarted
   # arena restore every game in progress. Highest CPU weight: nothing may delay a bot's clock.
   arena:
-    <<: *gemgate
+    <<: *facetline
     # House bots have an entrance of their own, which refuses other tokens, as the public one refuses theirs.
-    command: [arena, --listen, ':7000', --live-listen, ':7001', --house-listen, ':7002', --proxied, --journal, /var/lib/gemgate/journal,
-      --public-url, 'https://${GEMGATE_DOMAIN}', --data-url, 'https://data.${GEMGATE_DOMAIN}']
+    command: [arena, --listen, ':7000', --live-listen, ':7001', --house-listen, ':7002', --proxied, --journal, /var/lib/facetline/journal,
+      --public-url, 'https://${FACETLINE_DOMAIN}', --data-url, 'https://data.${FACETLINE_DOMAIN}']
     environment:
-      DATABASE_URL: postgres://gemgate_arena:${ARENA_DB_PASSWORD}@postgres:5432/gemgate
+      DATABASE_URL: postgres://facetline_arena:${ARENA_DB_PASSWORD}@postgres:5432/facetline
     depends_on:
       postgres:
         condition: service_healthy
     volumes:
-      - journal:/var/lib/gemgate/journal
+      - journal:/var/lib/facetline/journal
     networks: [play, house, data]
     stop_grace_period: 20s
     cpu_shares: 4096
     mem_limit: 768m
 
   web:
-    <<: *gemgate
+    <<: *facetline
     # Listens only on the address it has in the api network, which it shares with the tunnel alone.
     # The client address in Cloudflare's headers is trusted for that reason.
     command: [web, --listen, 'web-public:8080', --proxied, --arena-live-url, 'http://arena:7001', --region, ap-northeast-1,
-      --public-url, 'https://${GEMGATE_DOMAIN}', --data-url, 'https://data.${GEMGATE_DOMAIN}']
+      --public-url, 'https://${FACETLINE_DOMAIN}', --data-url, 'https://data.${FACETLINE_DOMAIN}']
     environment:
-      DATABASE_URL: postgres://gemgate_web:${WEB_DB_PASSWORD}@postgres:5432/gemgate
+      DATABASE_URL: postgres://facetline_web:${WEB_DB_PASSWORD}@postgres:5432/facetline
       # Staff requests must carry a token of this Cloudflare Access application.
       ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN}
       ACCESS_AUDIENCE: ${ACCESS_AUDIENCE}
@@ -110,11 +110,11 @@ services:
   # Publishing, rating runs, statistics, archives, notifications. Capped so that a bootstrap
   # never competes with the arena.
   jobs:
-    <<: *gemgate
+    <<: *facetline
     # Rating runs use this many cores, which also bounds what they ask of PostgreSQL.
-    command: [jobs, --workers, '2', --data-url, 'https://data.${GEMGATE_DOMAIN}']
+    command: [jobs, --workers, '2', --data-url, 'https://data.${FACETLINE_DOMAIN}']
     environment:
-      DATABASE_URL: postgres://gemgate_jobs:${JOBS_DB_PASSWORD}@postgres:5432/gemgate
+      DATABASE_URL: postgres://facetline_jobs:${JOBS_DB_PASSWORD}@postgres:5432/facetline
       WEBHOOK_PRIVATE_KEY: ${WEBHOOK_PRIVATE_KEY}
       OBJECTS_ENDPOINT: ${OBJECTS_ENDPOINT}
       OBJECTS_REGION: ${OBJECTS_REGION}
@@ -135,7 +135,7 @@ services:
 
   # The operators' own bots: seven fixed policies on every ladder, one of which is the origin of the ratings.
   housebots:
-    <<: *gemgate
+    <<: *facetline
     command: [housebots, --url, 'ws://arena:7002/v1/bot', --workers, '2']
     environment:
       HOUSEBOTS_KEY: ${HOUSEBOTS_KEY}
@@ -147,13 +147,13 @@ services:
 
   # What operators run by hand: keys, migrate, init, house-bot, grant-role, import-records.
   admin:
-    <<: *gemgate
+    <<: *facetline
     profiles: [admin]
     restart: "no"
     logging: {driver: none} # it prints keys, which are for the terminal and not for the journal
-    entrypoint: [/gemgate, admin]
+    entrypoint: [/facetline, admin]
     environment:
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/gemgate
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/facetline
       ARENA_DB_PASSWORD: ${ARENA_DB_PASSWORD}
       WEB_DB_PASSWORD: ${WEB_DB_PASSWORD}
       JOBS_DB_PASSWORD: ${JOBS_DB_PASSWORD}
@@ -200,9 +200,9 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: gemgate
+      POSTGRES_DB: facetline
       # Continuous archive to a bucket outside this host. Backups run from the timers in deploy/host.
-      PGBACKREST_STANZA: gemgate
+      PGBACKREST_STANZA: facetline
       PGBACKREST_PG1_PATH: /var/lib/postgresql/19/docker
       PGBACKREST_REPO1_TYPE: s3
       PGBACKREST_REPO1_PATH: /postgres
@@ -241,7 +241,7 @@ services:
     volumes:
       - postgres:/var/lib/postgresql
     healthcheck:
-      test: [CMD-SHELL, pg_isready --username postgres --dbname gemgate]
+      test: [CMD-SHELL, pg_isready --username postgres --dbname facetline]
       interval: 5s
       timeout: 3s
       retries: 20

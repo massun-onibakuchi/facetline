@@ -22,14 +22,14 @@ import (
 	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
 )
 
-const localUsage = `Usage: gemgate local [flags]
+const localUsage = `Usage: facetline local [flags]
 
 Plays a series of games between bots, with the arena's rules, clocks and protocol. A round of as
 many games as there are seats uses the same cards, with every player in every seat.
 
-  gemgate local -bot 'mine=python bot.py' -policy greedy-v1 -games 200
-  gemgate local -bot 'new=./bot' -bot 'old="./my bots/old" --depth 4' -at-once 8
-  gemgate local -remote mine -policy uniform-v1       then connect with the token "mine"
+  facetline local -bot 'mine=python bot.py' -policy greedy-v1 -games 200
+  facetline local -bot 'new=./bot' -bot 'old="./my bots/old" --depth 4' -at-once 8
+  facetline local -remote mine -policy uniform-v1       then connect with the token "mine"
 
 Flags:
 `

@@ -1,4 +1,4 @@
-import { type Game, Problem, read } from "@gemgate/client";
+import { type Game, Problem, read } from "@facetline/client";
 
 const DAY = 86_400_000;
 

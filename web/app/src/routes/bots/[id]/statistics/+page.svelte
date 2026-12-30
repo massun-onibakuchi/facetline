@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import { page } from "$app/state";
 	import Bars, { type Bar } from "#lib/charts/Bars.svelte";
 	import { decimal, integer, percent } from "#lib/format.ts";
@@ -106,7 +107,7 @@
 </script>
 
 <svelte:head>
-	<title>{bot.name} · {text.now.title} · Gemgate</title>
+	<title>{bot.name} · {text.now.title} · {BRAND}</title>
 </svelte:head>
 
 <section class="stats" aria-labelledby="results">

@@ -1,4 +1,5 @@
-import { Problem } from "@gemgate/client";
+import { BRAND } from "#lib/brand.ts";
+import { Problem } from "@facetline/client";
 import { words } from "#lib/text.ts";
 
 const text = words(
@@ -7,7 +8,7 @@ const text = words(
       signed_out: "You are signed out. Sign in again.",
       forbidden: "This is not for you.",
       banned: "This account is banned for good.",
-      cross_site: "The request did not come from Gemgate's own pages. Reload the page.",
+      cross_site: `The request did not come from ${BRAND}'s own pages. Reload the page.`,
       edge_sign_in: "Staff tools need the sign-in of the edge first.",
       rate_limited: "Too many requests. Wait a moment.",
       terms_required: "Accept the current terms first.",
@@ -45,7 +46,7 @@ const text = words(
       signed_out: "サインアウトされています。もう一度サインインしてください。",
       forbidden: "この操作は許可されていません。",
       banned: "このアカウントは永久停止されています。",
-      cross_site: "Gemgate のページ以外からの要求です。ページを読み込み直してください。",
+      cross_site: `${BRAND} のページ以外からの要求です。ページを読み込み直してください。`,
       edge_sign_in: "運営ツールを使うには、先にエッジのサインインが必要です。",
       rate_limited: "要求が多すぎます。少し待ってください。",
       terms_required: "先に現在の規約に同意してください。",

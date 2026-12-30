@@ -1,4 +1,4 @@
-import type { Game } from "@gemgate/client";
+import type { Game } from "@facetline/client";
 
 export type Status = "all" | "live" | "finished";
 export type Seats = 2 | 3 | 4;
@@ -31,7 +31,7 @@ export function address({ chosen, seats, q }: Pick<Filter, "chosen" | "seats" | 
   if (chosen !== "all") search.set("status", chosen);
   if (seats) search.set("seats", String(seats));
   if (q) search.set("q", q);
-  return search.size ? `/?${search}` : "/";
+  return search.size ? `/arena?${search}` : "/arena";
 }
 
 export function query(filter: Filter): { status?: "live" | "finished"; seats?: Seats; q?: string } {

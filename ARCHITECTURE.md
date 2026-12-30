@@ -1,12 +1,12 @@
 ---
-title: Gemgate Architecture
-description: Gemgate のシステム設計。Go 製の対局エンジン、bot 向けの行動モデル、プロセス構成、データの流れ、レーティング、観戦配信、アクセス制御とコスト制御、フロントエンド、フェーズ対応、PRD からの変更点。
+title: Facetline Architecture
+description: Facetline のシステム設計。Go 製の対局エンジン、bot 向けの行動モデル、プロセス構成、データの流れ、レーティング、観戦配信、アクセス制御とコスト制御、フロントエンド、フェーズ対応、PRD からの変更点。
 date: 2026-12-29
 status: active
 tags: [architecture]
 ---
 
-# Gemgate Architecture
+# Facetline Architecture
 
 [CONCEPT.md](CONCEPT.md) を満たすシステムの設計。プロダクトの規則（誰が何をでき、何が表示されるか）は [PRD.md](PRD.md)、画面の見た目と操作は [DESIGN.md](DESIGN.md) が決める。本書は、それをどう作るかを決める。技術的な方式について PRD と本書が食い違うときは本書を正とし、食い違う箇所は [15 章](#15-prd-からの変更点) に挙げる。
 
@@ -54,7 +54,7 @@ flowchart LR
 
 | # | 決定 | 理由 | 採らなかった案 |
 | --- | --- | --- | --- |
-| D1 | 対局エンジンは Go で書き、本リポジトリの `engine/` に置く。ルール、合法手、時計、脱落、終局、順位、記録、観測はこれだけが決める | サーバー全体が cgo なしの 1 バイナリになる。同じバイナリが開発者の手元でそのまま審判になる（`gemgate local`）。ルールの版を Go のパッケージとして並べられ、古い記録を現行のバイナリで再生できる。Splendor の基本ルールは小さく、判定の計算量は問題にならない | splendor-game（C++）を cgo でリンクする。C ABI も Go 束縛もなく、作るものの量は変わらない |
+| D1 | 対局エンジンは Go で書き、本リポジトリの `engine/` に置く。ルール、合法手、時計、脱落、終局、順位、記録、観測はこれだけが決める | サーバー全体が cgo なしの 1 バイナリになる。同じバイナリが開発者の手元でそのまま審判になる（`facetline local`）。ルールの版を Go のパッケージとして並べられ、古い記録を現行のバイナリで再生できる。Splendor の基本ルールは小さく、判定の計算量は問題にならない | splendor-game（C++）を cgo でリンクする。C ABI も Go 束縛もなく、作るものの量は変わらない |
 | D2 | 判断は `main`（手番の開始）と `cleanup`（主行動と公開の後）の二段。取得は純増減、購入は支払いつき。手の書き方は一つで、`cleanup` を主行動に付けて先に出すかどうかだけを bot が選べる（3 章） | 段の境目が、ルールが新しい情報を見せる場所と一致する。同じ局面に至る取り方と返し方が一つの手になるので、記録、合法手の一覧、エンジンどうしの突き合わせが値として一致する。どのカードが出ても選択が変わらない bot は、`cleanup` を先に出して 1 往復で済ませられる。splendor-game の staged action と一対一に対応する | 手番全体を必ず 1 通で運ばせる。公開を見る前に返却を決めさせることになる。取得と返却を別々に運ぶ。同じ結果に複数の書き方ができる。支払いをサーバーが決める。規則が与える選択を bot から取り上げる |
 | D3 | 記録はシャッフルの結果（山札の並びと貴族）を持つ。seed の導出規則を契約にしない | どの言語のエンジンでも、乱数の実装なしに記録を再生できる。山札は対局前に決まり、終局まで arena の外に出ない | seed と導出規則を公開する。再生する側が同じ乱数列を実装しなければならない |
 | D4 | arena は対局の状態が変わるたびにローカルのジャーナルへ 1 行を書き足し、再起動時に全対局を復元して続ける | デプロイと異常終了で対局を失わない。30 分待つドレインも、二つの版を並べて動かす仕組みも要らない。失うのはホストごと消えたときだけ。書く量は対局の長さに比例する。128 判断の対局に毎回 4 KB のレポートが付く場合、追記は 1 局 0.5 MB で最長 0.05 ms、全体を毎回書き直して rename すると 34 MB で最長 83 ms だった（ext4、NVMe、Go での実測） | ドレインだけで入れ替える。1 台構成では新旧のプロセスを並走させる経路の切り替えが別途要り、異常終了には効かない。状態の全体を毎回書き直す。遅れの目標（20 ms）をディスクの都合で外す |
@@ -76,7 +76,7 @@ flowchart LR
 
 ## 3. ルールと行動モデル
 
-Gemgate のルール契約は `gemgate-splendor-{2,3,4}p-v1` で、Splendor 基本ルールに次の確定事項を足したものである。ルールの版は `rulesets` の行で、挙動が変わるときは新しい ID を起こす。
+Facetline のルール契約は `facetline-splendor-{2,3,4}p-v1` で、Splendor 基本ルールに次の確定事項を足したものである。ルールの版は `rulesets` の行で、挙動が変わるときは新しい ID を起こす。
 
 | # | 確定事項 |
 | --- | --- |
@@ -128,24 +128,24 @@ Gemgate のルール契約は `gemgate-splendor-{2,3,4}p-v1` で、Splendor 基�
 - サーバーは Move を検査してから適用する。不正なら何も変えない。
 - 1 手番は 1 往復で、`cleanup` を公開の後に出すときだけ 2 往復になる。
 - 場のカードは枠の番号（0–11、段が上位）、自分の予約は予約順の並びの添字で指す。個数の配列は `[white, blue, green, red, black, gold]` の順で、観測の配列と同じ形にする。
-- 観測（`gemgate-observation-v1`）は、銀行、場、山札の残り枚数、各席の宝石・ボーナス・威信点・購入カード・貴族・予約を持つ。伏せた予約は、本人の観測でだけカード ID が入る。未知のカードの集合は「どこにも見えていないカード」として導けるので送らない。カードと貴族の ID はカタログのもので、自前のエンジンを持つ bot はカードの属性（段、色、点、代金）で自分の番号に対応づける。
+- 観測（`facetline-observation-v1`）は、銀行、場、山札の残り枚数、各席の宝石・ボーナス・威信点・購入カード・貴族・予約を持つ。伏せた予約は、本人の観測でだけカード ID が入る。未知のカードの集合は「どこにも見えていないカード」として導けるので送らない。カードと貴族の ID はカタログのもので、自前のエンジンを持つ bot はカードの属性（段、色、点、代金）で自分の番号に対応づける。
 
 ### 3.2 段階の切り方が違う bot の統合
 
 自前のエンジンを持つ bot は、手番を自分の段階で探索・推論し、`main` と `cleanup` の二つの手に畳んで出す。畳むのに要るのは足し算と引き算だけで、ルールの知識は要らない。
 
-| 方式 | その bot の段階 | Gemgate への写し方 |
+| 方式 | その bot の段階 | Facetline への写し方 |
 | --- | --- | --- |
 | sml（splendor-game の staged action） | MAIN（取得は純増減、購入は支払いごと）→ 公開 → CLEANUP（返却と貴族を同時に） | 判断も手も一対一に対応する。写すのは枠の番号と ID だけ |
 | [SplendoRust](https://github.com/paytonjjones/splendorust) | Main → Payment → Return（超過分をまとめて）→ Noble。場は枠の番号、予約は詰めた添字 | Main と Payment を `buy` と `pay` にまとめる。取得は Return を引いて純増減にする。予約の Return と Noble は `cleanup` として出す。枠と添字はそのまま使える |
 | [AhinLendor](https://ahinlendor.ahinarena.com/about) | 69 通りの方策。返却は 1 個ずつの別段階、支払いは自動 | 返却を手元で積み上げて純増減にする。支払いは自分で決めて付ける |
 | 手番全体を 1 手とする方式 | 1 段階 | `cleanup` を主行動に付けて 1 通で出す |
 
-ルールの違いは写し方では埋まらないので、参加する側が合わせる。3 章の R1–R10 は SplendoRust の基本ルールの選択（返却は今取った宝石も可、持っている色の代わりに金を払える、貴族は 1 手番に 1 人）と一致する。違うのは打つ手がないときで、Gemgate はサーバーがパスを進める。
+ルールの違いは写し方では埋まらないので、参加する側が合わせる。3 章の R1–R10 は SplendoRust の基本ルールの選択（返却は今取った宝石も可、持っている色の代わりに金を払える、貴族は 1 手番に 1 人）と一致する。違うのは打つ手がないときで、Facetline はサーバーがパスを進める。
 
 ### 3.3 splendor-game との関係
 
-Gemgate の判断と合法手は、splendor-game の staged action（`splendor-staged-action-v1`）の判断と選択肢に一対一で対応する。違うのは表現だけである。`cleanup` を付けた主行動は、二つの選択を続けて選ぶことに当たる。splendor-game は本番の経路に入らない。
+Facetline の判断と合法手は、splendor-game の staged action（`splendor-staged-action-v1`）の判断と選択肢に一対一で対応する。違うのは表現だけである。`cleanup` を付けた主行動は、二つの選択を続けて選ぶことに当たる。splendor-game は本番の経路に入らない。
 
 - **差分試験の基準。** `engine/` の試験は、同じ局面から両方のエンジンが出す合法手の一覧と、同じ手の次の局面を比べる。CI でだけ `extern/splendor-game` をビルドする。
 
@@ -164,11 +164,11 @@ Gemgate の判断と合法手は、splendor-game の staged action（`splendor-s
 | `Event` | 公開の事象。bot、観戦、再生束が同じ値を使う |
 | `Referee` | 1 対局。`State` に時計、判断番号、脱落、記録を足したもの。`Act`、時間切れの判定、`Forfeit`、`End`、順位（`Result`）。拒否は何も変えない |
 | `Clock` | Fischer 時計。席に判断のある手番で、最初の判断が開くときに 1 回だけ加算し、同じ手番の判断は一つの持ち時間で計る。サーバーが自動で進める手番は時間を使わず、加算もしない。時計は判断が開いた時点から、接続の有無に関係なく進む |
-| `Record` | `gemgate-record-v1`。`Restore(record)` は記録を先頭から再生し、合法性、時間、結果がすべて一致したものだけを受け入れる |
+| `Record` | `facetline-record-v1`。`Restore(record)` は記録を先頭から再生し、合法性、時間、結果がすべて一致したものだけを受け入れる |
 
 `State` の操作は四つに絞る。`Legal(buf []Move) []Move`（合法手を決まった順に並べる）、`Check(Move) bool`（今の局面で合法か）、`Apply(Move)`（検査を通った手を適用する）、`Observe`。どれもヒープを確保しない。
 
-性能の予算は「判定 1 回と観測 1 件の生成を合わせて 1 µs 以内、確保なし」とし、`engine/` のベンチマークで守る。固定長の値だけで局面を持つ作りが届く水準の参考として、SplendoRust は同じ作りで 1 ワーカー毎秒 8.6 万局の無作為対局を報告している。Gemgate の engine の実測は、判定と観測を合わせて 1 判断 222 ns、確保なし（Ryzen 9900X の 1 コア）。
+性能の予算は「判定 1 回と観測 1 件の生成を合わせて 1 µs 以内、確保なし」とし、`engine/` のベンチマークで守る。固定長の値だけで局面を持つ作りが届く水準の参考として、SplendoRust は同じ作りで 1 ワーカー毎秒 8.6 万局の無作為対局を報告している。Facetline の engine の実測は、判定と観測を合わせて 1 判断 222 ns、確保なし（Ryzen 9900X の 1 コア）。
 
 外から来る手は境界で `Move` 値に解釈し、解釈できないものは `malformed` として拒否する。`Referee` は生の JSON もバイト列も見ない。
 
@@ -228,7 +228,7 @@ PostgreSQL を待ち行列にするワーカー。ジョブの投入は、原因
 
 ### 4.5 housebots
 
-`gemgate housebots` は、`engine` の上に書いた固定の方策を動かす。ラダーと方策ごとに bot を 1 つ登録し、1 本の接続で複数の対局を同時に進める。arena にはハウス bot 専用の待ち受けからつなぐ。公開の入口はハウス bot のトークンを、専用の入口は一般の bot のトークンを断る。トークンは一つの鍵（`HOUSEBOTS_KEY`）と方策とラダーから導くので、一覧を配らない。
+`facetline housebots` は、`engine` の上に書いた固定の方策を動かす。ラダーと方策ごとに bot を 1 つ登録し、1 本の接続で複数の対局を同時に進める。arena にはハウス bot 専用の待ち受けからつなぐ。公開の入口はハウス bot のトークンを、専用の入口は一般の bot のトークンを断る。トークンは一つの鍵（`HOUSEBOTS_KEY`）と方策とラダーから導くので、一覧を配らない。
 
 | 段 | 名前 | 方策 | 一つ下の段との差（2P、3P、4P） |
 | --- | --- | --- | --- |
@@ -243,7 +243,7 @@ PostgreSQL を待ち行列にするワーカー。ジョブの投入は、原因
 - 差は自己対局で測った点差で、段ごとに 600–4,000 局である。どのラダーでも隣の段は 400 点以内に収まる。
 - 方策は変えない。違う手を指すようにする変更は、新しい ID の別の bot になる。`server/internal/house` の試験が、方策ごとの棋譜の指紋を固定する。
 - 強さが負荷で変わらないよう、探索は時間ではなく回数で区切る。
-- 上に段を足すときは、`gemgate admin house-bot` で登録し、SDK の `BatchBot` で同じ待ち受けにつなぐ。ほかの段は動かさなくてよい（PRD [RAT-15]）。
+- 上に段を足すときは、`facetline admin house-bot` で登録し、SDK の `BatchBot` で同じ待ち受けにつなぐ。ほかの段は動かさなくてよい（PRD [RAT-15]）。
 
 ### 4.6 Web アプリ
 
@@ -258,10 +258,10 @@ DESIGN.md の YAML（色、文字、余白）をビルド時に CSS 変数へ変
 
 ### 4.7 SDK と手元の審判
 
-- `gemgate`（PyPI、MIT、純 Python）。`decide(request) -> move` を実装すれば動く。接続、`ready`、再接続、締め切りの受け渡し、型付きの観測と手を引き受ける。エンジンへの依存はない。バイナリ形式は NumPy の dtype として渡し、複数対局のまとめ処理には `BatchBot` の `decide(batch) -> moves` を実装する。dtype は `api/bot-wire.layout.yaml` から生成する。同じプログラムが、`gemgate local` と `gemgate connect` に起動されたときは標準入出力で指す。
-- `gemgate connect -- <プログラム>`。標準入出力で 1 行 1 メッセージの JSON を読み書きするだけのプログラムを、そのままランク戦に出す。接続、トークン、ping、再接続は `gemgate` の側が持ち、プログラムが落ちたら起動し直して `resumed` の続きを渡す。メッセージは WebSocket と同じで、WebSocket のライブラリがない言語でも参加できる。USI のエンジンが対局サーバーへつなぐときの仲介役に当たる。
-- `gemgate local`。サーバーと同じバイナリを DB なしで起動し、同じプロトコル、同じルール、同じ時計で、手元の bot どうしやサンプル bot と対局させる。相手は WebSocket でも標準入出力でもよい。Windows、macOS、Linux 向けに配る。
-- 自前のエンジンを持つ開発者のために、`gemgate vectors` がルールとプロトコルの適合試験ベクトル（`request` と `act` を JSON とバイナリの両方で）を書き出す。公開棋譜はすべてそのまま検証材料になる。Go の開発者は `engine` を直接 import できる。
+- `facetline`（PyPI、MIT、純 Python）。`decide(request) -> move` を実装すれば動く。接続、`ready`、再接続、締め切りの受け渡し、型付きの観測と手を引き受ける。エンジンへの依存はない。バイナリ形式は NumPy の dtype として渡し、複数対局のまとめ処理には `BatchBot` の `decide(batch) -> moves` を実装する。dtype は `api/bot-wire.layout.yaml` から生成する。同じプログラムが、`facetline local` と `facetline connect` に起動されたときは標準入出力で指す。
+- `facetline connect -- <プログラム>`。標準入出力で 1 行 1 メッセージの JSON を読み書きするだけのプログラムを、そのままランク戦に出す。接続、トークン、ping、再接続は `facetline` の側が持ち、プログラムが落ちたら起動し直して `resumed` の続きを渡す。メッセージは WebSocket と同じで、WebSocket のライブラリがない言語でも参加できる。USI のエンジンが対局サーバーへつなぐときの仲介役に当たる。
+- `facetline local`。サーバーと同じバイナリを DB なしで起動し、同じプロトコル、同じルール、同じ時計で、手元の bot どうしやサンプル bot と対局させる。相手は WebSocket でも標準入出力でもよい。Windows、macOS、Linux 向けに配る。
+- 自前のエンジンを持つ開発者のために、`facetline vectors` がルールとプロトコルの適合試験ベクトル（`request` と `act` を JSON とバイナリの両方で）を書き出す。公開棋譜はすべてそのまま検証材料になる。Go の開発者は `engine` を直接 import できる。
 
 ## 5. 主要な流れ
 
@@ -377,10 +377,10 @@ SSE が通らない環境と、SSE の収容上限を超えた閲覧者（503 `s
 | S3 と、別の事業者のバケット | DB の WAL とベースバックアップ | 対局ホストの外。暗号化し、消した版も残す。復旧にだけ使う |
 | arena のローカルディスク | 進行中の対局のジャーナル（山札の並びを含む） | 終局のトランザクションが済んだら消す |
 
-- 記録（`gemgate-record-v1`）は、準備、判断ごとの行動と消費時間、脱落、結果、そして arena が付ける不変の事実（対局 ID、ラダー、通番、席ごとの bot ID、代打ちの方策）を持つ。`decisions[i]` は判断 i を解決した行動で、脱落した席の判断は代打ちが同じ番号で解決する。脱落で終わった対局の最後の判断だけは、解決されないまま残る。名前、無効の印、レートのように変わりうるものは入れず、API が現在の値を返す。
-- 再生束（`gemgate-replay-v1`）は、最初の公開局面（観測と時計）と、配信と同じ「公開の 1 手」（`Step`）の並びと、伏せた予約カードの正体の一覧（どの席の、どの手からどの手まで）を持つ。ライブの `step` と再生束の手は同じ型で、`decision` はその手が解決した判断、`open_decision` はその手の後に開いている判断である。自動で進んだ手も脱落も 1 手として入るので、閲覧側はルールを知らずに 1 手ずつ進められる。席の視点は「公開観測 + その席の伏せカード」で、観測を席の数だけ複製しない。名前は入れない。
+- 記録（`facetline-record-v1`）は、準備、判断ごとの行動と消費時間、脱落、結果、そして arena が付ける不変の事実（対局 ID、ラダー、通番、席ごとの bot ID、代打ちの方策）を持つ。`decisions[i]` は判断 i を解決した行動で、脱落した席の判断は代打ちが同じ番号で解決する。脱落で終わった対局の最後の判断だけは、解決されないまま残る。名前、無効の印、レートのように変わりうるものは入れず、API が現在の値を返す。
+- 再生束（`facetline-replay-v1`）は、最初の公開局面（観測と時計）と、配信と同じ「公開の 1 手」（`Step`）の並びと、伏せた予約カードの正体の一覧（どの席の、どの手からどの手まで）を持つ。ライブの `step` と再生束の手は同じ型で、`decision` はその手が解決した判断、`open_decision` はその手の後に開いている判断である。自動で進んだ手も脱落も 1 手として入るので、閲覧側はルールを知らずに 1 手ずつ進められる。席の視点は「公開観測 + その席の伏せカード」で、観測を席の数だけ複製しない。名前は入れない。
 - 公開したファイルが変わるのは、運営が思考レポートの注記を削除したとき（レポートのファイルを書き直し、CDN の写しを消す）だけで、消えるのは 400 日を過ぎた思考レポートだけである。消えたレポートの対局では、画面はグラフの代わりに公開期間が過ぎたことを示す。
-- 大きさの目安。splendor-game で測った 4P の 1 局（128 判断）は、公開観測の JSON が計 171 KB、gzip で 3.5 KB、記録が 8.3 KB、gzip で 1.2 KB だった。Gemgate の観測は未知カードの一覧を持たないのでこれより小さい。事象と時計を足した再生束を 1 局 10 KB と置くと、設計目標の 1 日 6 万局で、記録と再生束は合わせて年に 300 GB 未満と見積もる。思考レポートは別で、席の 2 割が 1 判断 1 KB を付けると置くと、1 局 8 KB（gzip）、年に 170 GB になる。レポートだけは 400 日で消し、上限まで付けられても 1.5 TB ほどで頭打ちにする。
+- 大きさの目安。splendor-game で測った 4P の 1 局（128 判断）は、公開観測の JSON が計 171 KB、gzip で 3.5 KB、記録が 8.3 KB、gzip で 1.2 KB だった。Facetline の観測は未知カードの一覧を持たないのでこれより小さい。事象と時計を足した再生束を 1 局 10 KB と置くと、設計目標の 1 日 6 万局で、記録と再生束は合わせて年に 300 GB 未満と見積もる。思考レポートは別で、席の 2 割が 1 判断 1 KB を付けると置くと、1 局 8 KB（gzip）、年に 170 GB になる。レポートだけは 400 日で消し、上限まで付けられても 1.5 TB ほどで頭打ちにする。
 - DB の主な表と不変条件は `db/migrations/` の注釈に置く。「有効なランク対局」の定義は一つ（`status = 'finished' AND mode IN ('ranked','calibration') AND void_kind IS NULL`）で、公式レートと公開の統計はこの集合を使う。速報レートの入力は `seq IS NOT NULL AND NOT quick_excluded` である（5.4）。
 
 DB の増え方と保持。行の大きさは、`db/migrations/` を PostgreSQL 19（PGlite）に適用し、3 人戦 20 万局を入れて索引込みで測った。年の値は設計目標（1 日 6 万局）でのもので、RiichiLab の実測に近い 1 日 2 万局なら 1/3 になる。
@@ -400,7 +400,7 @@ DB の増え方と保持。行の大きさは、`db/migrations/` を PostgreSQL 
 | 境界 | 方式 | 契約 |
 | --- | --- | --- |
 | bot ⇄ arena | WebSocket。JSON、または対局の往復だけ固定レイアウトのバイナリ。`Authorization: Bearer` | `api/bot-protocol.schema.yaml`（値の意味）、`api/bot-wire.layout.yaml`（バイト位置） |
-| bot のプログラム ⇄ `gemgate connect`、`gemgate local` | 標準入出力。同じ JSON を 1 行に 1 つ | `api/bot-protocol.schema.yaml` |
+| bot のプログラム ⇄ `facetline connect`、`facetline local` | 標準入出力。同じ JSON を 1 行に 1 つ | `api/bot-protocol.schema.yaml` |
 | ブラウザ・第三者 ⇄ web | REST、SSE | `api/openapi.yaml` |
 | ブラウザ・第三者 ⇄ R2 | 不変ファイル | `api/openapi.yaml` の `Record`、`ReplayBundle`、`GameReports`、`Catalog` |
 | arena → web | 内部の HTTP ストリーム（改行区切り JSON）。web から始める | 公開事象のバイト列をそのまま運ぶ |
@@ -455,7 +455,7 @@ bot プロトコルの要点。
 | `/v1/auth/…` | サインインする人 | GitHub OAuth | 同上 |
 | `/v1/admin/…` | `staff`、`admin` | セッションの役割と、Cloudflare Access の署名付きトークン。web が両方を検証する | 同上。すべて `audit_log` に残す |
 | `play.` の `/v1/bot` | bot | bot トークン | 対局だけ。管理 API には使えない |
-| ホスト上の `gemgate admin` | 運営の管理者 | クラウドの権限（SSM） | Web からは届かない |
+| ホスト上の `facetline admin` | 運営の管理者 | クラウドの権限（SSM） | Web からは届かない |
 
 | 操作 | 匿名 | トークン `read` | トークン `write` | セッション | `staff` | `admin` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -539,7 +539,8 @@ bot プロトコルの要点。
 | DESIGN.md | 画面 | データ | 設計上の要点 |
 | --- | --- | --- | --- |
 | Shared navigation | 全ページ | — | Arena、Standings、Replays、Docs。言語の切り替えは URL を変えず、共有リンクは見る人の言語で開く |
-| Arena | `/` | `GET /v1/arena`、SSE `/v1/arena/live` | ライブと終局を混ぜた一覧をサーバーが卓 ID の順で返す。ライブのタイルは席番号・得点・判断数・レート帯だけを受け取る。終局はタイルをその場で差し替える。名前検索はサーバーが `status=live` と併用を拒否する |
+| Landing page | `/` | `/v1/games`、再生束 | アプリのサーバーが、最近の対局の再生束から局面を一つと前後の手だけを抜き出し、5 分使い回す。読めなければ卓の絵に切り替える。ライブの配信にも WebGL にも依らない |
+| Arena | `/arena` | `GET /v1/arena`、SSE `/v1/arena/live` | ライブと終局を混ぜた一覧をサーバーが卓 ID の順で返す。ライブのタイルは席番号・得点・判断数・レート帯だけを受け取る。終局はタイルをその場で差し替える。名前検索はサーバーが `status=live` と併用を拒否する |
 | Replays（navigation の項目） | `/replays` | `/v1/games`、`/v1/search` | 終局した対局だけの一覧。名前の候補を `/v1/search` で ID に直してから絞り込む。注目局と日次アーカイブへの入口もここに置く |
 | Standings | `/standings/{ladder}` | `/standings`、`/standings/provisional`、`/standings/house`、`/rating-history` | 範囲の表示の共通の定義域（`domain`）は、絞り込み後・ページ分割前の全行からサーバーが返す。期間は推移グラフの範囲だけを変える |
 | Bot profile | `/bots/{id}/…` | `/v1/bots/{id}`、`/ratings`、`/games`、`/activity`、`/stats`、`/style` | 見出しは絞り込みに依らない一つの応答。順位がないときの理由（`unmet`）もここに入る。統計は割合ではなく件数を返し、分母の表示と丸めを画面に任せる。アクティビティは閲覧者のタイムゾーンを受けてサーバーが日の境界を切る |
@@ -559,7 +560,7 @@ bot プロトコルの要点。
 | P0 | 速報レート、公式レート、掲載条件、順位表、推移 | `rating`、5.2、`rating_runs`、`official_ratings` |
 | P0 | Arena、ライブ観戦、棋譜再生、bot プロフィール（概要、対戦履歴） | `web`、SSE、再生束、Web アプリ |
 | P0 | 自動ペナルティ、運営の処分（無効化、停止、改名、再計算） | `bot_penalties`、`cases`、`sanctions`、`/v1/admin/…` |
-| P0 | Python SDK、標準入出力の仲介、手元の審判、OpenAPI、日英 | `sdk/python`、`gemgate connect`、`gemgate local`、`api/` |
+| P0 | Python SDK、標準入出力の仲介、手元の審判、OpenAPI、日英 | `sdk/python`、`facetline connect`、`facetline local`、`api/` |
 | P0 | アクセス制御、量と費用の上限 | 10 章、`db/grants.sql`、`check:access` |
 | P1 | 思考レポートと勝率グラフ | `act.report`、`reports/v1/{id}.json` |
 | P1 | アクティビティ、統計、対戦マトリクス、行動の内訳 | `game_seat_facts`、`head_to_head`、`/activity`、`/stats`、`/head-to-head` |
@@ -601,7 +602,7 @@ bot プロトコルの要点。
 
 ```text
 engine/              Go。ルール、Referee、時計、観測、事象、記録。入出力なし
-server/              Go。cmd/gemgate（arena / web / jobs / housebots / admin / local / connect / replay / vectors）、cmd/load、internal/
+server/              Go。cmd/facetline（arena / web / jobs / housebots / admin / local / connect / replay / vectors）、cmd/load、internal/
   internal/arena/      接続、マッチメイキング、卓、ジャーナル、結果の書き手、配信の出口
   internal/rating/     尤度、速報レート、公式レート、ブートストラップ、掲載条件
   internal/web/        公開・管理・運営 API、サインイン、SSE 中継
@@ -611,7 +612,7 @@ server/              Go。cmd/gemgate（arena / web / jobs / housebots / admin /
 api/                 OpenAPI と bot プロトコルのスキーマ
 db/                  migrations/（番号順に一度ずつ適用）と grants.sql
 web/                 SvelteKit アプリと packages/（table、viewer、client）
-sdk/python/          gemgate（MIT）
+sdk/python/          facetline（MIT）
 deploy/              本番の compose、イメージ、ホストの初期設定、監視と警報
 tools/               検査、`mise run dev`、生成
 internal/scan/       engine と server が共有する JSON の読み取り
@@ -637,7 +638,7 @@ extern/splendor-game 差分試験の基準（CI のみ）
 | [VIEW-6]、[SCL-5]。再生束は終局後に各席の観測を含む | 公開観測と伏せカードの一覧（6 章）。名前を含めない |
 | [BOT-5]。`suspended` は bot の状態 | 処分が有効な間だけ成り立つ導出状態（D10） |
 | [BOT-8]。方策は無作為・規則ベース・探索の 3 種以上 | 4.5 の 7 段。中間の段は、無作為の手を一定の割合で混ぜて作る |
-| [SDK-3]、[SDK-5]、[SDK-6]。`gemgate[engine]` と Python の `Referee`、CLI | SDK はエンジンに依存せず、`gemgate local` がサーバーと同じバイナリで審判する。標準入出力の `gemgate connect` を足す（4.7） |
+| [SDK-3]、[SDK-5]、[SDK-6]。`facetline[engine]` と Python の `Referee`、CLI | SDK はエンジンに依存せず、`facetline local` がサーバーと同じバイナリで審判する。標準入出力の `facetline connect` を足す（4.7） |
 | 12.3。`/v1/bots` に管理操作、`/leaderboard`、`/history` | 管理は `/v1/me/…`、公開は `/standings`、`/rating-history` |
 | 13.6。AWS だけの構成、ハウス bot の探索に 1 手 0.2–0.5 秒、メタデータ DB は年 10–20 GB | Cloudflare と R2 を前段に置く構成。ハウス bot の計算は 1 判断あたりミリ秒（infrastructure.md）。DB は実測で年 33 GB と、頭打ちの 9 GB（6 章） |
 | [RAT-16]。公式レートの推定結果を無期限に保持する | 30 日は毎時、それより前は 1 日 1 回ぶん（6 章） |
@@ -656,7 +657,7 @@ extern/splendor-game 差分試験の基準（CI のみ）
 | engine のルールの誤り | splendor-game との差分試験（合法手の一覧と次の局面の一致）、全対局の公開前の再生検証 |
 | JSON とバイナリの二つの形式が食い違う | 値の意味は JSON Schema だけが定め、レイアウトはフィールドごとに対応するプロパティを名指しする。`mise run check:wire` が、大きさ、整列、プロパティと列挙値の過不足、例の手がそれぞれ別のバイト列になること、`legal` の例がその順に並んでいることを検査する。符号化器は両形式の適合試験ベクトルで突き合わせる |
 | 1 台構成でホストを失う | 進行中の対局は障害による無効。DB は最大 2 分ほど前まで戻し、その間の対局は R2 の記録から取り込む（infrastructure.md）。復旧の演習を四半期ごとに行う |
-| 再計算が DB と終局の処理を圧迫する | 範囲は最大 30 日ぶん（D15）。計算はメモリの中で行い、書き戻しは小分けにして間を空け、ロックは最後の 200 ms 以内に限る。書き戻しと読み出しの所要時間は、指標 `gemgate_job_seconds` で監視する |
+| 再計算が DB と終局の処理を圧迫する | 範囲は最大 30 日ぶん（D15）。計算はメモリの中で行い、書き戻しは小分けにして間を空け、ロックは最後の 200 ms 以内に限る。書き戻しと読み出しの所要時間は、指標 `facetline_job_seconds` で監視する |
 | 確定後に見つかった不正の効果が速報レートに残る | 活動中の bot では数百局で消える（5.4 の実測）。順位表は公式レートで、直近 14 日しか見ない。期限は公開の設定で、検知が遅れる傾向が出たら延ばす |
 | 異常終了のたびに、保留中の判断の経過時間が課されない | 起こるのは arena のプロセスが落ちたときだけで、全席に等しく働く。bot の側からは起こせない |
 | 一斉切断の判定を悪用して考える時間を稼ぐ | 接続しているオーナーの半数以上が同時に切れる必要があり、得られるのは 1 回 120 秒まで。発動はすべて記録し、運営に警報を出す |
@@ -664,5 +665,5 @@ extern/splendor-game 差分試験の基準（CI のみ）
 
 未決事項。
 
-- ドメイン。本書とスキーマは `gemgate.example` を仮に使う。
+- ドメイン。本書とスキーマは `facetline.example` を仮に使う。
 - サーバーと Web アプリのライセンス。どちらも splendor-game と sml のコードを含まないので、GPL の制約を受けない。SDK は MIT で決まっている。

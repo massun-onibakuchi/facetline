@@ -1,5 +1,5 @@
 {
-  "name": "@gemgate/app",
+  "name": "@facetline/app",
   "private": true,
   "type": "module",
   "imports": {
@@ -11,9 +11,9 @@
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings"
   },
   "dependencies": {
-    "@gemgate/client": "workspace:*",
-    "@gemgate/table": "workspace:*",
-    "@gemgate/viewer": "workspace:*"
+    "@facetline/client": "workspace:*",
+    "@facetline/table": "workspace:*",
+    "@facetline/viewer": "workspace:*"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.2.0",

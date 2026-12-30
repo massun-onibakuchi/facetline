@@ -1,4 +1,4 @@
-import type { AnswerOf } from "@gemgate/client";
+import type { AnswerOf } from "@facetline/client";
 
 export type StandingsAnswer = AnswerOf<"/v1/ladders/{ladder}/standings">;
 export type ProvisionalRow = AnswerOf<"/v1/ladders/{ladder}/standings/provisional">["rows"][number];

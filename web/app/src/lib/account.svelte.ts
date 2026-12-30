@@ -1,4 +1,4 @@
-import { type Me, Problem, read } from "@gemgate/client";
+import { type Me, Problem, read } from "@facetline/client";
 
 const HINT = "signed-in";
 

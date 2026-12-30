@@ -1,4 +1,4 @@
-import type { Ladder, Status } from "@gemgate/client";
+import type { Ladder, Status } from "@facetline/client";
 import { integer, percent } from "#lib/format.ts";
 import type { Locale } from "#lib/text.ts";
 

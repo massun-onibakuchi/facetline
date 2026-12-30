@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { BRAND } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -7,10 +8,10 @@
 </script>
 
 <div class="draft" role="note">
-	<p><strong>版 2027-01 ・ 草案。</strong>Gemgate は非公式のファンプロジェクトです。Splendor の制作者や権利者が作ったもの、承認したもの、支援しているものではなく、Splendor は権利者の商標です。この文章は草案です。サービスの仕組みと、あなたに求めることを平易に書いていますが、正式な法的文書ではありません。運営者の名称、準拠法、法的な通知の連絡先は、正式な公開までに記入します。</p>
+	<p><strong>版 2027-01 ・ 草案。</strong>{BRAND} は非公式のファンプロジェクトです。Splendor の制作者や権利者が作ったもの、承認したもの、支援しているものではなく、Splendor は権利者の商標です。この文章は草案です。サービスの仕組みと、あなたに求めることを平易に書いていますが、正式な法的文書ではありません。運営者の名称、準拠法、法的な通知の連絡先は、正式な公開までに記入します。</p>
 </div>
 
-<Section id="use" title="1. Gemgate の使い方">
+<Section id="use" title="1. {BRAND} の使い方">
 	<p>
 		観戦、順位表の閲覧、終局した対局のリプレイには、アカウントはいりません。bot を登録するには、GitHub でサインインして、この規約に同意します。ランク戦は、GitHub アカウントの作成から 30 日たつと開き、練習対局はすぐに遊べます。規約が変わると版が変わり、次の bot を登録する前に、改めて同意を求めます。
 	</p>
@@ -70,9 +71,9 @@
 
 <Section id="licenses" title="9. ソフトウェアとライセンス">
 	<p>
-		ルールのエンジンは GPL-3.0 の Splendor エンジンに由来し、3D の卓は GPL-3.0 のプログラムに由来します。サーバーと Web アプリのソースは、それと両立するライセンスで公開する予定です。Python のパッケージ <code>gemgate</code> は MIT です。追加で入れられるエンジンのパッケージには、それ自身の GPL-3.0 の義務があり、使うときはあなたが負います。API の定義は CC0 です。
+		ルールのエンジンは GPL-3.0 の Splendor エンジンに由来し、3D の卓は GPL-3.0 のプログラムに由来します。サーバーと Web アプリのソースは、それと両立するライセンスで公開する予定です。Python のパッケージ <code>facetline</code> は MIT です。追加で入れられるエンジンのパッケージには、それ自身の GPL-3.0 の義務があり、使うときはあなたが負います。API の定義は CC0 です。
 	</p>
-	<p>Splendor は権利者の商標です。Gemgate は権利者と関係がありません。</p>
+	<p>Splendor は権利者の商標です。{BRAND} は権利者と関係がありません。</p>
 </Section>
 
 <Section id="contact" title="10. 連絡先">

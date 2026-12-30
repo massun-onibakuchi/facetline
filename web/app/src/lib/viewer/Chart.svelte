@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { Replay, Series, ViewerState } from "@gemgate/viewer";
-	import { reading } from "@gemgate/viewer";
+	import type { Replay, Series, ViewerState } from "@facetline/viewer";
+	import { reading } from "@facetline/viewer";
 	import { percent } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import Pip from "./Pip.svelte";

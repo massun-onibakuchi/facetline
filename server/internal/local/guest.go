@@ -44,7 +44,7 @@ func (g *guest) arrive(l table.Link) {
 	hello := wire.Hello{
 		Type: "hello", Protocol: wire.Protocol, ServerTime: time.Now().UTC().Truncate(time.Millisecond),
 		Bot:         wire.HelloBot{ID: int64(g.index + 1), Name: g.name, Ladder: fmt.Sprintf("%dp", h.config.Seats), Status: "active"},
-		Ruleset:     wire.Contracts(h.config.Seats, "https://data.gemgate.example/"+objects.CatalogKey(engine.CatalogSHA256)),
+		Ruleset:     wire.Contracts(h.config.Seats, "https://data.facetline.example/"+objects.CatalogKey(engine.CatalogSHA256)),
 		Colors:      engine.ColorNames[:],
 		TimeControl: h.config.Control,
 		Limits: wire.Limits{

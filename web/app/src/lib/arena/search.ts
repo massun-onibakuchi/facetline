@@ -1,4 +1,4 @@
-import type { Game } from "@gemgate/client";
+import type { Game } from "@facetline/client";
 
 export const LADDERS = ["2p", "3p", "4p"] as const;
 export const ENDS = ["target_score", "turn_cap", "arena_end"] as const;

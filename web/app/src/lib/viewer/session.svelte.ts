@@ -1,5 +1,5 @@
-import { type Catalog, type GameDetail, Problem, type ReplayBundle, type GameReports, read, watchGame } from "@gemgate/client";
-import { type Query, Viewer, type ViewerState, makeReplay } from "@gemgate/viewer";
+import { type Catalog, type GameDetail, Problem, type ReplayBundle, type GameReports, read, watchGame } from "@facetline/client";
+import { type Query, Viewer, type ViewerState, makeReplay } from "@facetline/viewer";
 
 export type Source = "public" | "mine";
 

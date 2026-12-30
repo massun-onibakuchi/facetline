@@ -1,5 +1,5 @@
 {
-  "name": "@gemgate/viewer",
+  "name": "@facetline/viewer",
   "private": true,
   "type": "module",
   "sideEffects": false,
@@ -11,7 +11,7 @@
     "test": "node --test 'src/**/*.test.ts'"
   },
   "dependencies": {
-    "@gemgate/client": "workspace:*"
+    "@facetline/client": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
