@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND, CONTACT } from "#lib/brand.ts";
+	import { BRAND } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -79,7 +79,7 @@
 
 <Section id="rights" title="あなたの選択">
 	<p>
-		自分について保存されているものは、アカウントのページと管理 API で確認でき、大半は自分で直したり消したりできます。それ以外のこと、たとえば記録についての質問や、どの画面にも出ないデータの確認の依頼は、X の <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> へご連絡ください。自分に関することは、公開されないダイレクトメッセージで送ってください。参加した対局は、公開された記録が検証可能であり続けるべきなので、削除できません。あなたの不適切な文面が含まれているときは、運営に取り除きを依頼してください。
+		自分について保存されているものは、アカウントのページと管理 API で確認でき、大半は自分で直したり消したりできます。参加した対局は、公開された記録が検証可能であり続けるべきなので、削除できません。
 	</p>
 	<p>この案内の版は 2027-01 で、内容が変わると版も変わります。</p>
 </Section>

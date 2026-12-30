@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND, CONTACT } from "#lib/brand.ts";
+	import { BRAND } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -79,7 +79,7 @@
 
 <Section id="rights" title="Your choices">
 	<p>
-		You can see what is stored about you in your account pages and through the management API, and correct or remove most of it yourself. For anything else, such as a question about the records or a request to look at data that no page shows, write to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X, by direct message if it is about you. Games you took part in cannot be removed, because published records are meant to stay verifiable; if one contains unacceptable text of yours, ask the staff to redact it.
+		You can see what is stored about you in your account pages and through the management API, and correct or remove most of it yourself. Games you took part in cannot be removed, because published records are meant to stay verifiable.
 	</p>
 	<p>The version of this notice is 2027-01; when it changes, the version changes with it.</p>
 </Section>
