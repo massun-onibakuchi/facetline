@@ -49,7 +49,8 @@ func TestImport(t *testing.T) {
 	ctx := t.Context()
 	first := pgtest.Open(t)
 	owner, arenaDB, jobsDB := first.As(""), first.As("arena"), first.As("jobs")
-	for key, value := range map[string]string{"calibration_per_day": "100000", "ready_check_ms": "1000"} {
+	// Games start far faster than a small machine plays them: without a limit none would ever end.
+	for key, value := range map[string]string{"calibration_per_day": "100000", "games_max": "8", "ready_check_ms": "1000"} {
 		_, err := owner.Exec(ctx, `INSERT INTO settings_changes (key, value, announced_at, effective_at) VALUES ($1, $2, now() - interval '1 hour', now() - interval '1 hour')`, key, json.RawMessage(value))
 		if err != nil {
 			t.Fatal(err)
@@ -75,8 +76,7 @@ func TestImport(t *testing.T) {
 	worked := make(chan error, 1)
 	go func() { worked <- worker.Run(working) }()
 	wait := func(sql string, enough int) {
-		// The race detector on two cores is slow.
-		for deadline := time.Now().Add(3 * time.Minute); count(t, owner, sql) < enough; time.Sleep(50 * time.Millisecond) {
+		for deadline := time.Now().Add(40 * time.Second); count(t, owner, sql) < enough; time.Sleep(50 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				t.Fatalf("%s: %d", sql, count(t, owner, sql))
 			}
