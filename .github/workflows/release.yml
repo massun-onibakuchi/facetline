@@ -8,13 +8,12 @@ permissions:
   contents: read
 
 jobs:
-  # What is released tells people's bots where to go and which version they have.
+  # What is released says which version it is.
   ready:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - run: |
-          if grep -rn 'facetline\.example' server/cmd/facetline sdk/python/src; then echo "The arena's address is still a placeholder."; exit 1; fi
           grep -qx "version = \"${GITHUB_REF_NAME#v}\"" sdk/python/pyproject.toml || { echo "sdk/python/pyproject.toml has another version."; exit 1; }
 
   images:

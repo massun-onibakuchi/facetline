@@ -1,6 +1,7 @@
 {
   "name": "@facetline/app",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*"

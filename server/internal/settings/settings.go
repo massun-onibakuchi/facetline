@@ -64,7 +64,8 @@ type Settings struct {
 	Detection Detection `json:"detection" secret:"true"`
 }
 
-// Detection holds the scores from which jobs raises a flag.
+// Detection holds the scores from which jobs raises a flag. The defaults are public with this source: an
+// arena in operation sets its own.
 type Detection struct {
 	PairZ         float64 `json:"pair_z"`
 	PairGames     int     `json:"pair_games"`

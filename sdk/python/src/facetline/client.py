@@ -24,7 +24,7 @@ __all__ = ["ARENA", "Bot", "Refused", "run"]
 
 log = logging.getLogger("facetline")
 
-ARENA = "wss://play.facetline.example/v1/bot"
+ARENA = "wss://play.facetline.dev/v1/bot"
 """Where bots connect unless FACETLINE_URL or `url` says otherwise."""
 
 PROTOCOL = "facetline-bot-v1"

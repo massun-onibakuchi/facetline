@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND } from "#lib/brand.ts";
+	import { BRAND, SOURCE } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -71,7 +71,7 @@
 
 <Section id="licenses" title="9. Software and licenses">
 	<p>
-		The rules engine is derived from the GPL-3.0 licensed Splendor engine, and the 3D table from a GPL-3.0 licensed program; the source of the server and the web app is meant to be published under a license compatible with it. The Python package <code>facetline</code> is MIT licensed; an engine package that you may add to it comes with its own, GPL-3.0, obligations, which are yours when you use it. The API description is CC0.
+		The source of the server and the web app is public under the <a class="link" href={SOURCE}>GNU AGPL 3.0</a>: whoever runs a changed version for others has to offer them its source. The rules engine and the Python package <code>facetline</code> are under the MIT license, so that a bot may use them freely. The API description is CC0.
 	</p>
 	<p>Splendor is a trademark of its owner. {BRAND} is not affiliated with it.</p>
 </Section>
