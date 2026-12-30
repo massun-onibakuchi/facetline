@@ -377,11 +377,13 @@ type ratingPoint struct {
 	Rank   *int      `json:"rank"`
 }
 
-// ratingPoints reads the official ratings of bots over time, oldest first.
-func (s *Server) ratingPoints(ctx context.Context, ladder string, bots []int64, from time.Time) (map[int64][]ratingPoint, error) {
+// ratingPoints reads the official ratings of bots over time, oldest first: of every step, the last run.
+func (s *Server) ratingPoints(ctx context.Context, ladder string, bots []int64, from time.Time, step time.Duration) (map[int64][]ratingPoint, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT o.bot_id, r.as_of, o.rating, o.ci_low, o.ci_high, o.rank FROM official_ratings o JOIN rating_runs r ON r.id = o.run_id
-		WHERE o.bot_id = ANY($1) AND r.ladder_id = $2 AND r.as_of >= $3 AND r.status = 'published' ORDER BY r.as_of`, bots, ladder, from)
+		SELECT o.bot_id, r.as_of, round(o.rating::numeric, 1)::float8, round(o.ci_low::numeric, 1)::float8, round(o.ci_high::numeric, 1)::float8, o.rank
+		FROM (SELECT DISTINCT ON (date_bin($4, as_of, 'epoch')) id, as_of FROM rating_runs
+			WHERE ladder_id = $2 AND as_of >= $3 AND status = 'published' ORDER BY date_bin($4, as_of, 'epoch'), as_of DESC) r
+		JOIN official_ratings o ON o.run_id = r.id AND o.bot_id = ANY($1) ORDER BY r.as_of`, bots, ladder, from, step)
 	if err != nil {
 		return nil, err
 	}
@@ -397,8 +399,9 @@ func (s *Server) ratingPoints(ctx context.Context, ladder string, bots []int64, 
 }
 
 func (s *Server) getRatingHistory(r *http.Request, q *query) (any, error) {
+	const most = 8
 	ctx, ladder := r.Context(), r.PathValue("ladder")
-	bots := q.ids("bot", 4)
+	bots := q.ids("bot", most)
 	period, from := q.period(time.Now())
 	if err := q.done(); err != nil {
 		return nil, err
@@ -408,7 +411,7 @@ func (s *Server) getRatingHistory(r *http.Request, q *query) (any, error) {
 		return nil, err
 	}
 	if len(bots) == 0 && run != nil {
-		if bots, err = s.topBots(ctx, run.ID, 3); err != nil {
+		if bots, err = s.topBots(ctx, run.ID, most); err != nil {
 			return nil, err
 		}
 	}
@@ -416,7 +419,11 @@ func (s *Server) getRatingHistory(r *http.Request, q *query) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	points, err := s.ratingPoints(ctx, ladder, bots, from)
+	step := 6 * time.Hour // eight bots by the hour would be more points than a chart has pixels
+	if period == "7d" {
+		step = time.Hour
+	}
+	points, err := s.ratingPoints(ctx, ladder, bots, from, step)
 	if err != nil {
 		return nil, err
 	}

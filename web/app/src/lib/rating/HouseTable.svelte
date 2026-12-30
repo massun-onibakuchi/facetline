@@ -12,8 +12,8 @@
 	let { rows, compare }: { rows: HouseRow[]; compare: (id: number) => { href: string; on: boolean; blocked: boolean } } = $props();
 
 	const text = words(
-		{ list: "House bots", bot: "Bot", policy: "Policy", anchor: "Anchor, pinned at 1500", none: "No official rating yet", add: "Add to the chart", remove: "Remove from the chart", full: "The chart holds four bots", noRank: "House bots have no rank" },
-		{ list: "ハウスbot", bot: "bot", policy: "方策", anchor: "基準（1500に固定）", none: "公式レートはまだありません", add: "グラフに追加", remove: "グラフから外す", full: "グラフには4つまで描けます", noRank: "ハウスbotに順位はありません" },
+		{ list: "House bots", bot: "Bot", policy: "Policy", anchor: "Anchor, pinned at 1500", none: "No official rating yet", add: "Add to the chart", remove: "Remove from the chart", full: "The chart is full: remove a bot first", noRank: "House bots have no rank" },
+		{ list: "ハウスbot", bot: "bot", policy: "方策", anchor: "基準（1500に固定）", none: "公式レートはまだありません", add: "グラフに追加", remove: "グラフから外す", full: "グラフがいっぱいです。先に1つ外してください", noRank: "ハウスbotに順位はありません" },
 	);
 	const lang = $derived(page.data.lang);
 	const rated = $derived(rows.flatMap((r) => (r.official ? [r.official.low, r.official.high] : [])));

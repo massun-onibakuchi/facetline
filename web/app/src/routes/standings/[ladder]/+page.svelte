@@ -4,6 +4,7 @@
 	import { navigating, page } from "$app/state";
 	import { onDestroy, untrack } from "svelte";
 	import LineChart, { type Line, type Point } from "#lib/charts/LineChart.svelte";
+	import { SERIES } from "#lib/charts/marker.ts";
 	import Marker from "#lib/charts/Marker.svelte";
 	import { integer } from "#lib/format.ts";
 	import HouseTable from "#lib/rating/HouseTable.svelte";
@@ -25,7 +26,7 @@
 		{
 			title: "Standings", history: "Rating history", officialOnly: "Official ratings only", official: "Official", provisional: "Provisional", house: "House bots",
 			search: "Search bots or owners…", searchLabel: "Search bots or owners", top: "Top bot per owner", ladder: "Ladder", view: "List",
-			remove: (name: string) => `Remove ${name} from the chart`, reset: "Show the top three", hint: "Open a row to add a bot to the chart. It holds up to four.",
+			show: (name: string) => `Show the line of ${name}`, remove: (name: string) => `Remove ${name} from the chart`, reset: "Show the top eight", hint: `Click a name to hide or show its line. Open a row to add a bot to the chart. It holds up to ${SERIES.length}; remove one with × to make room.`,
 			noHistory: "No official estimates in this period yet.", noHistoryWhy: "Official ratings are calculated from games in a rolling window; the chart fills as runs are published.",
 			label: (ladder: string, period: string) => `Official rating history, ${ladder}, ${period}`,
 			asOf: "Official ranking as of", window: "games since", stale: "The latest official calculation is old; the ranking may lag behind recent games.",
@@ -40,7 +41,7 @@
 		{
 			title: "順位表", history: "レートの推移", officialOnly: "公式レートのみ", official: "公式", provisional: "暫定", house: "ハウスbot",
 			search: "botやオーナーを検索…", searchLabel: "botやオーナーを検索", top: "オーナーごとの最上位のみ", ladder: "ラダー", view: "一覧",
-			remove: (name: string) => `${name}をグラフから外す`, reset: "上位3つに戻す", hint: "行を開くと、そのbotをグラフに加えられます。最大4つまで描けます。",
+			show: (name: string) => `${name}の線を表示`, remove: (name: string) => `${name}をグラフから外す`, reset: "上位8つに戻す", hint: `名前をクリックすると線の表示を切り替えられます。行を開くと、そのbotをグラフに加えられます。最大${SERIES.length}つまでなので、×で外してから加えてください。`,
 			noHistory: "この期間の公式推定値はまだありません。", noHistoryWhy: "公式レートは直近の対局から計算されます。計算が公開されるとグラフが埋まります。",
 			label: (ladder: string, period: string) => `公式レートの推移（${ladder}、${period}）`,
 			asOf: "公式順位の算出時刻", window: "以降の対局", stale: "公式レートの最新の計算が古くなっています。最近の対局が反映されていない可能性があります。",
@@ -67,23 +68,26 @@
 	] as const);
 
 	const HOUR = 3_600_000, DAY = 24 * HOUR;
-	const colors = ["one", "two", "three", "four"];
+	/** Bots whose line is switched off in the legend. One that leaves the chart comes back switched on. */
+	let hidden = $state<number[]>([]);
+	const flip = (id: number) => { hidden = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id]; };
+	$effect(() => { const there = data.history.series.map((s) => s.bot.id); untrack(() => { if (hidden.some((id) => !there.includes(id))) hidden = hidden.filter((id) => there.includes(id)); }); });
 	const lines = $derived<Line[]>(data.history.series.map((s, i) => {
 		let before: number | undefined;
 		const points: Point[] = s.points.map((p) => {
 			const t = Date.parse(p.as_of);
-			const gap = before !== undefined && t - before > (data.window.to - before > 30 * DAY ? 36 * HOUR : 6 * HOUR);
+			const gap = before !== undefined && t - before > (data.window.to - before > 30 * DAY ? 36 * HOUR : data.period === "7d" ? 6 * HOUR : 18 * HOUR);
 			before = t;
 			return { t, y: p.rating, gap, note: p.rank === null ? undefined : `#${p.rank}` };
 		});
-		return { id: s.bot.id, name: s.bot.name, color: `var(--color-series-${colors[i]})`, shape: i, points };
+		return { id: s.bot.id, name: s.bot.name, color: SERIES[i]!, shape: i, points, hidden: hidden.includes(s.bot.id) };
 	}));
 	const drawn = $derived(lines.some((l) => l.points.length));
 	const chosen = $derived(data.bots.length ? data.bots : data.history.series.map((s) => s.bot.id));
 	const compare = (id: number) => {
 		const on = chosen.includes(id);
 		const next = on ? chosen.filter((b) => b !== id) : [...chosen, id];
-		return { href: here({ bot: next.map(String) }), on, blocked: on ? chosen.length <= 1 : chosen.length >= 4 };
+		return { href: here({ bot: next.map(String) }), on, blocked: on ? chosen.length <= 1 : chosen.length >= SERIES.length };
 	};
 
 	let open = $state<number[]>([]);
@@ -140,9 +144,10 @@
 			<span class="badge">{text.now.officialOnly}</span>
 			<ul class="legend" data-sveltekit-reset="false">
 				{#each lines as line (line.id)}
-					<li>
-						<Marker shape={line.shape} color={line.color} />
-						<a class="clip" href="/bots/{line.id}">{line.name}</a>
+					<li class={[line.hidden && "off"]}>
+						<button type="button" class="name" aria-pressed={!line.hidden} aria-label={text.now.show(line.name)} title={line.name} onclick={() => flip(Number(line.id))}>
+							<Marker shape={line.shape} color={line.color} /><span class="clip">{line.name}</span>
+						</button>
 						{#if lines.length > 1}<a class="x" href={here({ bot: chosen.filter((b) => b !== line.id).map(String) })} aria-label={text.now.remove(line.name)}>×</a>{/if}
 					</li>
 				{/each}
@@ -236,9 +241,11 @@
 	.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px }
 	.legendrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 8px }
 	.legend { display: flex; flex-wrap: wrap; gap: 4px 16px }
-	.legend li { display: inline-flex; align-items: center; gap: 8px; max-width: 220px }
-	.legend a:not(.x) { padding: 12px 0; font: var(--font-label); font-weight: 500 }
-	.legend a:not(.x):hover { text-decoration: underline; text-underline-offset: 3px }
+	.legend li { display: inline-flex; align-items: center; max-width: 220px }
+	.legend .name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; font: var(--font-label); font-weight: 500 }
+	.legend .name:hover .clip { text-decoration: underline; text-underline-offset: 3px }
+	.legend .off .name { opacity: .5 }
+	.legend .off .clip { text-decoration: line-through }
 	.x { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 44px; color: var(--color-muted); font-size: 18px }
 	.x:hover { color: var(--color-text) }
 	.reset { padding: 12px 0 }

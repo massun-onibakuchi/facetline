@@ -11,7 +11,7 @@
 		note?: string;
 		href?: string;
 	};
-	export type Line = { id: string | number; name: string; color: string; shape: number; points: Point[]; band?: boolean; dots?: boolean };
+	export type Line = { id: string | number; name: string; color: string; shape: number; points: Point[]; band?: boolean; dots?: boolean; hidden?: boolean };
 </script>
 
 <script lang="ts">
@@ -51,10 +51,12 @@
 	const right = $derived(endLabels ? 56 : 12);
 	const inner = $derived({ w: Math.max(80, width - left - right), h: height - top - bottom });
 
-	const shown = $derived(lines.filter((line) => line.points.length));
+	const filled = $derived(lines.filter((line) => line.points.length));
+	const shown = $derived(filled.filter((line) => !line.hidden));
 	const scale = $derived.by(() => {
 		let low = Infinity, high = -Infinity;
-		for (const line of shown) for (const p of line.points) {
+		// With every line hidden the scale stays, so that the chart does not jump to an empty one.
+		for (const line of shown.length ? shown : filled) for (const p of line.points) {
 			low = Math.min(low, line.band && p.low !== undefined ? p.low : p.y);
 			high = Math.max(high, line.band && p.high !== undefined ? p.high : p.y);
 		}
@@ -184,10 +186,10 @@
 				<span class="row">
 					<svg width="12" height="12" viewBox="-7 -7 14 14" aria-hidden="true"><path d={markerPath(line.shape, 4.5)} fill={line.color} /></svg>
 					<span class="name">{line.name}</span>
+					{#if point?.note}<span class="note num">{point.note}</span>{/if}
 					<span class="value num">{point ? describe(line, point) : text.now.none}</span>
 				</span>
 				{#if point && point.t !== now}<span class="when">{text.now.from} {moment(lang, point.t, viewer.zone)}</span>{/if}
-				{#if point?.note}<span class="when">{point.note}</span>{/if}
 			{/each}
 		</div>
 	{/if}
@@ -233,9 +235,12 @@
 	}
 	.tip strong { font: var(--font-label) }
 	.row { display: flex; align-items: center; gap: 6px }
-	.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+	.row svg { width: 12px; flex: none }
+	.name { flex: 1; min-width: 0; margin-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 	.value { font-weight: 700; white-space: nowrap }
-	.when { color: var(--color-muted); padding-left: 18px }
+	.note, .when { color: var(--color-muted) }
+	.note { white-space: nowrap }
+	.when { padding-left: 18px }
 	.data { margin-top: 8px }
 	summary { min-height: var(--space-control); display: inline-flex; align-items: center; color: var(--color-secondary); font: var(--font-caption); cursor: pointer }
 	summary:hover { color: var(--color-text) }

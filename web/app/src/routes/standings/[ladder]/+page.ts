@@ -1,5 +1,6 @@
 import { read } from "@facetline/client";
 import { error } from "@sveltejs/kit";
+import { SERIES } from "#lib/charts/marker.ts";
 import { orFail } from "#lib/load.ts";
 import { periodOf, periodStart } from "#lib/rating/types.ts";
 import { trailOf } from "#lib/rating/url.ts";
@@ -13,7 +14,7 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
   const tab = tabs.find((t) => t === url.searchParams.get("tab")) ?? "official";
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 39);
   const top = url.searchParams.get("top") === "1";
-  const bots = [...new Set(url.searchParams.getAll("bot").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 4);
+  const bots = [...new Set(url.searchParams.getAll("bot").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, SERIES.length);
   const trail = trailOf(url);
   const cursor = trail.at(-1);
   const ladder = params.ladder;

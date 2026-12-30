@@ -322,7 +322,7 @@ func (s *Server) getBotRatings(r *http.Request, q *query) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	official, err := s.ratingPoints(ctx, bot.Ladder, []int64{id}, from)
+	official, err := s.ratingPoints(ctx, bot.Ladder, []int64{id}, from, time.Hour)
 	if err != nil {
 		return nil, err
 	}

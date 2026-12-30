@@ -25,13 +25,13 @@
 		{
 			rank: "Rank", bot: "Bot / Owner", games: "Games", placement: "Placement", last: "Last played", details: (name: string) => `Details of ${name}`,
 			list: "Official standings", split: "Games by opponent", withHouse: "With house bots", withGeneral: "With general bots", owners: (n: number) => `against bots of ${n} ${n === 1 ? "owner" : "owners"}`,
-			add: "Add to the chart", remove: "Remove from the chart", full: "The chart holds four bots", profile: "Open profile", never: "–",
+			add: "Add to the chart", remove: "Remove from the chart", full: "The chart is full: remove a bot first", profile: "Open profile", never: "–",
 			of: (n: number, all: number) => `${n} of ${all}`,
 		},
 		{
 			rank: "順位", bot: "bot / オーナー", games: "対局数", placement: "順位の分布", last: "最終対局", details: (name: string) => `${name}の詳細`,
 			list: "公式順位表", split: "相手の区分ごとの対局", withHouse: "ハウスbotとの対局", withGeneral: "一般のbotとの対局", owners: (n: number) => `${n}人のオーナーのbotが相手`,
-			add: "グラフに追加", remove: "グラフから外す", full: "グラフには4つまで描けます", profile: "プロフィールを開く", never: "–",
+			add: "グラフに追加", remove: "グラフから外す", full: "グラフがいっぱいです。先に1つ外してください", profile: "プロフィールを開く", never: "–",
 			of: (n: number, all: number) => `${all}局中${n}局`,
 		},
 	);

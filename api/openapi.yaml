@@ -147,14 +147,14 @@ paths:
     get:
       tags: [ladders]
       operationId: getRatingHistory
-      summary: Official rating snapshots over time for up to four bots.
+      summary: Official rating snapshots over time for up to eight bots.
       description: |
         Draws stored snapshots. The period selects a time range and recomputes nothing. Without
-        `bot`, the top three listed bots. Points are hourly for the last 30 days and the last
-        estimate of each UTC day before that.
+        `bot`, the top eight listed bots. Points are hourly for `7d`. Longer periods have the last
+        estimate of every six hours for the last 30 days, and of each UTC day before that.
       parameters:
         - {$ref: '#/components/parameters/Ladder'}
-        - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 4, items: {type: integer}}}
+        - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 8, items: {type: integer}}}
         - {$ref: '#/components/parameters/Period'}
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/RatingHistory'}}}}

@@ -31,6 +31,10 @@ colors:
     two: "#60D5FA"
     three: "#FFC044"
     four: "#BC8AFF"
+    five: "#4FC98A"
+    six: "#FF9AD5"
+    seven: "#7C96FF"
+    eight: "#D3D8E2"
   gem:
     white: "#EBE8E1"
     blue: "#236AD4"
@@ -137,6 +141,10 @@ components:
   series-two: {backgroundColor: "{colors.series.two}", rounded: "{rounded.full}"}
   series-three: {backgroundColor: "{colors.series.three}", rounded: "{rounded.full}"}
   series-four: {backgroundColor: "{colors.series.four}", rounded: "{rounded.full}"}
+  series-five: {backgroundColor: "{colors.series.five}", rounded: "{rounded.full}"}
+  series-six: {backgroundColor: "{colors.series.six}", rounded: "{rounded.full}"}
+  series-seven: {backgroundColor: "{colors.series.seven}", rounded: "{rounded.full}"}
+  series-eight: {backgroundColor: "{colors.series.eight}", rounded: "{rounded.full}"}
   gem-white: {backgroundColor: "{colors.gem.white}", rounded: "{rounded.full}"}
   gem-blue: {backgroundColor: "{colors.gem.blue}", rounded: "{rounded.full}"}
   gem-green: {backgroundColor: "{colors.gem.green}", rounded: "{rounded.full}"}
@@ -307,7 +315,7 @@ Draw one low-contrast horizontal score bar behind each name. Use identical track
 
 Start with the page title, 2P / 3P / 4P switch and 7D / 30D / 90D / 1Y period. Default to 2P and 30D on first visit. Retain selection in the URL. The period changes the history window. The ranking retains its official calculation period and as-of time.
 
-1. **Rating history.** Give the chart about 28–32% of desktop height. Draw official estimate snapshots over time as thin colored lines on faint horizontal gridlines. Label scale, dates, legend and latest values. Start with the top three eligible bots. Allow comparison of up to four. Show the same readout on pointer, touch and keyboard focus. Leave missing estimates blank. No area fill, interval bands or error bars on this chart.
+1. **Rating history.** Give the chart about 28–32% of desktop height. Draw official estimate snapshots over time as thin colored lines on faint horizontal gridlines. Label scale, dates, legend and latest values. Start with the top eight eligible bots, which is also the most the chart compares. A name in the legend hides and shows its line; the scale follows the lines in view. Show the same readout on pointer, touch and keyboard focus. Leave missing estimates blank. No area fill, interval bands or error bars on this chart.
 2. **Controls.** Official and Provisional tabs, bot or owner search and Top bot per owner. Keep the official chart clearly labeled when browsing provisional entries. Reset incompatible selections on ladder change. Never merge or convert ratings between ladders.
 3. **Official table.** Sort by official rating descending. Show rank, bot and owner, bold current rating, Rating range, Rank range, total eligible games, placement distribution, dropout rate and last played. Expand a row for breakdowns (games with house bots and with general bots) and comparison controls. Use one segment per place with accessible percentages. Use compact stacked strips on the same scale to compare rows. Apply the public staff badge only when supplied. List provisional bots separately with quick ratings and uncertainty, no rank. List house bots in a third list with their official rating and range, labeled House bot, no rank.
 4. **Range cell.** Print both endpoints beside a slim horizontal track. Draw a capped red segment from lower to upper estimate and a white point at the official value. Use the same linear domain for all visible official rows. Derive limits from all filtered results before pagination. Map any value x to (x − min) / (max − min) with safe padding for a zero span. Never center every marker independently. Expose the explanation by click, focus and hover. Example on a 1700–1900 domain, 1812–1872 spans 56–86% and 1842 sits at 71%. Announce both bounds and width, 60 points. Keep rank uncertainty separate.
