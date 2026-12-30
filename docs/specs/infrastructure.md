@@ -67,23 +67,21 @@ flowchart TB
 
 ## ホスト名と経路
 
-ドメインは未決で、`facetline.example` は仮である。
-
 | ホスト名 | 行き先 | Cloudflare | 通るもの |
 | --- | --- | --- | --- |
-| `facetline.example` | `/v1/` は Tunnel → `web-public:8080`、ほかは Workers（SvelteKit） | プロキシ | Web アプリ、Docs、埋め込みページ。REST、SSE、サインイン |
-| `data.facetline.example` | R2 公開バケット | プロキシ | 記録、再生束、レポート、カタログ、アーカイブ。不変で、長く保持する |
-| `play.facetline.example` | EC2 の Elastic IP → Caddy → `arena:7000` | **DNS のみ** | bot の WebSocket |
+| `facetline.dev` | `/v1/` は Tunnel → `web-public:8080`、ほかは Workers（SvelteKit） | プロキシ | Web アプリ、Docs、埋め込みページ。REST、SSE、サインイン |
+| `data.facetline.dev` | R2 公開バケット | プロキシ | 記録、再生束、レポート、カタログ、アーカイブ。不変で、長く保持する |
+| `play.facetline.dev` | EC2 の Elastic IP → Caddy → `arena:7000` | **DNS のみ** | bot の WebSocket |
 
 Cloudflare の設定は次のとおり。どれも経路だけを条件にするので、無料プランの範囲に収まる。
 
 | 設定 | 内容 |
 | --- | --- |
-| Workers の経路 | `facetline.example/*` を Worker に、`facetline.example/v1/*` を「Worker なし」にする。細かい経路が優先されるので、API は Worker を通らずトンネルへ行く。Worker の要求数にも数えない |
+| Workers の経路 | `facetline.dev/*` を Worker に、`facetline.dev/v1/*` を「Worker なし」にする。細かい経路が優先されるので、API は Worker を通らずトンネルへ行く。Worker の要求数にも数えない |
 | キャッシュ | `/v1/` は応答の `Cache-Control` に従って共有する。SSE は `no-store` を返す。`/v1/me/`、`/v1/admin/`、`/v1/auth/` は迂回する。`data.` はすべて共有し、クエリを無視する。JSON は既定では共有されないので、どちらも規則が要る |
 | レート制限（1 規則） | `/v1/`、`/records/`、`/replays/`、`/reports/`、`/catalogs/`、`/archives/` を合わせて、IP ごとに 10 秒 200 要求 |
 | Access | `/admin` と `/v1/admin/` を一つのアプリケーションにする。同じオリジンなのでプリフライトは起きない。web は `Cf-Access-Jwt-Assertion` の署名と宛先を検証し、設定の漏れで素通しになることを防ぐ |
-| R2 | 期限はバケットの規則で消す。公開バケットの `reports/` は 400 日、非公開バケットの `practice/` は 30 日。CORS は GET だけを許し、公開バケットは全オリジン、非公開バケットは `facetline.example` だけにする |
+| R2 | 期限はバケットの規則で消す。公開バケットの `reports/` は 400 日、非公開バケットの `practice/` は 30 日。CORS は GET だけを許し、公開バケットは全オリジン、非公開バケットは `facetline.dev` だけにする |
 | 巡回 | AI の巡回を止める。`robots.txt` で `/games/` と `/embed/` を断り、リンクの要約を取るものだけ通す |
 
 - `play.` を直結にするのは、bot と時計の間に第三者の中継を置かないためである。プロキシ経由の WebSocket は、中継側の入れ替えで切れることがある。直結の代償はオリジンの IP が見えることで、L3/L4 の攻撃は AWS Shield Standard に任せ、接続数は IP ごとに arena で制限する。API はトンネル経由なので、この IP に Web の入口はない。
@@ -247,6 +245,5 @@ AWS に固有なのは、インスタンス、秘密の置き場、遠隔実行�
 
 ## 未決事項
 
-- ドメイン。
 - 監視サービスとチャットの選定。
 - 対局ホストの所在地の公開の仕方（PRD [CLK-7]）。既定は東京。

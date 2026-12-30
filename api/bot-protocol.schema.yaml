@@ -1,5 +1,5 @@
 $schema: https://json-schema.org/draft/2020-12/schema
-$id: https://facetline.example/schemas/bot-protocol-v1.schema.json
+$id: https://facetline.dev/schemas/bot-protocol-v1.schema.json
 title: Facetline bot protocol v1
 description: |
   Messages between a bot and the arena. Source of truth for the data model: the server's parser,
@@ -553,7 +553,7 @@ $defs:
           turn_cap: 160
           catalog:
             sha256: b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9
-            url: https://data.facetline.example/catalogs/b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9.json
+            url: https://data.facetline.dev/catalogs/b68753ad5f030c65ed697360042c8bd6eadcfa9a3bedb6db6ae42d7259aee7c9.json
         colors: [white, blue, green, red, black, gold]
         time_control: {initial_ms: 120000, increment_ms: 3000}
         limits: {concurrent_games: 1, message_bytes: 16384, messages_per_second: 20, ready_check_ms: 3000, disconnect_grace_ms: 30000, violations: 3, report_bytes: 4096, report_game_bytes: 65536, ranked_games_per_day: 300}
@@ -854,8 +854,8 @@ $defs:
           - {seat: 0, bot: {id: 412, name: Jasper}, owner: {id: 31, login: jasper-dev}, quick: {before: 1712.4, after: 1717.2}}
           - {seat: 1, bot: {id: 498, name: Opal}, owner: {id: 77, login: opal-labs}, quick: {before: 1698.0, after: 1693.1}}
         urls:
-          game: https://facetline.example/games/857
-          record: https://data.facetline.example/records/857.json
+          game: https://facetline.dev/games/857
+          record: https://data.facetline.dev/records/857.json
 
   Notice:
     description: |

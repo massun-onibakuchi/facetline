@@ -8,17 +8,20 @@ permissions:
   contents: read
 
 jobs:
-  # What is released tells people's bots where to go and which version they have.
+  # What is released says which version it is.
   ready:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
       - run: |
-          if grep -rn 'facetline\.example' server/cmd/facetline sdk/python/src; then echo "The arena's address is still a placeholder."; exit 1; fi
           grep -qx "version = \"${GITHUB_REF_NAME#v}\"" sdk/python/pyproject.toml || { echo "sdk/python/pyproject.toml has another version."; exit 1; }
 
-  images:
+  sdk:
     needs: ready
+    uses: ./.github/workflows/sdk.yml
+
+  images:
+    needs: [ready, sdk]
     runs-on: ubuntu-24.04
     permissions: {contents: read, packages: write}
     steps:
@@ -46,12 +49,12 @@ jobs:
           push: true
 
   programs:
-    needs: ready
+    needs: [ready, sdk]
     runs-on: ubuntu-24.04
     permissions: {contents: write}
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
         with: {install_args: go}
       - run: |
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
@@ -63,13 +66,13 @@ jobs:
         env: {GH_TOKEN: "${{ github.token }}"}
 
   python:
-    needs: ready
+    needs: [ready, sdk]
     runs-on: ubuntu-24.04
     environment: pypi
     permissions: {id-token: write, contents: read}
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
         with: {install_args: uv}
       - run: uv build
         working-directory: sdk/python
@@ -77,12 +80,12 @@ jobs:
         working-directory: sdk/python
 
   web:
-    needs: ready
+    needs: [ready, sdk]
     runs-on: ubuntu-24.04
     environment: production
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @facetline/app build
         env:

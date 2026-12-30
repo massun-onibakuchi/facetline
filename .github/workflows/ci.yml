@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
       - run: mise run check
       # The generated client types are not committed by hand.
@@ -34,7 +34,7 @@ jobs:
       FACETLINE_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: go test -race ./...
 
   engine:
@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {submodules: true}
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: mise run check:engine
 
   web:
@@ -51,29 +51,16 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
+      - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r test
       - run: pnpm --filter @facetline/app build
       - run: node tools/check_budget.mjs
 
+  # Windows and macOS run by hand and before a release only.
   sdk:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
-        python: ["3.10", "3.14"]
-    steps:
-      - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v3
-        with: {install_args: go uv}
-      - run: go build -o bin/ ./server/cmd/facetline
-      - run: uv run --python ${{ matrix.python }} pytest -q
-        working-directory: sdk/python
-        shell: bash
-        env:
-          FACETLINE: ${{ github.workspace }}/bin/facetline
+    uses: ./.github/workflows/sdk.yml
+    with: {systems: '["ubuntu-24.04"]'}
 
   images:
     runs-on: ubuntu-24.04

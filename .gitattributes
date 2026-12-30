@@ -1,0 +1,2 @@
+# The card catalog is hashed byte by byte, and embedded: a checkout on Windows must not change it.
+* text=auto eol=lf

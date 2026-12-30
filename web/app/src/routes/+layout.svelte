@@ -5,13 +5,14 @@
 	import { onMount } from "svelte";
 	import { page } from "$app/state";
 	import { identify } from "#lib/account.svelte.ts";
+	import { SOURCE } from "#lib/brand.ts";
 	import { words } from "#lib/text.ts";
 	import Nav from "#lib/ui/Nav.svelte";
 
 	let { children }: { children: Snippet } = $props();
 	const text = words(
-		{ skip: "Skip to the content", status: "Status", terms: "Terms", privacy: "Privacy", feed: "Notices", note: "An unofficial fan project. Splendor is a trademark of its owner." },
-		{ skip: "本文へ移動", status: "稼働状況", terms: "利用規約", privacy: "プライバシー", feed: "お知らせ", note: "非公式のファンプロジェクトです。Splendor は権利者の商標です。" },
+		{ skip: "Skip to the content", status: "Status", terms: "Terms", privacy: "Privacy", feed: "Notices", source: "Source code", note: "An unofficial fan project. Splendor is a trademark of its owner." },
+		{ skip: "本文へ移動", status: "稼働状況", terms: "利用規約", privacy: "プライバシー", feed: "お知らせ", source: "ソースコード", note: "非公式のファンプロジェクトです。Splendor は権利者の商標です。" },
 	);
 	const embedded = $derived(page.route.id?.startsWith("/embed") ?? false);
 	onMount(() => { if (!embedded) void identify().catch(() => {}); });
@@ -24,7 +25,7 @@
 	<Nav />
 	<main id="content" tabindex="-1">{@render children()}</main>
 	<footer class="caption">
-		<a href="/status">{text.now.status}</a><a href="/news">{text.now.feed}</a><a href="/docs/terms">{text.now.terms}</a><a href="/docs/privacy">{text.now.privacy}</a>
+		<a href="/status">{text.now.status}</a><a href="/news">{text.now.feed}</a><a href="/docs/terms">{text.now.terms}</a><a href="/docs/privacy">{text.now.privacy}</a><a href={SOURCE} rel="noopener">{text.now.source}</a>
 		<span>{text.now.note}</span>
 	</footer>
 {/if}

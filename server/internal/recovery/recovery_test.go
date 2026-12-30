@@ -49,7 +49,8 @@ func TestImport(t *testing.T) {
 	ctx := t.Context()
 	first := pgtest.Open(t)
 	owner, arenaDB, jobsDB := first.As(""), first.As("arena"), first.As("jobs")
-	for key, value := range map[string]string{"calibration_per_day": "100000", "ready_check_ms": "1000"} {
+	// Games start far faster than a small machine plays them: without a limit none would ever end.
+	for key, value := range map[string]string{"calibration_per_day": "100000", "games_max": "8", "ready_check_ms": "1000"} {
 		_, err := owner.Exec(ctx, `INSERT INTO settings_changes (key, value, announced_at, effective_at) VALUES ($1, $2, now() - interval '1 hour', now() - interval '1 hour')`, key, json.RawMessage(value))
 		if err != nil {
 			t.Fatal(err)

@@ -1,0 +1,29 @@
+# The SDK and the facetline program together. Started by hand it runs on every system people play from.
+name: sdk
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      systems: {type: string, required: false, default: ""}
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false # what fails on one system says nothing about the others
+      matrix:
+        os: ${{ fromJSON(inputs.systems || '["ubuntu-24.04", "windows-2025", "macos-15"]') }}
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v5
+        with: {install_args: go uv}
+      - run: go build -o bin/ ./server/cmd/facetline
+      - run: uv run --python ${{ matrix.python }} pytest -q
+        working-directory: sdk/python
+        shell: bash
+        env:
+          FACETLINE: ${{ github.workspace }}/bin/facetline

@@ -39,7 +39,7 @@ info:
     the web origin, which is this one. Records, replay bundles, reports, catalogs and archives are
     immutable files on the data host; the operations for them answer with a redirect.
 servers:
-  - url: https://facetline.example
+  - url: https://facetline.dev
 tags:
   - {name: status, description: Health and counts.}
   - {name: ladders, description: 'Standings and rating data per ladder. Answers come from stored rating runs.'}
@@ -355,7 +355,7 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /records/{game_id}.json:
-    servers: [{url: 'https://data.facetline.example'}]
+    servers: [{url: 'https://data.facetline.dev'}]
     get:
       tags: [games]
       operationId: getRecordFile
@@ -367,7 +367,7 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /replays/v1/{game_id}.json:
-    servers: [{url: 'https://data.facetline.example'}]
+    servers: [{url: 'https://data.facetline.dev'}]
     get:
       tags: [games]
       operationId: getReplayFile
@@ -379,7 +379,7 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /reports/v1/{game_id}.json:
-    servers: [{url: 'https://data.facetline.example'}]
+    servers: [{url: 'https://data.facetline.dev'}]
     get:
       tags: [games]
       operationId: getReportsFile
@@ -391,7 +391,7 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /catalogs/{sha256}.json:
-    servers: [{url: 'https://data.facetline.example'}]
+    servers: [{url: 'https://data.facetline.dev'}]
     get:
       tags: [games]
       operationId: getCatalogFile

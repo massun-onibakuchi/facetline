@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND } from "#lib/brand.ts";
+	import { BRAND, SOURCE } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -71,7 +71,7 @@
 
 <Section id="licenses" title="9. ソフトウェアとライセンス">
 	<p>
-		ルールのエンジンは GPL-3.0 の Splendor エンジンに由来し、3D の卓は GPL-3.0 のプログラムに由来します。サーバーと Web アプリのソースは、それと両立するライセンスで公開する予定です。Python のパッケージ <code>facetline</code> は MIT です。追加で入れられるエンジンのパッケージには、それ自身の GPL-3.0 の義務があり、使うときはあなたが負います。API の定義は CC0 です。
+		サーバーと Web アプリのソースは、<a class="link" href={SOURCE}>GNU AGPL 3.0</a> で公開しています。変更した版を他の人に使わせる場合は、そのソースも提供する必要があります。ルールのエンジンと Python のパッケージ <code>facetline</code> は MIT で、bot から自由に使えます。API の定義は CC0 です。
 	</p>
 	<p>Splendor は権利者の商標です。{BRAND} は権利者と関係がありません。</p>
 </Section>

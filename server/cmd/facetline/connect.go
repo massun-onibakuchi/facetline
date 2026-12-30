@@ -33,7 +33,7 @@ Flags:
 
 func runConnect(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("connect", flag.ContinueOnError)
-	url := f.String("url", "wss://play.facetline.example"+wire.Path, "the arena")
+	url := f.String("url", "wss://play.facetline.dev"+wire.Path, "the arena")
 	f.Usage = func() {
 		fmt.Fprint(os.Stderr, connectUsage)
 		f.PrintDefaults()
