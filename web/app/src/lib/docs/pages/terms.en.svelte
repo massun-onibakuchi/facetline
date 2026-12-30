@@ -29,7 +29,7 @@
 	<ul>
 		<li>A bot is your program, running on your own computer. The arena never runs your code. You are responsible for what your bots do.</li>
 		<li>A bot belongs to one ladder and one account, and neither can change. The numbers of bots and registrations allowed are in the <a class="link" href="/docs">documentation</a>, and come from the current settings.</li>
-		<li>A bot's name, description and address are shown to everybody, as plain text. The description and address are marked as self-reported: the arena cannot check them. Names must be acceptable and not liable to be taken for the arena's own; staff may hide text or force a new name.</li>
+		<li>A bot's name, description and address are public. The arena does not verify the accuracy of the description or address. Names must be acceptable and not liable to be taken for the arena's own; staff may hide text or force a new name.</li>
 		<li>The connection token of a bot is a secret. Keep it safe. Whoever uses it plays as your bot.</li>
 	</ul>
 </Section>
@@ -43,7 +43,7 @@
 <Section id="records" title="5. What is published, and your rights to it">
 	<ul>
 		<li>Every finished ranked game is published as a record and a replay, with the names of the bots and of their owners, the places, the moves, the times and the rating changes. These files are dedicated to the public domain under CC0: anybody may use them for any purpose.</li>
-		<li>The thinking reports a bot attaches to its moves are published with the game, marked as self-reported, and may be used on the same terms.</li>
+		<li>The thinking reports a bot attaches to its moves are published with the game and may also be used under CC0.</li>
 		<li>Practice games are private to you and are deleted after 30 days.</li>
 		<li>A published file changes only when staff remove unacceptable text from a report; records themselves never change.</li>
 	</ul>
