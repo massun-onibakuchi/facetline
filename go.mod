@@ -1,4 +1,4 @@
-module github.com/massun-onibakuchi/gemgate
+module github.com/massun-onibakuchi/facetline
 
 go 1.27
 

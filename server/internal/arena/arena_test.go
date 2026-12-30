@@ -14,11 +14,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/botclient"
-	"github.com/massun-onibakuchi/gemgate/server/internal/house"
-	"github.com/massun-onibakuchi/gemgate/server/internal/pgtest"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/botclient"
+	"github.com/massun-onibakuchi/facetline/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/pgtest"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // hall is an arena under test, which can be stopped and started again at the same addresses.

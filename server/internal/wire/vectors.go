@@ -7,7 +7,7 @@ import (
 	"math/rand/v2"
 	"strconv"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
+	"github.com/massun-onibakuchi/facetline/engine"
 )
 
 // WriteVectors plays random games and writes every request with the act that answered it, in both

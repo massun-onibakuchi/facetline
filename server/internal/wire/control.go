@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
+	"github.com/massun-onibakuchi/facetline/engine"
 )
 
 // Protocol names the version of the protocol, and Path is where a server speaks it.

@@ -17,8 +17,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"golang.org/x/crypto/nacl/box"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/names"
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/names"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
 )
 
 // TermsVersion is the version of the terms that have to be accepted before a bot can be registered.

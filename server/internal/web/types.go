@@ -9,11 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
-	"github.com/massun-onibakuchi/gemgate/server/internal/rating"
-	"github.com/massun-onibakuchi/gemgate/server/internal/settings"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/rating"
+	"github.com/massun-onibakuchi/facetline/server/internal/settings"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // The schemas of api/openapi.yaml that several operations share.

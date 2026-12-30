@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
 )
 
 // Store is where files go. It is an objects.Bucket.

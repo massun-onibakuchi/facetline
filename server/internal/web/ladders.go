@@ -8,10 +8,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/names"
-	"github.com/massun-onibakuchi/gemgate/server/internal/rating"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/names"
+	"github.com/massun-onibakuchi/facetline/server/internal/rating"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 func (s *Server) getStatus(r *http.Request, q *query) (any, error) {

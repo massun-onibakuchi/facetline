@@ -24,9 +24,9 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 	"golang.org/x/crypto/nacl/box"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
-	"github.com/massun-onibakuchi/gemgate/server/internal/pgtest"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/pgtest"
 )
 
 // shelf is a store in memory.

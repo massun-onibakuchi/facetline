@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
+	"github.com/massun-onibakuchi/facetline/engine"
 )
 
 // Game says what is public about a live game: never who sits in it.

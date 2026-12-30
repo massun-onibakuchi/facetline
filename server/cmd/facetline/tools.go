@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/replay"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/replay"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 func runVectors(_ context.Context, args []string) error {

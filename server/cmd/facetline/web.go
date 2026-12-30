@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/jobs"
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
-	"github.com/massun-onibakuchi/gemgate/server/internal/web"
+	"github.com/massun-onibakuchi/facetline/server/internal/jobs"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/web"
 )
 
 func runWeb(ctx context.Context, args []string) error {

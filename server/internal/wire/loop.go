@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
+	"github.com/massun-onibakuchi/facetline/engine"
 )
 
 // Form is the encoding of the playing loop, which a bot chooses per game.

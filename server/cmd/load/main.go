@@ -27,9 +27,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/botclient"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/botclient"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 func main() {

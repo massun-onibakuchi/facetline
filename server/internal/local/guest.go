@@ -13,12 +13,12 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/house"
-	"github.com/massun-onibakuchi/gemgate/server/internal/link"
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
-	"github.com/massun-onibakuchi/gemgate/server/internal/table"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/link"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/table"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // guest is a player at the hall. Hall.mu guards what changes.

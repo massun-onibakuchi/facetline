@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/settings"
+	"github.com/massun-onibakuchi/facetline/server/internal/settings"
 )
 
 // entrant is a general bot waiting for a ranked game.

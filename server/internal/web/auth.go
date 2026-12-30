@@ -23,7 +23,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/names"
+	"github.com/massun-onibakuchi/facetline/server/internal/names"
 )
 
 const (

@@ -10,11 +10,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/conduct"
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
-	"github.com/massun-onibakuchi/gemgate/server/internal/rating"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/conduct"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/rating"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // StandinPolicy names the policy that decides for eliminated seats: any legal move, all as likely.

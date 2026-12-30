@@ -9,7 +9,7 @@ import (
 	"math"
 	"math/rand/v2"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
+	"github.com/massun-onibakuchi/facetline/engine"
 )
 
 // Policy is a way to play. It keeps nothing from one decision to the next.

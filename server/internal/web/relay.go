@@ -12,7 +12,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/feed"
+	"github.com/massun-onibakuchi/facetline/server/internal/feed"
 )
 
 // relay holds the live games as the arena's feed describes them, and passes every change on to the

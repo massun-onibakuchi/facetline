@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // Facts is what the arena adds to a record, as far as a replay needs it.

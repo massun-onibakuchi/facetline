@@ -16,7 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/admin"
+	"github.com/massun-onibakuchi/facetline/server/internal/admin"
 )
 
 // HouseKey is the key the house bots of a test database were made with.

@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/house"
-	"github.com/massun-onibakuchi/gemgate/server/internal/table"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/table"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // Player is somebody to seat. At most one of Command and Policy is set; a player with neither is

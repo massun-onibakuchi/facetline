@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // Handler receives what arrives on a link. Its methods are called from the link's reading goroutine,

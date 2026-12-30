@@ -15,11 +15,11 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/house"
-	"github.com/massun-onibakuchi/gemgate/server/internal/local"
-	"github.com/massun-onibakuchi/gemgate/server/internal/replay"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/local"
+	"github.com/massun-onibakuchi/facetline/server/internal/replay"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 const localUsage = `Usage: facetline local [flags]

@@ -6,7 +6,7 @@ import (
 	"math/bits"
 	"strconv"
 
-	"github.com/massun-onibakuchi/gemgate/internal/scan"
+	"github.com/massun-onibakuchi/facetline/internal/scan"
 )
 
 // The JSON forms are those of api/bot-protocol.schema.yaml.

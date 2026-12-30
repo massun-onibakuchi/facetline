@@ -13,7 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/rating"
+	"github.com/massun-onibakuchi/facetline/server/internal/rating"
 )
 
 // Band is how far apart two general bots may be rated once the first has waited long enough.

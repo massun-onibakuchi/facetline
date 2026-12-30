@@ -11,7 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/rating"
+	"github.com/massun-onibakuchi/facetline/server/internal/rating"
 )
 
 type (

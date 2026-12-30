@@ -1,6 +1,6 @@
 package house
 
-import "github.com/massun-onibakuchi/gemgate/engine"
+import "github.com/massun-onibakuchi/facetline/engine"
 
 // weights say what a position's parts are worth, in thousandths of a point of prestige. They were
 // found once by self-play and are part of every policy that uses them: other weights make other

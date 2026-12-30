@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/table"
+	"github.com/massun-onibakuchi/facetline/server/internal/table"
 )
 
 // outage notices when most participants lose their connection at once. That is the arena's own doing:

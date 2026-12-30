@@ -8,10 +8,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/conduct"
-	"github.com/massun-onibakuchi/gemgate/server/internal/link"
-	"github.com/massun-onibakuchi/gemgate/server/internal/table"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/server/internal/conduct"
+	"github.com/massun-onibakuchi/facetline/server/internal/link"
+	"github.com/massun-onibakuchi/facetline/server/internal/table"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // notify sends a notice.

@@ -15,8 +15,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/arena"
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/arena"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
 )
 
 // Store is where files are read from. It is an objects.Bucket.

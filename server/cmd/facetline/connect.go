@@ -17,8 +17,8 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/link"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/server/internal/link"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 const connectUsage = `Usage: facetline connect [flags] -- <program> [arguments]

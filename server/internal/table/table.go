@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // Link is one participant's connection. A participant in several seats uses the same one for all.

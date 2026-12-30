@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/conduct"
-	"github.com/massun-onibakuchi/gemgate/server/internal/table"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/conduct"
+	"github.com/massun-onibakuchi/facetline/server/internal/table"
 )
 
 // A journal is the file of one game in progress, one line per change, from which a restarted arena

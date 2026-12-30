@@ -14,10 +14,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/db"
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/house"
-	"github.com/massun-onibakuchi/gemgate/server/internal/names"
+	"github.com/massun-onibakuchi/facetline/db"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/names"
 )
 
 // Migrate brings the schema up to date, states the grants again and sets the passwords of the

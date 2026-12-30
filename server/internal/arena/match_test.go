@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/settings"
+	"github.com/massun-onibakuchi/facetline/server/internal/settings"
 )
 
 // Each case is a queue in which ids stand for bots; an owner is a bot's id unless given.

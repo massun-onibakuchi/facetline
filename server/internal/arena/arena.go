@@ -21,13 +21,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/conduct"
-	"github.com/massun-onibakuchi/gemgate/server/internal/feed"
-	"github.com/massun-onibakuchi/gemgate/server/internal/link"
-	"github.com/massun-onibakuchi/gemgate/server/internal/settings"
-	"github.com/massun-onibakuchi/gemgate/server/internal/table"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/conduct"
+	"github.com/massun-onibakuchi/facetline/server/internal/feed"
+	"github.com/massun-onibakuchi/facetline/server/internal/link"
+	"github.com/massun-onibakuchi/facetline/server/internal/settings"
+	"github.com/massun-onibakuchi/facetline/server/internal/table"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // Modes of a game, as in the game_mode type.

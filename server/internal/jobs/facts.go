@@ -1,6 +1,6 @@
 package jobs
 
-import "github.com/massun-onibakuchi/gemgate/engine"
+import "github.com/massun-onibakuchi/facetline/engine"
 
 // factsVersion changes when the same record would give other facts.
 const factsVersion = 1

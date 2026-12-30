@@ -12,7 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // Process is a link to a program that reads and writes one JSON message per line. What the program has

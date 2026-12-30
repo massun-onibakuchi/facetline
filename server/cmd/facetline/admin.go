@@ -12,8 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/nacl/box"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/admin"
-	"github.com/massun-onibakuchi/gemgate/server/internal/recovery"
+	"github.com/massun-onibakuchi/facetline/server/internal/admin"
+	"github.com/massun-onibakuchi/facetline/server/internal/recovery"
 )
 
 const adminUsage = `Usage: facetline admin <command>

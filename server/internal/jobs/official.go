@@ -10,8 +10,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/rating"
-	"github.com/massun-onibakuchi/gemgate/server/internal/settings"
+	"github.com/massun-onibakuchi/facetline/server/internal/rating"
+	"github.com/massun-onibakuchi/facetline/server/internal/settings"
 )
 
 // contender is a bot of a ladder as an official run sees it.

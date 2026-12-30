@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/botclient"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/botclient"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // Token is the connection token of a policy's bot on a ladder. It follows from one key, so that

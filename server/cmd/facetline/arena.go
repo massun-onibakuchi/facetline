@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/arena"
-	"github.com/massun-onibakuchi/gemgate/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/arena"
+	"github.com/massun-onibakuchi/facetline/server/internal/house"
 )
 
 func openPool(ctx context.Context, connections int32) (*pgxpool.Pool, error) {

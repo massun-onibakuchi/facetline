@@ -13,7 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/server/internal/settings"
+	"github.com/massun-onibakuchi/facetline/server/internal/settings"
 )
 
 func (s *Server) getOwner(r *http.Request, q *query) (any, error) {

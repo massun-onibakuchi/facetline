@@ -12,10 +12,10 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/feed"
-	"github.com/massun-onibakuchi/gemgate/server/internal/replay"
-	"github.com/massun-onibakuchi/gemgate/server/internal/table"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/feed"
+	"github.com/massun-onibakuchi/facetline/server/internal/replay"
+	"github.com/massun-onibakuchi/facetline/server/internal/table"
 )
 
 // game is a table and what the arena keeps about it. As the table's host it is used by the table's

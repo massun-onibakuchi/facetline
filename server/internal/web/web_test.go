@@ -19,15 +19,15 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
-	"github.com/massun-onibakuchi/gemgate/engine"
-	"github.com/massun-onibakuchi/gemgate/server/internal/arena"
-	"github.com/massun-onibakuchi/gemgate/server/internal/botclient"
-	"github.com/massun-onibakuchi/gemgate/server/internal/house"
-	"github.com/massun-onibakuchi/gemgate/server/internal/jobs"
-	"github.com/massun-onibakuchi/gemgate/server/internal/objects"
-	"github.com/massun-onibakuchi/gemgate/server/internal/pgtest"
-	"github.com/massun-onibakuchi/gemgate/server/internal/web"
-	"github.com/massun-onibakuchi/gemgate/server/internal/wire"
+	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/arena"
+	"github.com/massun-onibakuchi/facetline/server/internal/botclient"
+	"github.com/massun-onibakuchi/facetline/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/jobs"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/pgtest"
+	"github.com/massun-onibakuchi/facetline/server/internal/web"
+	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
 // town is the whole arena in one process: every role with its own database user, as in production.
