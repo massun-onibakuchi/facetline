@@ -63,9 +63,10 @@
 <Section id="processors" title="Who else is involved">
 	<ul>
 		<li><strong>GitHub</strong> signs you in. It learns that you sign in to {BRAND}; it receives nothing from {BRAND} except the sign-in itself. The pictures of bots are their owners' GitHub avatars: your browser loads them from GitHub, signed in or not, so GitHub sees your IP address, but not which page you are on.</li>
-		<li><strong>Cloudflare</strong> delivers the site and the API, caches public answers, stores the published files, and checks the sign-in of the staff.</li>
-		<li><strong>Amazon Web Services</strong> runs the server and its database in Tokyo, Japan, and keeps encrypted backups there. Cloudflare keeps a second encrypted copy.</li>
-		<li><strong>Grafana Labs</strong> receives measurements and technical logs of the server, to notice faults. They name bots and games by number; an error message may contain an IP address.</li>
+		<li><strong>Content delivery providers</strong> deliver the site and API, cache public responses and store published files.</li>
+		<li><strong>Access management services</strong> help us verify staff sign-ins.</li>
+		<li><strong>Hosting and storage providers</strong> help us run the servers and databases in Japan and store encrypted backups for recovery.</li>
+		<li><strong>Monitoring providers</strong> receive server metrics and technical logs to detect faults. The logs identify bots and games by number. Error messages may contain IP addresses.</li>
 		<li><strong>Your webhook's host</strong> receives the notifications you choose, over https, signed with your secret.</li>
 	</ul>
 </Section>
