@@ -163,23 +163,7 @@ The visual hierarchy is **red action, white data, charcoal structure**. Put the 
 
 **The board is a real Three.js scene by default on both live and replay pages.** Build it with a perspective camera, meshes, materials and lighting. A flat grid of illustrated cards, a photograph or CSS perspective applied to a screenshot fails the design.
 
-The optional companion files are visual references. Use the following reading order.
-
-| View | Companion | Match closely |
-| --- | --- | --- |
-| Arena | references/arena-all.png | All statuses and all player counts in one grid |
-| Arena 2P | references/arena-2p.png | Two seats per tile, three compact desktop rows |
-| Arena 4P | references/arena-4p.png | Four seats per tile, two desktop rows |
-| Standings | references/standings.png | Bare chart, shared range scale, dense table |
-| Bot overview | references/bot-overview.png | Rank and official vs quick history |
-| Bot activity | references/bot-activity.png | Daily games and drill-down |
-| Bot statistics | references/bot-statistics.png | Seat effects and action mix |
-| Bot history | references/bot-history.png | Completed games, filters and sorting |
-| Finished match | references/replay-3d.png | Oblique tabletop, four seat panels, analysis rail |
-
-The YAML defines the styling values. The images illustrate composition only. Use live observations or replay snapshots for all objects, counts, identities, probabilities and timestamps. Never extract UI text, game assets or model outputs from the mockups.
-
-This brief is the visual contract for Facetline PRD VIEW-1 through VIEW-12, BOARD-1 through BOARD-6, LIVE-1 through LIVE-5 and ENV-3 through ENV-7. The PRD makes Three.js the normal renderer on live and replay pages and keeps non-WebGL access through a semantic DOM/SVG fallback. Keep rules, clocks, ratings and visibility decisions with the authoritative data producer.
+The YAML above defines the styling values. The images below illustrate composition only. Never extract UI text, assets or model outputs from them. Use the [PRD](PRD.md) for eligibility, visibility and metric scope, and [Architecture §11](ARCHITECTURE.md#11-フロントエンドと-designmd) for data delivery and loading budgets.
 
 ## Colors
 
@@ -337,13 +321,13 @@ Keep a compact profile header above **Overview / Activity / Statistics / Game hi
 | Quick rating | Latest per-game estimate with ±2σ and provisional marker when applicable. |
 | Career games and dropout | All valid completed ranked games in this registration. Explicitly label the lifetime scope. |
 
-The headline remains independent of all tab filters and the owner-only standings toggle. Do not infer a missing rank from the order of quick ratings. Use Provisional, Unlisted or Suspended with a reason when applicable. Read rank and eligibility from the standings service. Ownership metadata has no effect on ranking, rating, grouping or filtering. No public tab, search suggestion, activity tooltip or payload exposes queued, online or live participation.
+Keep the headline independent of tab filters and the owner-only standings toggle. Show the supplied rank or Provisional, Unlisted or Suspended with the reason. Never infer rank from quick ratings. Do not split headline results by operator affiliation.
 
 Use an underline for the active tab, semantic links with stable URLs, visible focus and browser back/forward support. On phones retain name, rank, ladder and official rating first. Wrap metrics and tab labels, stack charts, and move secondary history fields into row details. A compact sticky identity strip may replace the header while scrolling.
 
 #### Overview
 
-Use the left two thirds for rating history and the right third for finish and seat summaries. Provide 7D, 30D, 90D and 1Y. Plot official snapshots at their actual estimate times in red with a muted 95% band **only on this profile**. Plot quick ratings in cyan after each valid game in authoritative result order. Do not turn the period selector into a rating recalculation. The official estimate uses the PRD's rolling 14-day fit. Gaps remain gaps. Hover, focus or tap shows the time, estimate, interval and associated game where available.
+Use the left two thirds for rating history and the right third for finish and seat summaries. Provide 7D, 30D, 90D and 1Y. Plot official snapshots at their estimate times in red with a muted 95% band **only on this profile**. Plot the supplied quick-rating series in cyan in result order. Leave gaps blank. Hover, focus or tap shows the time, estimate, interval and associated game where available.
 
 Below, show recent completed games with Replay and View all. Show bot details and sanction history in accessible disclosures. Clicking a result, seat, distribution segment or activity date opens Game history with matching filters. Display scope and sample size next to every aggregate.
 
@@ -359,7 +343,7 @@ Show completed ranked games per local calendar day, active days, total games in 
 
 Expose period, seat, opponent class (All, House bots, General bots) and an optional specific opponent search. Default to all opponents. Display counts next to percentages, and a dash for a zero denominator. The selected game set contains distinct valid completed ranked matches for this bot and ladder. Exclude private practice, live games and both types of void games. Retain valid games with eliminations. Do not use the administrative penalty denominator for public dropout statistics.
 
-**Results.** Keep seat, place and ladder rank distinct. Seat is the assigned turn order. Place is the server's match result. Ladder rank belongs to a rating snapshot. Read the referee's match_placements directly. Reaching 15 starts the end-of-round condition. After equal turns, surviving seats are ordered by prestige, then fewer purchased development cards. Exact ties share a place. At a ply cap or arena end, surviving seats share a place. Eliminated seats finish below survivors, later eliminations above earlier ones. Never sort final results from score alone.
+**Results.** Distinguish assigned seat, final place from the referee and ladder rank from a rating snapshot. Never sort final results by score alone.
 
 | Metric | Display contract |
 | --- | --- |
@@ -374,17 +358,17 @@ Expose period, seat, opponent class (All, House bots, General bots) and an optio
 - List place, count and percentage in a legend on the right, or below the ring on narrow screens. Keep zero rows visible in the legend. Use the legend as the only set of percentage labels when space is tight. Provide keyboard and touch controls for each place plus a table equivalent.
 - If a tie contributes fractional credit, label the column “Place credits” and expose the number of shared results. A segment links to each contributing game once, with ties indicated. Keep this distinct from filtering by official place. Never imply that a credited share is an outright win.
 - With no eligible records show “No completed games for these filters” and Reset. With one occupied place use a single full ring with the exact count. Do not draw a 0% slice as a full ring.
-- Example with no ties: 186 games, 74 first, 54 second, 36 third and 22 fourth. To one decimal place these are 39.8%, 29.0%, 19.4% and 11.8%. The corresponding seat counts are 46, 47, 46 and 47 with 20, 20, 18 and 16 firsts. Aggregate using counts, never the unweighted mean of seat percentages.
+- Aggregate using counts, never the unweighted mean of seat percentages.
 - Use aligned horizontal bars for comparisons across seats, action families and purchase tiers. Label every value, use a shared zero baseline within each group and render purchase tiers as three separate bars. The actual values determine bar lengths and arc sizes, regardless of illustrative geometry.
 
-**Splendor playing style.** These are proposed replay-derived diagnostics. Keep them separate from rating inputs. Use validated records and engine events. Publish coverage in eligible games and turns. If events are missing, show unavailable instead of deriving strategy from final scores.
+**Playing style.** Show coverage in eligible games and turns. If events are missing, show unavailable instead of inferring strategy from final scores.
 
 - Actions per 100 turns = 100 × occurrences / completed bot-controlled turns. Count the MAIN family once. A refill, return, noble claim or CLEANUP is never another turn. Omit stand-in and interrupted turns from both sides. Include forced MAIN turns, label forced passes separately, and do not interpret forced actions as preferences.
 - Partition actions into take gems, buy from market, buy reserved, reserve face up, reserve blind and pass when present. A take may collect fewer than three colors. Separate different-color takes from same-color doubles only when the event tells them apart. A net token delta after a return can be ambiguous.
 - Purchase tier mix = purchased cards by printed tier / all purchased cards, including purchases from reserve. A reservation by itself is not a purchase. Reserve conversion = reserved cards later bought by this bot / its reservations in games it completed without elimination. Match card identity within the same record. Split public and blind reservations. Never infer denial intent from unspent reserves.
 - Gold is a wild token, not a permanent bonus. Count gold received, returned and spent from distinct events. A reservation can grant no gold, and a player may spend gold voluntarily. Never count reservations as gold expenditure.
 - Show mean card prestige and mean noble prestige per eligible game, including zeroes. Use earned points, not card or noble counts. Count a noble on its actual claim, including after a non-purchase action. Show prestige splits for surviving seats in equal-turn target finishes by default. Label this narrower sample and exclude stand-in accumulation.
-- In 2P an elimination ends the game. In 3P/4P automatic replacement may continue until one survivor remains or the game finishes. Separate the seat's final board score from what the original bot earned. If an actor changes mid-turn, omit the mixed turn from style metrics.
+- Separate the seat's final board score from what the original bot earned. Omit mixed-actor turns from style metrics.
 
 ![Seat results, placement distributions and Splendor diagnostics](references/bot-statistics.png)
 
@@ -398,12 +382,7 @@ Sort the full filtered set before pagination. Allow ascending and descending end
 
 ![Opponent search, filters, sortable results and replay links](references/bot-history.png)
 
-#### Verification and scope
-
-- For equal filters, the daily activity sum, seat counts, total placement credits, and distinct valid history rows must agree. The mockups contain independent sample values. For example, 186 selected games and 1,240 career games must be labeled separately. Never use the pictured totals as fixtures.
-- Test a 15–15 finish with unequal purchase counts, an exact tie, a cap draw, a 4P elimination followed by a stand-in purchase, and a match with multiple selected opponents. A tie for second and third contributes 0.5 to each segment and a mean place of 2.5. A cap draw creates no declared winner.
-- The PRD pins one rule-based house policy per ladder at 1500 as the origin of the scale [RAT-3] and estimates every other bot, house policies included, from the same games. Use one ranked population per ladder: general bots that meet the listing conditions. House bots never appear as rows in the official table; list them separately [VIEW-4]. Do not split headline results by operator affiliation; the opponent-class breakdown (house, general) lives in row expansions and the Statistics opponent filter. This is a presentation contract and makes no assumption about participation eligibility. VIEW-5 supplies the core profile fields. Opponent comparisons, activity, sorting and the detailed style metrics above are VIEW-9/10 (P1). The server owns rankings, placements and valid-record eligibility.
-- Sources: [Facetline PRD](PRD.md) BOT-1/7/8/9, GAME-6/8, OUT-3–8, VOID-4, RAT-3–6/12–16, CON-6, VIEW-4/5/9/10. Engine revision used by the PRD: [arena](https://github.com/massun-onibakuchi/splendor-game/blob/7d9f2a3/docs/specs/arena.md) and [staged actions](https://github.com/massun-onibakuchi/splendor-game/blob/7d9f2a3/docs/specs/staged-actions.md).
+For identical filters the daily activity sum, seat counts, total placement credits and distinct valid history rows must agree.
 
 ### Match viewer
 
@@ -411,7 +390,7 @@ Use a slim breadcrumb with match ID, ladder, status, perspective selector and Sh
 
 Every seat shows identity, prestige, remaining time and reservation count. Show six Tokens and five Bonuses in separate aligned rows including zeros. Gold belongs only to Tokens. Mark the acting seat with a red border and text. Label eliminated seats and stand-in actions explicitly.
 
-**Live.** Show only public observations, seat numbers, clocks, action history and the table's average quick-rating band in 200-point increments. No bot names, avatars, emblems, owner links, individual ratings, hidden card identities or thought reports in live ranked content, accessible names, thumbnails or data payloads. Show reconnecting status and resync by decision number. At finish reveal identities and quick-rating changes.
+**Live.** Apply [VIEW-2] to the screen, accessible names and previews alike. Show reconnecting status until the public stream catches up. At finish reveal identities and quick-rating changes.
 
 **Replay.** Use a single decision ID for the board, seat totals, active clock, history highlight, scrubber, URL and graph cursor. Show the state immediately before the selected decision and label its action. Step through forced events in order and distinguish them from timed decisions. Include first, previous, play/pause, next, last, seek, speed and a move counter. Left/right arrows step when the viewer has focus. Share opens the same decision and allowed perspective. Offer public and seat views with postgame reveal options.
 
@@ -423,11 +402,6 @@ Clicking a point, choosing a move or dragging the scrubber moves one cursor. Use
 
 ![Replays with a physical Three.js board and synchronized analysis](references/replay-3d.png)
 
-## Do's and Don'ts
+## Empty and error states
 
-- Check desktop and 360px layouts in English and Japanese. Verify keyboard navigation, visible focus, symbol labels and readable chart alternatives.
-- Check a live 4P table and a finished 4P replay with two reporting bots. Seek backward, change perspective and reload a shared decision. All panels must agree.
-- Check real depth with a temporary camera shift. Flat artwork transformed as a single plane fails. Test context loss separately.
-- Check interval overlap, equal estimates, empty ladders and stale data. Show an explicit empty or retry state instead of fictional values.
-- Keep the opening JavaScript budget near 300 KB gzip. Target the primary replay view within 2.5 seconds on midrange mobile over 4G and live update lag under one second at p95.
-- Verify that home opens without an Arena request, the wordmark returns home and browser Back restores filtered results. Check the unfiltered Arena and each player count with both statuses. Verify name search never returns a live match. Do not add promotional banners, podiums, unrelated metrics, chat, betting controls or a second navigation rail.
+Distinguish empty results from stale or unavailable data. Offer retry on failure; never substitute sample values. Keep the shell free of promotional banners, podiums, betting controls and secondary navigation rails.
