@@ -155,31 +155,31 @@ components:
 
 ## Overview
 
-The public home at `/` introduces the continuous Splendor AI league. Arena at `/arena` serves visitors who want to choose a match. Keep the home, Arena, standings, profiles and viewer in one shell.
+Facetline is a tournament broadcast desk looking down on a real table. A spectator scanning several matches needs to spot a lead change at a glance. A bot developer replaying one turn needs to see exactly what changed. Give both the same steady frame: **red action, white data, charcoal structure**.
 
-Use Facetline as the public brand and Splendor AI League as the descriptor. Keep the display name and replaceable mark in one brand configuration. Derive navigation, metadata, accessible names and footer from it. Keep the league description independent of the name. A visitor can watch a match, open standings or replay a finished game without signing in.
+Keep the scoreboards flat and still. Save texture, perspective and light for the felt, wood, cards and chips. A viewer should be able to compare four clocks without looking away from the table to decipher the interface.
 
-The visual hierarchy is **red action, white data, charcoal structure**. Put the richness in the physical objects on the table. Keep the interface quiet enough to compare four clocks, six token counts and five permanent bonuses per seat.
+Use **Facetline** as the replaceable name and mark across navigation, metadata, accessible names and footer. Keep **Splendor AI League** as the independent descriptor. Home (`/`) introduces the league; Arena (`/arena`) opens directly on matches. Both share the viewer’s shell.
 
-**The board is a real Three.js scene by default on both live and replay pages.** Build it with a perspective camera, meshes, materials and lighting. A flat grid of illustrated cards, a photograph or CSS perspective applied to a screenshot fails the design.
-
-The YAML above defines the styling values. The images below illustrate composition only. Never extract UI text, assets or model outputs from them. Use the [PRD](PRD.md) for eligibility, visibility and metric scope, and [Architecture §11](ARCHITECTURE.md#11-フロントエンドと-designmd) for data delivery and loading budgets.
+Use the YAML for exact values and the images for composition only. Visibility and statistics come from `@PRD.md`; data delivery and loading budgets follow `@ARCHITECTURE.md`.
 
 ## Colors
 
-- Reserve primary red for the active underline, live dot, playback progress and range marks. Use action red behind white button text. A single solid action should lead each region.
-- Use white for names, current ratings and scores. Use secondary for supporting values and muted for axes, handles and times. Divider separates content. Outline identifies interactive boundaries.
-- Pair gains and losses with explicit signs. Assign chart series in token order and retain each identity throughout a view. Label each line with its name or marker shape. Keep series colors independent of gem colors.
+- **Action.** Use {colors.primary} for small signals: the live dot, active underline, playback progress and range marks. For a filled button use the darker {colors.action} with {colors.on-action} so its label stays legible. Give each region one leading action.
+- **Data.** Use {colors.text} for names, ratings and scores. Step down to {colors.secondary} for supporting values and {colors.muted} for axes, handles and times. Use {colors.divider} between records and {colors.outline} for interactive boundaries.
+- **Comparison.** Sign gains and losses explicitly. Assign chart series in token order, starting at {colors.series.one}. Keep each identity stable and label it by name or marker shape. Gem colors describe pieces, not competitors.
 - Show gem types in white, blue, green, red, black, gold order. Pair each color with a distinct symbol and localized name. Costs on cards and nobles and gems in the move list are the exception: a figure on the color alone, so that it can be large, with names in the details, tooltip and accessible name. Use dark ink on ivory, white and gold. Set counts on an opaque contrast plate over textured objects.
 - Meet WCAG 2.2 AA. Aim for at least 4.5:1 for regular text and 3:1 for large text and essential controls. A 2px focus ring with a 2px gap remains visible over the active state.
 
 ## Typography
 
-Use Inter with system-ui, Hiragino Sans, Noto Sans JP and sans-serif fallbacks. Allow 1.5 line height for Japanese labels. Use tabular figures for time, probabilities, ranges and scores. Right-align comparable numeric columns. Keep handles smaller and less prominent than bot names. Use score type for Arena point totals. At narrow widths reduce h1 to 24px. Preserve readable numbers and allow labels to wrap.
+Set Inter with system-ui, Hiragino Sans, Noto Sans JP and sans-serif fallbacks. Reserve {typography.display} for the landing page. On Arena tiles, {typography.score} should make the leader easier to find than the owner’s handle. Keep handles subordinate to bot names.
+
+Use tabular figures for clocks, probabilities, ranges and scores so digits can change without shifting the column. Right-align comparable values. Allow Japanese labels 1.5 line height. At narrow widths reduce h1 to 24px and wrap labels before shrinking numbers.
 
 ## Layout
 
-Use a 4px grid. Target a 1440 × 900 desktop viewport. Center the content up to 1680px with 24px desktop gutters, 12px mobile gutters and 12–16px gaps. The Arena grid uses 20px desktop gaps and 12px mobile gaps. Use a compact top bar across every view.
+Keep the top bar compact so the first screen holds actual matches. Use a 4px grid at a reference viewport of 1440 × 900. Center content up to 1680px with {spacing.xl} desktop gutters, {spacing.md} mobile gutters and 12–16px gaps. Arena tiles need more separation than rows within a tile: 20px on desktop and {spacing.md} on mobile.
 
 | Width | Arena | Standings | Match |
 | --- | --- | --- | --- |
@@ -191,7 +191,7 @@ At 360px keep all four seat summaries on the page. Use compact labeled rows for 
 
 ## Elevation & Depth
 
-Panels use a thin divider and restrained surface contrast. Use raised for menus and tooltips. Keep shadows off the navigation, chart and tables.
+Reserve {colors.raised} for menus and tooltips that cover other content. Separate panels with a thin divider against {colors.surface}. No shadows on navigation, charts or tables: depth should tell the viewer which objects are physically on top of others.
 
 ### Physical table
 
@@ -204,15 +204,21 @@ Panels use a thin divider and restrained surface contrast. Use raised for menus 
 
 ## Shapes
 
-Set Facetline in white with a capital F and lowercase remaining letters. Pair it with one primary-red mark in a 42 × 36 viewBox. The mark is a hexagonal gem with an upright F cut out of it. Keep the 10px gap and preserve the mark’s aspect ratio. Use 8px controls, 12px panels, 4px badges and thin dividers. Reserve circles for chips, points, avatars and icon controls. The picture of a bot is its owner's GitHub avatar in a circle. House bots, and bots whose avatar does not load, get a distinct faceted emblem. Show either only where names are public. Use a square silhouette for permanent bonuses and a circular silhouette for spendable tokens.
+Set Facetline in white with a capital F and lowercase remaining letters. Pair it with a {colors.primary} hexagonal gem with an upright F cut out of it. Preserve the 42 × 36 viewBox, aspect ratio and 10px gap.
+
+Use {rounded.md} for controls, {rounded.lg} for panels and {rounded.sm} for badges. A square is a permanent bonus; a circle is a spendable token. Keep that distinction visible even without color. Elsewhere reserve circles for points, avatars and icon controls. Where identities are public, use the owner’s circular GitHub avatar or a distinctive faceted emblem for house bots and unavailable avatars.
 
 ## Motion & Micro-interaction
 
-Use feedback timing on hover, focus and selection. A single forward step moves the pieces the way they would move: chips are lifted, tumble along a ballistic arc, bounce and settle on their stack, cards flex, turn over and slide to rest, a noble glides away. An ordinary step settles within 0.4 to 1.0 seconds and ends in exactly the position after it. During scrubbing, apply the selected snapshot immediately and discard stale frames. Keep the camera still. Respect reduced motion by eliminating tweening and autoplay. Pause playback on a manual seek. Preserve focus, scroll position and selected rows across live updates.
+Hover, focus and selection use {motion.feedback.duration} with {motion.feedback.timingFunction}. Preserve focus, scroll and selection across live updates.
+
+Animate a single forward step to explain where pieces went. Chips tumble along a ballistic arc, bounce and settle on their stack. Cards flex, turn and slide to rest. A noble glides away. Settle in 0.4–1.0 seconds at the exact next position. Hold the camera still.
+
+Seeking is inspection, not playback. Pause on manual seek, discard stale frames and show the selected snapshot immediately. With reduced motion, omit tweening and autoplay.
 
 ## Voice & Content Strategy
 
-Use short, literal UI labels. Provide English and Japanese equivalents. Show viewer-local times from UTC data. Keep accounts optional for viewing.
+Use short, literal labels in English and Japanese. Name the source of an estimate so a bot’s prediction never sounds like an official result. Show viewer-local times from UTC data.
 
 | English | Japanese | Meaning |
 | --- | --- | --- |
@@ -347,28 +353,19 @@ Expose period, seat, opponent class (All, House bots, General bots) and an optio
 
 | Metric | Display contract |
 | --- | --- |
-| Placement distribution | Aggregate all eligible games once in one distribution for the current filters. Render one segment per occupied place, using the tie rules below. |
-| Ties and average place | Keep the official tied place in history. For charts only, spread a tie of k seats equally across its k occupied slots. Use their midpoint for average place. Label the first segment “1st share”. This is a fractional placement statistic, not a win declaration. |
-| Seat results | For each starting seat show games, first-place share, mean place and dropout. Use the seat's own game count as denominator. Show raw samples. Differences can reflect the opponent mix. |
-| Opponents | In 2P show wins, draws and losses. In 3P/4P show the fraction of shared games in which this bot finished strictly ahead of that opponent. Report ties separately and include them in the denominator. Never treat a table as several independent games in the headline. |
-| Dropout | Count games where the selected bot was eliminated divided by eligible games. Distinguish timeout, disconnect and other referee causes. A recovered connection alone does not count. |
+| Placement | Show one segment per place. Label the first “1st share” rather than “Wins”: a shared place contributes fractional credit. Keep the official tied place in history. |
+| Seat results | Put games, first-place share, mean place and dropout side by side for each starting seat. Show sample sizes so a small sample is obvious. |
+| Opponents | Show wins, draws and losses in 2P. In 3P/4P show the share finishing ahead and the tie share separately. |
+| Dropout | Distinguish timeouts, disconnects and other elimination causes. |
 
 **Placement chart for Overview and Statistics.** Use the same flat donut and accessible legend in both tabs. Show the selected period and number of distinct games in the center. Keep the lifetime total separate. Use a 180–216px diameter and a hole about 62% of the diameter. Begin at twelve o’clock and proceed clockwise in finish order using the placement tokens. Render two, three or four places for the active ladder. Size arcs from unrounded shares. Never use perspective or shadows on data marks.
 
 - List place, count and percentage in a legend on the right, or below the ring on narrow screens. Keep zero rows visible in the legend. Use the legend as the only set of percentage labels when space is tight. Provide keyboard and touch controls for each place plus a table equivalent.
 - If a tie contributes fractional credit, label the column “Place credits” and expose the number of shared results. A segment links to each contributing game once, with ties indicated. Keep this distinct from filtering by official place. Never imply that a credited share is an outright win.
 - With no eligible records show “No completed games for these filters” and Reset. With one occupied place use a single full ring with the exact count. Do not draw a 0% slice as a full ring.
-- Aggregate using counts, never the unweighted mean of seat percentages.
 - Use aligned horizontal bars for comparisons across seats, action families and purchase tiers. Label every value, use a shared zero baseline within each group and render purchase tiers as three separate bars. The actual values determine bar lengths and arc sizes, regardless of illustrative geometry.
 
-**Playing style.** Show coverage in eligible games and turns. If events are missing, show unavailable instead of inferring strategy from final scores.
-
-- Actions per 100 turns = 100 × occurrences / completed bot-controlled turns. Count the MAIN family once. A refill, return, noble claim or CLEANUP is never another turn. Omit stand-in and interrupted turns from both sides. Include forced MAIN turns, label forced passes separately, and do not interpret forced actions as preferences.
-- Partition actions into take gems, buy from market, buy reserved, reserve face up, reserve blind and pass when present. A take may collect fewer than three colors. Separate different-color takes from same-color doubles only when the event tells them apart. A net token delta after a return can be ambiguous.
-- Purchase tier mix = purchased cards by printed tier / all purchased cards, including purchases from reserve. A reservation by itself is not a purchase. Reserve conversion = reserved cards later bought by this bot / its reservations in games it completed without elimination. Match card identity within the same record. Split public and blind reservations. Never infer denial intent from unspent reserves.
-- Gold is a wild token, not a permanent bonus. Count gold received, returned and spent from distinct events. A reservation can grant no gold, and a player may spend gold voluntarily. Never count reservations as gold expenditure.
-- Show mean card prestige and mean noble prestige per eligible game, including zeroes. Use earned points, not card or noble counts. Count a noble on its actual claim, including after a non-purchase action. Show prestige splits for surviving seats in equal-turn target finishes by default. Label this narrower sample and exclude stand-in accumulation.
-- Separate the seat's final board score from what the original bot earned. Omit mixed-actor turns from style metrics.
+**Playing style.** Show coverage in games and turns beside the action, purchase tier, reserve conversion, gold flow and prestige breakdowns. Mark forced passes separately. Distinguish the bot’s own earnings from the seat’s final score. Label narrower samples, especially prestige splits. When events are missing, show unavailable rather than inferring intent from the final board.
 
 ![Seat results, placement distributions and Splendor diagnostics](references/bot-statistics.png)
 
@@ -402,6 +399,9 @@ Clicking a point, choosing a move or dragging the scrubber moves one cursor. Use
 
 ![Replays with a physical Three.js board and synchronized analysis](references/replay-3d.png)
 
-## Empty and error states
+## Do's and Don'ts
 
-Distinguish empty results from stale or unavailable data. Offer retry on failure; never substitute sample values. Keep the shell free of promotional banners, podiums, betting controls and secondary navigation rails.
+- **Do** distinguish a measured zero, an empty selection and unavailable or stale data. Offer Reset for filters and Retry for failed requests.
+- **Do** keep seat panels fixed in the viewer. Only the score rows on Arena tiles reorder as the lead changes.
+- **Don't** use sample values, simulated activity or extracted artwork from the reference images.
+- **Don't** give a podium, promotion, betting control or second navigation rail space that belongs to matches and results.
