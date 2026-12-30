@@ -17,7 +17,14 @@ jobs:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v5
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v5
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: checks-v1-${{ hashFiles('go.sum', 'mise.toml') }}
       - run: mise run check
+      - run: go test -count=1 -run '^TestPoliciesNeverChange$/^search-1600-v1$' ./server/internal/house
       # The generated client types are not committed by hand.
       - run: git diff --exit-code
 
@@ -37,12 +44,29 @@ jobs:
       - uses: jdx/mise-action@v5
         with: {install_args: go}
       - uses: actions/cache@v5
-        with:
+        with: &race-cache
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
           key: race-v1-${{ hashFiles('go.sum', 'mise.toml') }}
-      - run: go test -count=1 -race -v ./...
+      # Quartz runs serially in contracts and under -race in the policy matrix.
+      - run: go test -count=1 -race -skip '^TestQuartz$|^TestPoliciesNeverChange$/^search-1600-v1$' ./...
+
+  # Each job replays one complete deterministic game with the race detector.
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seats: [2, 3, 4]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: jdx/mise-action@v5
+        with: {install_args: go}
+      - uses: actions/cache/restore@v5
+        with: *race-cache
+      - run: go test -count=1 -race -run '^TestQuartz$/^${{ matrix.seats }}P$' ./server/internal/house
 
   engine:
     runs-on: ubuntu-24.04
@@ -52,13 +76,27 @@ jobs:
         with: {submodules: true}
       - uses: jdx/mise-action@v5
         with: {install_args: go uv}
+      - id: oracle
+        run: echo "rev=$(git rev-parse HEAD:extern/splendor-game)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v5
+        id: wheel
         with:
           path: |
-            ~/.cache/uv
+            /tmp/wheels
             ~/.cache/go-build
-          key: oracle-v1-${{ hashFiles('extern/splendor-game/**', 'tools/oracle_games.py', 'mise.toml') }}
-      - run: mise run check:engine
+          key: oracle-py312-${{ steps.oracle.outputs.rev }}-${{ hashFiles('mise.lock', 'tools/oracle_games.py') }}
+      - if: steps.wheel.outputs.cache-hit != 'true'
+        run: uv build --python 3.12 --wheel --out-dir /tmp/wheels extern/splendor-game
+      - run: uv venv --python 3.12 && uv pip install /tmp/wheels/*.whl
+      # Split the same seeds across four cores, keeping the generator and replay failures fatal.
+      - name: Compare all 3,000 seeds with splendor-game
+        shell: bash
+        run: |
+          go test -c -o /tmp/engine.test ./engine
+          seq 1 250 1000 | xargs -P 4 -n 1 bash -c '
+            .venv/bin/python tools/oracle_games.py 250 "$1" > "/tmp/oracle-$1.jsonl" &&
+            FACETLINE_ORACLE_GAMES="/tmp/oracle-$1.jsonl" /tmp/engine.test -test.run Oracle -test.v
+          ' oracle
 
   web:
     runs-on: ubuntu-24.04
@@ -66,6 +104,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: jdx/mise-action@v5
+        with: {install_args: node pnpm}
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r test
       - run: pnpm --filter @facetline/app build
@@ -81,6 +120,22 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - run: cp deploy/example.env deploy/.env && docker compose --file deploy/compose.yaml build arena postgres
+      - uses: docker/setup-buildx-action@v3
+      - run: |
+          cp deploy/example.env deploy/.env
+          docker compose --file deploy/compose.yaml build --print arena postgres > /tmp/bake.json
+      - uses: docker/bake-action@v6
+        with:
+          source: .
+          files: /tmp/bake.json
+          targets: |
+            arena
+            postgres
+          load: true
+          set: |
+            arena.cache-from=type=gha,scope=arena
+            arena.cache-to=type=gha,scope=arena,mode=min
+            postgres.cache-from=type=gha,scope=postgres
+            postgres.cache-to=type=gha,scope=postgres,mode=min
       - run: docker run --rm --volume "$PWD/deploy:/deploy:ro" --entrypoint promtool prom/prometheus:v3.9.1 check rules /deploy/alerts.yaml
       - run: docker run --rm --volume "$PWD/deploy:/deploy:ro" grafana/alloy:v1.13.1 validate /deploy/monitor.alloy

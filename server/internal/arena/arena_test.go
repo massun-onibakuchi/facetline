@@ -146,6 +146,7 @@ func anyMove(_ context.Context, p *wire.Position) engine.Move {
 }
 
 func TestPracticeValidatesABot(t *testing.T) {
+	t.Parallel()
 	h := open(t)
 	h.houseBots()
 	token := h.bot("newcomer", "3p", false)
@@ -171,6 +172,7 @@ func TestPracticeValidatesABot(t *testing.T) {
 }
 
 func TestRankedGames(t *testing.T) {
+	t.Parallel()
 	h := open(t)
 	var players sync.WaitGroup
 	for _, name := range []string{"ann", "bob", "cat", "dan"} {
@@ -202,6 +204,7 @@ func TestRankedGames(t *testing.T) {
 
 // A restart in the middle of games loses nothing: the bots come back and play on.
 func TestRestart(t *testing.T) {
+	t.Parallel()
 	h := open(t)
 	var players sync.WaitGroup
 	for _, name := range []string{"ann", "bob"} {
@@ -235,6 +238,7 @@ func TestRestart(t *testing.T) {
 
 // The database can go away while games run: they go on, and their results arrive later.
 func TestDatabaseOutage(t *testing.T) {
+	t.Parallel()
 	h := open(t)
 	var players sync.WaitGroup
 	over := make(chan struct{}, 2)
@@ -266,6 +270,7 @@ func TestDatabaseOutage(t *testing.T) {
 // A bot that goes away in the middle of a game loses its seat after the grace period and has to wait;
 // the public status does not tell before the game is over.
 func TestElimination(t *testing.T) {
+	t.Parallel()
 	h := open(t, "disconnect_grace_ms", "300")
 	h.houseBots()
 	token := h.bot("quitter", "3p", true)
@@ -297,6 +302,7 @@ func TestElimination(t *testing.T) {
 
 // Whoever gets hold of a house bot's token cannot use it from outside.
 func TestEntrances(t *testing.T) {
+	t.Parallel()
 	h := open(t)
 	token := house.Token(pgtest.HouseKey, house.Staircase(2)[0].ID, "2p")
 	if err := botclient.Run(t.Context(), botclient.Config{URL: h.url(h.public), Token: token, Games: 1, Decide: anyMove}); err == nil {
@@ -309,6 +315,7 @@ func TestEntrances(t *testing.T) {
 
 // A new token takes the old connection down, but not one that was made with it already.
 func TestNewToken(t *testing.T) {
+	t.Parallel()
 	h := open(t)
 	old, changed := h.bot("ann", "2p", true), "ggb_new"
 	ctx, leave := context.WithCancel(t.Context())
@@ -343,6 +350,7 @@ func TestNewToken(t *testing.T) {
 }
 
 func TestDisqualify(t *testing.T) {
+	t.Parallel()
 	h := open(t)
 	h.houseBots()
 	token := h.bot("cheat", "2p", true)
@@ -376,6 +384,7 @@ func TestDisqualify(t *testing.T) {
 
 // When most owners lose their connection at once nobody is eliminated for it.
 func TestOutage(t *testing.T) {
+	t.Parallel()
 	h := open(t, "disconnect_grace_ms", "1500")
 	h.houseBots()
 	ctx, cut := context.WithCancel(t.Context())
