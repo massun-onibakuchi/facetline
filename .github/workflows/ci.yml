@@ -57,24 +57,10 @@ jobs:
       - run: pnpm --filter @facetline/app build
       - run: node tools/check_budget.mjs
 
+  # Windows and macOS run by hand and before a release only.
   sdk:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false # what fails on one system says nothing about the others
-      matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
-        python: ["3.10", "3.14"]
-    steps:
-      - uses: actions/checkout@v6
-      - uses: jdx/mise-action@v5
-        with: {install_args: go uv}
-      - run: go build -o bin/ ./server/cmd/facetline
-      - run: uv run --python ${{ matrix.python }} pytest -q
-        working-directory: sdk/python
-        shell: bash
-        env:
-          FACETLINE: ${{ github.workspace }}/bin/facetline
+    uses: ./.github/workflows/sdk.yml
+    with: {systems: '["ubuntu-24.04"]'}
 
   images:
     runs-on: ubuntu-24.04
