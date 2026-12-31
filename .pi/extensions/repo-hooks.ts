@@ -1,9 +1,10 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { designGate } from "../../.agents/hooks/design.mjs";
 import { skillLinksGate } from "../../.agents/hooks/skill-links.mjs";
+import { translationGate } from "../../.agents/hooks/translation.mjs";
 
 export default function repoHooks(pi: ExtensionAPI) {
-  const gates = [designGate(), skillLinksGate()];
+  const gates = [designGate(), skillLinksGate(), translationGate()];
   pi.on("input", (event, ctx) => {
     if (event.source !== "extension") {
       for (const gate of gates) gate.start(ctx.sessionManager.getSessionId());

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "locale": "ja",
+  "scope": {
+    "description": "User-facing interface and published documentation, including legal terms. Internal code, comments, tests and developer documentation are not subject to these guidelines.",
+    "source_roots": ["web/app/src/", "web/packages/table/src/", "web/packages/viewer/src/"]
+  },
+  "principles": [
+    "Review translations in context against the source language and surrounding UI. Preserve meaning and product terminology; prefer natural Japanese over literal translation.",
+    "Do not translate proper names or established English labels merely for consistency with Japanese prose.",
+    "Preserve identifiers, API paths, protocol values and other technical names exactly.",
+    "Keep equivalent English and Japanese copy aligned in meaning without forcing word-for-word translations.",
+    "Inspect user-facing labels, accessible names, metadata, messages and published documentation affected by the change. Ignore comments, internal strings and other text not shown to users.",
+    "Treat pattern matches as review candidates, not automatic errors. Examples, quotations and technical contexts may be valid. Do not change unrelated work.",
+    "Pattern matching cannot find every awkward translation; apply this guidance during ordinary translation work as well."
+  ],
+  "terms": [
+    {
+      "match": "宝石の煌き",
+      "suggestions": [{ "text": "Splendor", "when": "the name of the game" }],
+      "note": "Keep the game and league name in English: Splendor AI League."
+    },
+    {
+      "match": "AIリーグ",
+      "suggestions": [{ "text": "AI League", "when": "the league name" }],
+      "note": "Keep the game and league name in English: Splendor AI League."
+    },
+    {
+      "match": "順位表",
+      "suggestions": [{ "text": "Ranking", "when": "standings page, navigation or league ranking" }],
+      "note": "A rank or a single game's final placement can remain 順位."
+    },
+    {
+      "match": "ラダー",
+      "suggestions": [
+        { "text": "部門", "when": "a separately rated competitive division" },
+        { "text": "対戦人数", "when": "choosing between 2P, 3P and 4P" }
+      ],
+      "note": "Choose a more specific natural expression when the context calls for it."
+    }
+  ],
+  "copy_rules": [
+    {
+      "id": "landing_tagline_punctuation",
+      "guidance": "Short standalone landing-page taglines should not end in 。 or a period. Normal sentences elsewhere retain appropriate punctuation."
+    }
+  ]
+}

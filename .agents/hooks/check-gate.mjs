@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 const run = promisify(execFile);
 
-export function checkGate(cwd, { name, snapshot, command, guidance }) {
+export function checkGate(cwd, { name, snapshot, command, guidance, review }) {
   const fired = new Set();
   const directory = join(cwd, ".dev", name + "-hooks");
   let turn;
@@ -44,7 +44,13 @@ export function checkGate(cwd, { name, snapshot, command, guidance }) {
       const { marker, baseline } = turn;
       turn = undefined;
       try {
-        if (snapshot(cwd) === baseline) return;
+        const current = snapshot(cwd);
+        if (current === baseline) return;
+        if (review) {
+          const message = review(baseline, current);
+          if (!message || !claim(id, marker)) return;
+          return message;
+        }
         await run(command[0], command.slice(1), { cwd, timeout: 15000 });
       } catch (error) {
         if (!claim(id, marker)) return;

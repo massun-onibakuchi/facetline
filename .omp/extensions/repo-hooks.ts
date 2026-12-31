@@ -1,9 +1,10 @@
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { designGate } from "../../.agents/hooks/design.mjs";
 import { skillLinksGate } from "../../.agents/hooks/skill-links.mjs";
+import { translationGate } from "../../.agents/hooks/translation.mjs";
 
 export default function repoHooks(omp: ExtensionAPI) {
-  const gates = [designGate(), skillLinksGate()];
+  const gates = [designGate(), skillLinksGate(), translationGate()];
   omp.on("input", (_event, ctx) => {
     for (const gate of gates) gate.start(ctx.sessionManager?.getSessionId?.());
   });

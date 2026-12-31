@@ -31,9 +31,9 @@ for (const host of ["omp", "pi"]) {
     execFileSync("git", ["init", "-q"], { cwd: root });
     mkdirSync(join(root, "web/app/src"), { recursive: true });
     mkdirSync(join(root, "web/packages"));
-    for (const file of ["DESIGN.md", "web/app/design.ts", "web/app/vite.config.ts",
+    for (const file of ["DESIGN.md", "TRANSLATION.json", "web/app/design.ts", "web/app/vite.config.ts",
       "tools/check_design.mjs", "tools/design_files.mjs", ".agents/hooks/design.mjs",
-      ".agents/hooks/check-gate.mjs", ".agents/hooks/skill-links.mjs",
+      ".agents/hooks/check-gate.mjs", ".agents/hooks/skill-links.mjs", ".agents/hooks/translation.mjs",
       `.${host}/extensions/repo-hooks.ts`]) {
       cpSync(file, join(root, file));
     }
