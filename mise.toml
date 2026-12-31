@@ -48,6 +48,10 @@ run = [
   "GOOS=js GOARCH=wasm go build -o /dev/null ./engine", # the engine stays free of cgo and I/O
 ]
 
+[tasks."check:design"]
+description = "Validate DESIGN.md and static UI token references"
+run = ["pnpm run check:design", "node --test tools/design.test.mjs"]
+
 [tasks."check:web"]
 description = "Type-check the web app and its packages"
 run = "pnpm -r check"
@@ -66,7 +70,7 @@ run = [
 
 [tasks.check]
 description = "Every static check"
-depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env", "check:go", "check:web", "check:sdk"]
+depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env", "check:go", "check:design", "check:web", "check:sdk"]
 
 [tasks.build]
 description = "Build the facetline program into bin/"

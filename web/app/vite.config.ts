@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import adapter from "@sveltejs/adapter-cloudflare";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { type Plugin, defineConfig } from "vite";
-import { parse } from "yaml";
+import { designCSS } from "./design.ts";
 import { contracts } from "./contracts.ts";
 
 /** Where published files are read from, and where links to private ones lead. */
@@ -18,19 +18,7 @@ function tokens(): Plugin {
     load(source) {
       if (source !== `\0${id}`) return;
       this.addWatchFile(DESIGN);
-      const design = parse(readFileSync(DESIGN, "utf8").split("---\n")[1]!) as Record<string, Record<string, unknown>>;
-      const lines: string[] = [];
-      const flat = (prefix: string, values: Record<string, unknown>): void => {
-        for (const [name, value] of Object.entries(values)) {
-          if (typeof value === "object" && value) flat(`${prefix}-${name}`, value as Record<string, unknown>);
-          else lines.push(`--${prefix}-${name}: ${String(value)};`);
-        }
-      };
-      flat("color", design.colors!); flat("space", design.spacing!); flat("radius", design.rounded!);
-      for (const [name, font] of Object.entries(design.typography!) as [string, Record<string, string | number>][]) {
-        lines.push(`--font-${name}: ${font.fontWeight} ${font.fontSize}/${font.lineHeight} var(--sans);`);
-      }
-      return `:root{${lines.join("")}}`;
+      return designCSS(readFileSync(DESIGN, "utf8"));
     },
   };
 }
