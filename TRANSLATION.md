@@ -15,3 +15,5 @@ Review translations in context, against the source language and the surrounding 
 - Short standalone landing-page taglines should not end in 「。」 or a period. Normal sentences elsewhere retain appropriate punctuation.
 - Inspect labels, accessible names, metadata, messages and documentation affected by the change. Distinguish a league ranking from a single game's placement.
 - Treat these examples as contextual guidance, not global search-and-replace rules. Check for awkward translations beyond the examples, and do not change unrelated work.
+
+The stop hook flags newly increased occurrences of 「宝石の煌き」, 「AIリーグ」, 「順位表」 and 「ラダー」, plus punctuation on the landing-page `intro` string. These are review candidates, not automatic errors: examples, quotations and technical contexts may be valid. Matching cannot detect every awkward translation; apply the guidance during ordinary translation work as well.

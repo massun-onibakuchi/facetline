@@ -5,13 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
+import { translationGate } from "../.agents/hooks/translation.mjs";
 
 for (const host of ["omp", "pi"]) {
-  test(`${host} requests a contextual translation review once per session`, async t => {
+  test(`${host} reviews new translation pattern matches once per session`, async t => {
     const root = mkdtempSync(join(tmpdir(), "facetline-translation-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     execFileSync("git", ["init", "-q"], { cwd: root });
-    mkdirSync(join(root, "web/app/src"), { recursive: true });
+    mkdirSync(join(root, "web/app/src/routes"), { recursive: true });
     mkdirSync(join(root, "web/packages"));
     for (const path of ["DESIGN.md", "web/app/design.ts", "web/app/vite.config.ts", "tools/check_design.mjs"]) {
       mkdirSync(join(root, path, ".."), { recursive: true });
@@ -23,7 +24,7 @@ for (const host of ["omp", "pi"]) {
     writeFileSync(join(root, ".gitignore"), ".dev/\n");
     mkdirSync(join(root, "localization"));
     const file = join(root, "localization/labels.ts");
-    writeFileSync(file, 'export const words = ["Ranking", "順位"];');
+    writeFileSync(file, 'export const words = ["Ranking", "順位表"];');
     const extension = await import(pathToFileURL(join(root, `.${host}/extensions/repo-hooks.ts`)));
     const handlers = {};
     const reload = () => extension.default({ on: (name, fn) => { handlers[name] = fn; } });
@@ -35,10 +36,13 @@ for (const host of ["omp", "pi"]) {
     const event = { outcome: "completed", entries: [] };
 
     input();
-    writeFileSync(join(root, "unrelated.txt"), "hello");
-    assert.equal(await stop(event), undefined);
+    writeFileSync(file, 'export const words = ["Standings", "順位表"];');
+    assert.equal(await stop(event), undefined, "unchanged pre-existing match");
     input();
-    writeFileSync(file, 'export const words = ["Standings", "順位"];');
+    writeFileSync(file, 'export const words = ["Ranking", "順位"];');
+    assert.equal(await stop(event), undefined, "removing a match");
+    input();
+    writeFileSync(file, 'export const words = ["Ranking", "ラダー"];');
     if (host === "pi") {
       input("extension");
       assert.equal(await stop({ outcome: "aborted" }), undefined);
@@ -47,18 +51,45 @@ for (const host of ["omp", "pi"]) {
     const message = host === "pi" ? result.entries[0].content : result.reason;
     assert.match(message, /TRANSLATION\.md/);
     assert.match(message, /localization\/labels\.ts/);
+    assert.match(message, /ラダー/);
     assert.equal(await stop(event), undefined);
     reload();
     input();
-    writeFileSync(file, 'export const words = ["Rank", "順位表"];');
-    assert.equal(await stop(event), undefined);
+    writeFileSync(file, 'export const words = ["Ranking", "ラダー", "順位表"];');
+    assert.equal(await stop(event), undefined, "session claim survives reload");
     id = "second";
     input();
-    writeFileSync(file, 'export const words = ["Rank", "順位"];');
-    assert.ok(await stop(event));
+    writeFileSync(file, 'export const words = ["Ranking", "ラダー", "順位表", "順位表"];');
+    assert.ok(await stop(event), "additional occurrence is flagged");
     id = "third";
     input();
     rmSync(file);
-    assert.ok(await stop(event));
+    assert.equal(await stop(event), undefined, "deleting a file is not a new issue");
+    input();
+    writeFileSync(file, 'export const words = ["宝石の煌き", "AIリーグ"];');
+    assert.ok(await stop(event), "new file with matches is flagged");
   });
 }
+
+test("tagline punctuation is flagged only for the landing page", async t => {
+  const root = mkdtempSync(join(tmpdir(), "facetline-tagline-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  const dir = join(root, "web/app/src/routes");
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, "+page.svelte");
+  writeFileSync(file, 'intro: "Splendor AI のアリーナ"');
+  const gate = translationGate(root);
+  gate.start("first");
+  writeFileSync(file, 'intro: "Splendor AI のアリーナ。"');
+  assert.match(await gate.stop("first"), /tagline punctuation/);
+  gate.start("second");
+  writeFileSync(file, 'intro: "An open arena for Splendor AI."');
+  assert.equal(await gate.stop("second"), undefined, "existing punctuation count is unchanged");
+  gate.start("second");
+  writeFileSync(file, 'intro: "An open arena for Splendor AI"\nintro: "Splendor AI のアリーナ"');
+  assert.equal(await gate.stop("second"), undefined);
+  gate.start("second");
+  writeFileSync(file, 'intro: "An open arena for Splendor AI."\nintro: "Splendor AI のアリーナ"');
+  assert.match(await gate.stop("second"), /tagline punctuation/);
+});

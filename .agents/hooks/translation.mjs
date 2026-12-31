@@ -1,14 +1,14 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkGate } from "./check-gate.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const japanese = /[\u3040-\u30ff\u3400-\u9fff]/u;
+const terms = ["宝石の煌き", "AIリーグ", "順位表", "ラダー"];
+const landing = "web/app/src/routes/+page.svelte";
 
-// Compare worktree contents, including untracked files and changes committed during the turn.
+// Compare candidate occurrences rather than whole files, including changes committed during a turn.
 function snapshot(cwd) {
   const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
     { cwd, maxBuffer: 16 * 1024 * 1024 }).toString().split("\0").filter(Boolean);
@@ -22,10 +22,23 @@ function snapshot(cwd) {
       throw error;
     }
     if (!stat.isFile() || stat.size > 4 * 1024 * 1024) continue;
-    const content = readFileSync(file, "utf8");
-    if (japanese.test(content) || /\.(?:ja|en)\.[^.]+$/i.test(path)) {
-      files[path] = createHash("sha256").update(content).digest("hex");
+    const matches = {};
+    const lines = readFileSync(file, "utf8").split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      for (const term of terms) {
+        let from = 0;
+        while (true) {
+          const at = lines[i].indexOf(term, from);
+          if (at < 0) break;
+          (matches[term] ??= []).push(i + 1);
+          from = at + term.length;
+        }
+      }
+      if (path === landing && /\bintro:\s*(["'])[^"'\n]*[。.]\1/.test(lines[i])) {
+        (matches["tagline punctuation"] ??= []).push(i + 1);
+      }
     }
+    if (Object.keys(matches).length) files[path] = matches;
   }
   return JSON.stringify(files);
 }
@@ -37,12 +50,18 @@ export function translationGate(cwd = root) {
     review(before, after) {
       const oldFiles = before === null ? {} : JSON.parse(before);
       const newFiles = JSON.parse(after);
-      const changed = [...new Set([...Object.keys(oldFiles), ...Object.keys(newFiles)])]
-        .filter(path => oldFiles[path] !== newFiles[path]);
-      return "Japanese translation review required. Read TRANSLATION.md and review the changes in these files " +
-        "and their source-language counterparts: " + JSON.stringify(changed) + ". " +
-        "Check meaning, naturalness, terminology, punctuation and accessible text in context; fix issues introduced " +
-        "by this turn, preserve unrelated edits, and verify any fixes. Report unresolved issues before finishing.";
+      const findings = [];
+      for (const [path, matches] of Object.entries(newFiles)) {
+        for (const [term, lines] of Object.entries(matches)) {
+          const previous = oldFiles[path]?.[term]?.length ?? 0;
+          if (lines.length > previous) findings.push({ path, term, lines });
+        }
+      }
+      if (!findings.length) return;
+      return "Possible Japanese translation issues detected: " + JSON.stringify(findings) + ". " +
+        "Read TRANSLATION.md and review the flagged occurrences in context, including their source-language " +
+        "counterparts. Patterns are candidates, not automatic errors. Fix issues introduced by this turn, " +
+        "preserve unrelated edits, and verify any fixes. Report unresolved issues before finishing.";
     },
   });
 }
