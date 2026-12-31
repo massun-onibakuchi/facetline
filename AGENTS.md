@@ -31,7 +31,9 @@ This is a monorepo containing the core SDK packages, frontend and backend.
 
 ## Docs
 
-- `docs/specs/` — normative contracts, one per subsystem.
+See [CONCEPT.md](CONCEPT.md) for the product vision and the source of truth for each decision:
+[PRD.md](PRD.md) for product requirements, [ARCHITECTURE.md](ARCHITECTURE.md) for system boundaries
+and data flow, and [DESIGN.md](DESIGN.md) for UI and interaction design.
 
 Unless asked for a specific doc change, add or edit Markdown or reports
 only to repair a statement your change made false. Repair by deleting the statement unless it states an
