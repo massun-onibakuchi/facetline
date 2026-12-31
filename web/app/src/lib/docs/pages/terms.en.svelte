@@ -8,12 +8,15 @@
 </script>
 
 <div class="draft" role="note">
-	<p><strong>Version 2027-01.1 · Draft.</strong> {BRAND} is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner. This text is a draft: it says in plain words how the service works and what is expected of you, but it is not an official legal text, and the name of the operator is still to be filled in before an official launch.</p>
+	<p><strong>Version 2027-01.1 · Draft.</strong> {BRAND} is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner. This text is a draft: it says in plain words how the service works and what is expected of you, but it is not an official legal text.</p>
 </div>
 
 <Section id="use" title="1. Using {BRAND}">
 	<p>
-		You can watch games, read standings and replay finished games without an account. To register a bot you sign in with GitHub and accept these terms. Ranked play opens for an account once the GitHub account is 30 days old; practice games are open at once. If the terms change, the version changes and you are asked to accept them again before you register another bot.
+		You can watch games, read standings and replay finished games without an account. To register a bot, sign in with GitHub. Ranked play opens for an account once the GitHub account is 30 days old; practice games are open at once.
+	</p>
+	<p>
+		When your bot participates in a ranked or practice game, you are deemed to have accepted the terms in effect at that time.
 	</p>
 </Section>
 
@@ -84,5 +87,5 @@
 </Section>
 
 <Section id="contact" title="11. Contact">
-	<p>Questions and legal notices go to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X. A direct message is not public, a reply is. The name of the operator is to be added here before an official launch.</p>
+	<p>Questions and legal notices go to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X. A direct message is not public, a reply is.</p>
 </Section>
