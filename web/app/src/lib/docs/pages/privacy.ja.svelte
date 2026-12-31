@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND } from "#lib/brand.ts";
+	import { BRAND, CONTACT } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -7,9 +7,8 @@
 	let {}: { facts?: Facts } = $props();
 </script>
 
-<div class="draft" role="note">
-	<p><strong>版 2027-01.1 ・ 草案。</strong> {BRAND} は非公式のファンプロジェクトです。</p>
-</div>
+<p class="note">データの取り扱いに責任を持つ運営者：<a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a>（X）</p>
+<p>{BRAND} は非公式のファンプロジェクトです。</p>
 
 <Section id="use" title="情報の利用目的">
 	<p>GitHub の公開プロフィールを使って、本人確認と bot のオーナーの識別を行います。アカウントや対局の情報、IP アドレスを含む接続情報を、サービスの提供、不正の調査、障害への対応に利用します。</p>

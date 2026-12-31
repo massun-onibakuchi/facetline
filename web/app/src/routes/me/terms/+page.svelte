@@ -14,7 +14,6 @@
 		{
 			title: "Terms of use",
 			version: (v: string) => `Version ${v}`,
-			draft: "Draft for an unofficial fan project",
 			lead: `${BRAND} is an unofficial fan project. These are the points that matter most; the full text is on its own page. By entering a ranked or practice game, you accept the terms in effect at that time.`,
 			points: {
 				a: "One person, one account. Accounts that one person or team actually controls count as one owner, and are held to the same limits.",
@@ -32,7 +31,6 @@
 		{
 			title: "利用規約",
 			version: (v: string) => `版 ${v}`,
-			draft: "非公式のファンプロジェクトとしての草案",
 			lead: `${BRAND} は非公式のファンプロジェクトです。特に大切な点をまとめます。全文は別のページにあります。あなたの bot がランク戦または練習対局に参加すると、その時点で有効な規約に同意したものとみなします。`,
 			points: {
 				a: "1 人 1 アカウントです。同じ人やチームが実質的に管理するアカウントは同一オーナーとして扱い、同じ上限に従います。",
@@ -65,7 +63,7 @@
 {#if me}
 	<div class="terms">
 		<h1>{text.now.title}</h1>
-		<p class="meta"><span class="badge">{text.now.version(me.terms.current)}</span> <span class="caption">{text.now.draft}</span></p>
+		<p><span class="badge">{text.now.version(me.terms.current)}</span></p>
 		<p class="secondary">{text.now.lead}</p>
 		<ul class="points">
 			{#each Object.values(text.now.points) as point (point)}<li>{point}</li>{/each}
@@ -86,7 +84,6 @@
 
 <style>
 	.terms { display: grid; gap: 16px; max-width: 640px }
-	.meta { display: flex; align-items: center; gap: 12px }
 	.points { display: grid; gap: 10px; padding-left: 20px; list-style: disc }
 	.points li::marker { color: var(--color-muted) }
 	form { display: grid; gap: 16px }

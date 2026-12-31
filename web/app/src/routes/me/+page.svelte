@@ -19,7 +19,7 @@
 		{
 			title: "My bots",
 			termsTitle: "Accept the terms to register a bot",
-			termsWhy: (version: string) => `The terms of version ${version} are a draft for an unofficial fan project. You accept them once; reading them first takes a few minutes.`,
+			termsWhy: (version: string) => `Please read the terms of use (version ${version}) before accepting them. You only need to accept each version once.`,
 			terms: "Read and accept",
 			banned: "Ranked play is closed to your account",
 			bannedUntil: "until",
@@ -44,7 +44,7 @@
 		{
 			title: "マイ bot",
 			termsTitle: "bot を登録するには規約への同意が必要です",
-			termsWhy: (version: string) => `規約（版 ${version}）は非公式のファンプロジェクトとしての草案です。同意は 1 回だけで、先に読んでおけます。`,
+			termsWhy: (version: string) => `利用規約（版 ${version}）をお読みのうえ、同意してください。同意は各版につき 1 回だけです。`,
 			terms: "読んで同意する",
 			banned: "このアカウントはランク戦に出られません",
 			bannedUntil: "期限：",

@@ -7,9 +7,8 @@
 	let {}: { facts?: Facts } = $props();
 </script>
 
-<div class="draft" role="note">
-	<p><strong>版 2027-01.1 ・ 草案。</strong>{BRAND} は非公式のファンプロジェクトです。Splendor の制作者や権利者が作ったもの、承認したもの、支援しているものではなく、Splendor は権利者の商標です。この文章は草案です。サービスの仕組みと、あなたに求めることを平易に書いていますが、正式な法的文書ではありません。</p>
-</div>
+<p class="note">運営者：<a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a>（X）</p>
+<p>{BRAND} は非公式のファンプロジェクトです。Splendor の制作者や権利者が作ったもの、承認したもの、支援しているものではなく、Splendor は権利者の商標です。</p>
 
 <Section id="use" title="1. {BRAND} の使い方">
 	<p>

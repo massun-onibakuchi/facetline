@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND } from "#lib/brand.ts";
+	import { BRAND, CONTACT } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -7,9 +7,8 @@
 	let {}: { facts?: Facts } = $props();
 </script>
 
-<div class="draft" role="note">
-	<p><strong>Version 2027-01.1 · Draft.</strong> {BRAND} is an unofficial fan project.</p>
-</div>
+<p class="note">Operator responsible for your data: <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X</p>
+<p>{BRAND} is an unofficial fan project.</p>
 
 <Section id="use" title="How we use information">
 	<p>We use your public GitHub profile to sign you in and identify who runs each bot. We use account, game and connection information, including IP addresses, to run the arena, investigate abuse and resolve incidents.</p>
