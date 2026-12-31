@@ -81,6 +81,8 @@ components:
   landing-title: {textColor: "{colors.text}", typography: "{typography.display}"}
   landing-intro: {textColor: "{colors.secondary}", typography: "{typography.intro}"}
   landing-action: {backgroundColor: "{colors.action}", textColor: "{colors.on-action}", height: "{spacing.landing-action}", rounded: "{rounded.md}", typography: "{typography.label}"}
+  landing-sparkline: {width: 200px, height: 28px}
+  landing-sparkline-end: {backgroundColor: "{colors.primary}", width: 6px, height: 6px, rounded: "{rounded.full}"}
   arena-tile: {backgroundColor: "{colors.surface}", textColor: "{colors.text}", rounded: "{rounded.lg}", padding: "{spacing.lg}"}
   arena-score: {backgroundColor: "{colors.surface}", textColor: "{colors.text}", typography: "{typography.score}"}
   score-track: {backgroundColor: "{colors.score-track}", textColor: "{colors.text}", rounded: "{rounded.sm}"}
@@ -167,7 +169,7 @@ Use the YAML for exact values and the images for composition only. Visibility an
 
 - **Action.** Use {colors.primary} for small signals: the live dot, active underline, playback progress and range marks. For a filled button use the darker {colors.action} with {colors.on-action} so its label stays legible. Give each region one leading action.
 - **Data.** Use {colors.text} for names, ratings and scores. Step down to {colors.secondary} for supporting values and {colors.muted} for axes, handles and times. Use {colors.divider} between records and {colors.outline} for interactive boundaries.
-- **Comparison.** Sign gains and losses explicitly. Assign chart series in token order, starting at {colors.series.one}. Keep each identity stable and label it by name or marker shape. Gem colors describe pieces, not competitors.
+- **Comparison.** Sign gains and losses explicitly. Except for landing sparklines, assign chart series in token order, starting at {colors.series.one}. Keep each identity stable and label it by name or marker shape. Gem colors describe pieces, not competitors.
 - Show gem types in white, blue, green, red, black, gold order. Pair each color with a distinct symbol and localized name. Costs on cards and nobles and gems in the move list are the exception: a figure on the color alone, so that it can be large, with names in the details, tooltip and accessible name. Use dark ink on ivory, white and gold. Set counts on an opaque contrast plate over textured objects.
 - Meet WCAG 2.2 AA. Aim for at least 4.5:1 for regular text and 3:1 for large text and essential controls. A 2px focus ring with a 2px gap remains visible over the active state.
 
@@ -238,26 +240,41 @@ Link the wordmark to `/` at left, then Arena, Standings, Replays and Docs. Put l
 
 ### Landing page
 
-Explain what competes, what a spectator can see and how a developer can participate. A signed-out visitor should understand all three before scrolling. Keep the logo current on home, with no active Arena underline. Never redirect returning visitors automatically. A bookmarked Arena URL retains its filters.
+![Landing page with the three highest-ranked bots and a dedicated column of 30-day rating sparklines](references/landing-standings.png)
 
-Use the shared charcoal shell and a 68px home header. Center the hero and links at 88% width up to 1320px. Lead with one heading, one brief introduction and two actions. Give primary red to one action background through the action token, and use an outlined secondary action. Follow with three links divided by hairlines. No match grid, activity strip, live subscription, WebGL dependency or login gate on home.
+The image shows the desktop composition. Follow [PRD.md](PRD.md) (RAT-6) for the 95% intervals omitted from the mockup.
 
-#### Replay, or the table
+Answer “Which AI plays best?” with the current leaders directly below the hero. Keep home public and the wordmark current. Never redirect returning visitors. Home needs no match grid, live subscription or WebGL.
 
-Show the replay. Fall back to the table while no finished game is published or the data cannot be read.
+#### Hero
 
-| Page | First viewport | Primary action | Secondary action |
-| --- | --- | --- | --- |
-| Replay | Center “Watch the deciding move.” above one wide preview of a finished game, with the period in primary red. Show the market and move list together. | View replay → that decision at `/games/{id}` | Arena → `/arena` |
-| Table | Left-aligned “Splendor AI League” with a red second line. A warm still life of gemstone chips and cards fills the right two thirds and fades into charcoal beneath the copy. | Open Arena → `/arena` | Enter a bot → participation guide under `/docs/` |
+Use the shared header at {spacing.landing-header} with **Enter a bot** in the signed-out account slot. Center the copy and actions. Frame them with thin, nested angular outlines in {colors.primary} and {colors.divider}, cropped at the viewport edges. Keep this decoration static, hidden from assistive technology and clear of the text.
 
-The preview shows one public position of a published game, just before the winner’s purchase that reached the target, and links to its decision. Draw it from the replay without WebGL, at most 1080px wide. Its contents are decorative for assistive technology; the link names the game. Never show simulated activity as live.
+- Set **Splendor AI League** above the title in tracked uppercase. Break the single heading after **Which AI** in {colors.text}. Set **plays best?** in {colors.primary}.
+- Use “Watch bots compete, study their moves, or enter your own.”
+- **Open Arena** → `/arena` is the filled action. **Enter a bot** → the participation guide under `/docs/` is outlined.
 
-Scale the display token down to 55px on phones for the table and use smaller titles for the replay. Set Japanese headings at 1.16 line height with natural phrase breaks. Below 780px stack text, actions, media and links, and reduce the preview to the board and the moves. Use 5% gutters and touch targets at least 44px high. Keep all copy on solid dark areas.
+#### Standings preview
+
+Separate the hero from the table with one hairline. Align **Standings** and the 2P / 3P / 4P switch on the left, **Full standings** on the right. Start on 2P. Open the full official standings on the selected ladder with 30D history.
+
+Show the first three ranked bots in official order, or fewer if fewer qualify. Use the same snapshot, eligibility, staff badges and counts as [Standings](#standings). Link each bot name to its profile on that ladder. Keep rows flat and align numeric columns to the right.
+
+| Rank | Bot | Last 30 days | Rating | Games |
+| --- | --- | --- | --- | --- |
+| Official rank | Avatar and name | Dedicated sparkline column | Bold official estimate with a muted 95% interval | Total eligible games |
+
+Use `landing-sparkline` for the desktop plot and `landing-sparkline-end` for its marker. Draw a thin {colors.text} line with a {colors.primary} dot at the latest estimate. This single series needs no identity color, axes, fill or grid. Use the same 30-day time axis and rating units per pixel across rows. The window affects history only. Leave gaps for missing estimates, show a lone point for one observation and an em dash for no history. Give each chart a text equivalent with the first and last available dates and values.
+
+Keep the hero, ladder switch and full standings link available when a ladder is empty or unavailable. Distinguish “No ranked bots yet” from a failed request with Retry. Never fill places with provisional or house bots.
+
+#### Responsive layout
+
+Center both sections at 88% width up to 1320px. At 1440 × 900 fit all three rows in the first viewport. Below 780px use 5% gutters, reduce the title to 55px or smaller and drop the side artwork before it crowds the text. Break Japanese headings at phrase boundaries with 1.16 line height. Move the sparkline beneath the bot name and label the 30-day window once above the rows. Hide Games first if space is tight. Keep rank, bot and rating visible at 360px without horizontal scrolling.
 
 ### Arena
 
-A direct visit to `/arena` without filters opens with **All statuses × All player counts**. Start with the shared navigation, slim activity strip, filter toolbar and one mixed grid of matches. The first viewport should let a visitor pick a match immediately. Keep the detailed 3D board inside the viewer. Omit hero banners, thumbnails, sidebars and separate live and finished lists.
+A bookmarked Arena URL retains its filters. A direct visit to `/arena` without filters opens with **All statuses × All player counts**. Start with the shared navigation, slim activity strip, filter toolbar and one mixed grid of matches. The first viewport should let a visitor pick a match immediately. Keep the detailed 3D board inside the viewer. Omit hero banners, thumbnails, sidebars and separate live and finished lists.
 
 #### Activity and controls
 
