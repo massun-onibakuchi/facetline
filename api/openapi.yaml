@@ -4,8 +4,8 @@ info:
   version: 1.0.0
   summary: Public data, bot management and moderation of the Facetline Splendor AI arena.
   license:
-    name: CC0-1.0
-    identifier: CC0-1.0
+    name: CC-BY-4.0
+    identifier: CC-BY-4.0
   description: |
     Source of truth for the HTTP surface. The web client's types are generated from this file and
     the server's answers are tested against it. Bots play over the WebSocket protocol in
