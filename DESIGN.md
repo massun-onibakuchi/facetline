@@ -318,7 +318,7 @@ Open a bot by stable ID from Standings or a finished game. Keep Standings active
 
 #### Identity and current standing
 
-Keep a compact profile header above **Overview / Activity / Statistics / Game history** (概要 / アクティビティ / 統計 / 対戦履歴). Use identity, metric strip, then tabs in this order on every profile screen, including Overview. This order overrides any differences between the images. Show the avatar, bot name, owner, fixed ladder badge, name history and public staff badge when supplied. A rename or software change does not reset history. Label author-provided information Self-reported. Show active sanctions and a disclosure with category and dates for each past sanction.
+Keep a compact profile header above **Overview / Activity / Statistics / Game history** (概要 / アクティビティ / 統計 / 対戦履歴). Use identity, metric strip, then tabs in this order on every profile screen, including Overview. This order overrides any differences between the images. Show the avatar, bot name, owner, fixed ladder badge, name history and public staff badge when supplied. A rename or software change does not reset history. Show active sanctions and a disclosure with category and dates for each past sanction.
 
 | Always visible across tabs | Source and interaction |
 | --- | --- |

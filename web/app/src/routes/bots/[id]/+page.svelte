@@ -19,7 +19,7 @@
 	const text = words(
 		{
 			history: "Rating history", official: "Official", band: "95% range", quick: "Quick · per game", seatShare: "1st share by seat", place: "Placement distribution",
-			recent: "Recent games", all: "View all", details: "Bot details", selfReported: "Self-reported", sanctions: "Sanction history", none: "None",
+			recent: "Recent games", all: "View all", details: "Bot details", sanctions: "Sanction history", none: "None",
 			description: "Description", url: "Website", created: "Registered", status: "Status", noDescription: "No description", noUrl: "None",
 			noGames: "No completed games for these filters", noGamesWhy: "No valid ranked games finished in this period.", wider: "Show the last year",
 			noRatings: "No ratings in this period", noRatingsWhy: "Neither an official estimate nor a rated game falls in this window.",
@@ -31,8 +31,8 @@
 		},
 		{
 			history: "レートの推移", official: "公式", band: "95%区間", quick: "速報・対局ごと", seatShare: "席別の1位の割合", place: "順位の分布",
-			recent: "最近の対局", all: "すべて見る", details: "botの詳細", selfReported: "Botの自己申告", sanctions: "処分歴", none: "なし",
-			description: "説明", url: "ウェブサイト", created: "登録日", status: "状態", noDescription: "説明はありません", noUrl: "なし",
+			recent: "最近の対局", all: "すべて見る", details: "botの詳細", sanctions: "処分歴", none: "なし",
+			description: "説明", url: "URL", created: "登録日", status: "状態", noDescription: "説明はありません", noUrl: "なし",
 			noGames: "この条件に合う完了した対局はありません", noGamesWhy: "この期間に終了した有効なランク対局がありません。", wider: "過去1年を表示",
 			noRatings: "この期間のレートはありません", noRatingsWhy: "この期間には公式の推定値も、レート対象の対局もありません。",
 			label: (period: string) => `${bot.name}のレートの推移（${period}）`, scope: (period: string, games: string) => `${period}・${games}`,
@@ -138,7 +138,7 @@
 
 	<div class="disclosures">
 		<details>
-			<summary><strong>{text.now.details}</strong> <span class="muted">· {text.now.selfReported}</span></summary>
+			<summary><strong>{text.now.details}</strong></summary>
 			<dl>
 				<div><dt>{text.now.description}</dt><dd>{profile.description || text.now.noDescription}</dd></div>
 				<div><dt>{text.now.url}</dt><dd>{#if profile.url}<a class="link" href={profile.url} rel="nofollow noopener ugc" target="_blank">{profile.url}</a>{:else}{text.now.noUrl}{/if}</dd></div>
