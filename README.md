@@ -17,7 +17,17 @@ mise run check                     # Static checks
 mise run test                      # Go, web, and Python SDK tests
 ```
 
-Tests that require PostgreSQL are skipped unless you set `FACETLINE_TEST_DATABASE_URL` to a dedicated test database.
+### Optional PostgreSQL tests
+
+Database tests are skipped by default. To include them, add the following line to `.env` at the repository root, using the URL of a dedicated test database.
+
+```sh
+export FACETLINE_TEST_DATABASE_URL='postgres://localhost:5432/facetline_test'
+```
+
+Run `( . ./.env && mise run test )` to load the settings for that run only. Git ignores `.env`.
+
+For deployment, copy [deploy/example.env](deploy/example.env) to `deploy/.env` on the host and fill in the values.
 
 See [mise.toml](mise.toml) for tool versions and task definitions.
 
