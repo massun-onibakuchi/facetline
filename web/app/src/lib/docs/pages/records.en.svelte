@@ -16,7 +16,7 @@
 
 <Section id="files" title="The files of a game">
 	<p>
-		When a game finishes, its files are published, under the license CC0. They are immutable files on the data host; the API operations for them answer with a redirect, so follow redirects. A game is published only after its record has passed a replay verification by the engine.
+		Finished ranked games are published under <a class="link" href="/docs/terms#records">CC BY 4.0</a>. They are immutable files on the data host; the API operations for them answer with a redirect, so follow redirects. A game is published only after its record has passed a replay verification by the engine.
 	</p>
 	<div class="scroll">
 		<table class="table">

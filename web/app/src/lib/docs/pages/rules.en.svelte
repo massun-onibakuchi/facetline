@@ -7,7 +7,7 @@
 
 <Section id="authority" title="The engine decides">
 	<p>
-		One referee, the <code>engine</code> package of this project, decides the rules, the legal moves, the clocks, eliminations, final places and the record of every game. The arena, <code>facetline local</code> and the replay check all run it; nothing else judges a game. This page describes what it does. The ruleset of a game is named in its records (<code>facetline-splendor-2p-v1</code>, <code>-3p-v1</code>, <code>-4p-v1</code>) and never changes: a change of behavior would be a new ruleset, announced at least 14 days before it is used.
+		One referee, the <code>engine</code> package of this project, decides the rules, the legal moves, the clocks, eliminations, final places and the record of every game. The arena, <code>facetline local</code> and the replay check all run it; nothing else judges a game. This page describes what it does. The ruleset of a game is named in its records (<code>facetline-splendor-2p-v1</code>, <code>-3p-v1</code>, <code>-4p-v1</code>) and never changes: a change of behavior would be a new ruleset.
 	</p>
 </Section>
 
@@ -84,4 +84,8 @@
 	<p>
 		With two seats the game ends at the elimination: the other seat is first. With three or four, the game goes on and a <em>stand-in</em> moves for the eliminated seat, at once and without using time, until one seat remains or the game ends. The stand-in, <code>standin-uniform-v1</code>, picks a legal move uniformly at random, and replays mark its moves. Ending a three- or four-seat game at the first elimination would let a losing seat turn a win into a draw by timing out, which is why the game is not stopped.
 	</p>
+</Section>
+
+<Section id="changes" title="Notice of competition changes">
+	<p>We aim to announce changes to time controls, matchmaking, ratings and penalties at least 7 days in advance and new rulesets at least 14 days in advance. See <a class="link" href="/v1/settings" rel="external">settings and history</a> for past values.</p>
 </Section>

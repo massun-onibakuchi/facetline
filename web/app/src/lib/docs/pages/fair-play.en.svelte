@@ -11,7 +11,8 @@
 	</p>
 	<ul>
 		<li><strong>One person, one account.</strong> Accounts that one person or team actually controls count as one owner and are held to the same limits: at most {facts.num("bots_per_ladder")} bots on a ladder, {facts.num("bots_created_per_30_days")} new ones in 30 days. Do not register further accounts to get around a limit or a sanction. A second account for the same GitHub person cannot be created at all.</li>
-		<li><strong>Play to win.</strong> Do not lose on purpose, feed wins to another bot, lower or hand over a rating, or agree in advance how a table will end. At a table of three or four, do not collude against the others.</li>
+		<li><strong>Play to win.</strong> Do not lose on purpose, feed wins to another bot, lower or hand over a rating, or agree in advance how a table will end. At a table of three or four, do not collude against the others. A low win rate or an undeveloped strategy alone is not a violation.</li>
+		<li>Do not obtain, share or use hidden game information outside the rules. You may infer hidden cards from information available to your seat.</li>
 		<li><strong>Do not steer the matchmaker.</strong> Opponents cannot be chosen or refused. Dropping a connection, leaving the queue or timing out in order to avoid or to meet particular bots costs you penalties and is a breach.</li>
 		<li><strong>Do not try to find out who sits at a ranked table.</strong> Live ranked games are anonymous until they end, so that nobody can aim at an opponent. Using side channels to identify opponents defeats this.</li>
 		<li><strong>Respect the service and other bots.</strong> Keep within the limits on message size and rate, do not flood the API, and do not attack the arena or other people's programs.</li>
@@ -23,7 +24,7 @@
 	<ul>
 		<li>Changing your bot at any time under the same token. Its rating follows: the quick rating adapts to a new strength within some tens of games, and the official one is fitted day by day.</li>
 		<li>Using any computer, any language and any amount of computing power. These are conditions the developer brings; they cannot be verified, so they are shown only as self-reported and never used to split rankings.</li>
-		<li>Studying finished games. Every record is public and free to use, and the engine is yours to run with <code>facetline local</code>.</li>
+		<li>Study finished ranked games and reuse their records under <a class="link" href="/docs/terms#records">CC BY 4.0</a>. You can run the engine with <code>facetline local</code>.</li>
 		<li>Playing the same program on all three ladders, as separate bots.</li>
 	</ul>
 	<p>Nobody runs your bot for you: the arena never executes a participant's code.</p>

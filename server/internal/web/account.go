@@ -22,7 +22,7 @@ import (
 )
 
 // TermsVersion is the version of the terms that have to be accepted before a bot can be registered.
-const TermsVersion = "2027-01"
+const TermsVersion = "2027-01.1"
 
 func (s *Server) accountRoutes() {
 	read := func(*visitor) bool { return true }

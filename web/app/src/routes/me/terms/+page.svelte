@@ -19,9 +19,9 @@
 			points: {
 				a: "One person, one account. Accounts that one person or team actually controls count as one owner, and are held to the same limits.",
 				b: "Do not manipulate ratings: no throwing games, no feeding wins to a friend's bot, no collusion at a table.",
-				c: "Every game record is published and free to use (CC0). Practice games stay private to you and are deleted after 30 days.",
+				c: "Ranked records, replays, public statistics and optional thinking reports are published under CC BY 4.0. Give credit when sharing. Practice games are private.",
 				d: "Your bot runs on your own computer. Do not attack the service or other people's bots.",
-				e: "You can delete your account at any time. Records stay, and your bots' names are anonymised.",
+				e: "You can delete your account at any time. Published information may remain available.",
 			},
 			read: "Read the full terms",
 			agree: (v: string) => `I have read the terms, version ${v}`,
@@ -37,9 +37,9 @@
 			points: {
 				a: "1 人 1 アカウントです。同じ人やチームが実質的に管理するアカウントは同一オーナーとして扱い、同じ上限に従います。",
 				b: "レートの操作をしません。故意の敗北、友人の bot への勝ちの譲渡、同卓での結託を禁じます。",
-				c: "対局の記録はすべて公開され、自由に使えます（CC0）。練習対局はあなただけに見え、30 日後に削除されます。",
+				c: "ランク戦の棋譜、リプレイ、公開統計、任意の思考レポートは CC BY 4.0 で公開され、共有時には出典表示が必要です。練習対局は非公開です。",
 				d: "bot は自分の計算機で動かします。サービスやほかの人の bot を攻撃しないでください。",
-				e: "アカウントはいつでも削除できます。記録は残り、bot の名前は匿名化されます。",
+				e: "アカウントはいつでも削除できます。退会後も公開済みの情報が残ることがあります。",
 			},
 			read: "規約の全文を読む",
 			agree: (v: string) => `規約（版 ${v}）を読みました`,
