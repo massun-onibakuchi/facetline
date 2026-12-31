@@ -39,18 +39,18 @@
 			
 		},
 		{
-			title: "順位表", history: "レートの推移", officialOnly: "公式レートのみ", official: "公式", provisional: "暫定", house: "ハウスbot",
-			search: "botやオーナーを検索…", searchLabel: "botやオーナーを検索", top: "オーナーごとの最上位のみ", ladder: "ラダー", view: "一覧",
+			title: "Ranking", history: "レートの推移", officialOnly: "公式レートのみ", official: "公式", provisional: "暫定", house: "ハウスbot",
+			search: "botやオーナーを検索…", searchLabel: "botやオーナーを検索", top: "オーナーごとの最上位のみ", ladder: "対戦人数", view: "一覧",
 			show: (name: string) => `${name}の線を表示`, remove: (name: string) => `${name}をグラフから外す`, reset: "上位8つに戻す", hint: `名前をクリックすると線の表示を切り替えられます。行を開くと、そのbotをグラフに加えられます。最大${SERIES.length}つまでなので、×で外してから加えてください。`,
 			noHistory: "この期間の公式推定値はまだありません。", noHistoryWhy: "公式レートは直近の対局から計算されます。計算が公開されるとグラフが埋まります。",
 			label: (ladder: string, period: string) => `公式レートの推移（${ladder}、${period}）`,
 			asOf: "公式順位の算出時刻", window: "以降の対局", stale: "公式レートの最新の計算が古くなっています。最近の対局が反映されていない可能性があります。",
-			emptyTitle: "このラダーにはまだ順位のあるbotがいません", emptyWhy: "対局数が十分で、ハウスbotと一般のbotの両方と対局したbotが掲載されます。途中のbotは「暫定」にあります。",
+			emptyTitle: "この部門にはまだ順位のあるbotがいません", emptyWhy: "対局数が十分で、ハウスbotと一般のbotの両方と対局したbotが掲載されます。途中のbotは「暫定」にあります。",
 			seeProvisional: "暫定のbotを見る", noMatch: "該当するbotがありません", noMatchWhy: "検索条件に合うbotはこの一覧にいません。", clear: "検索を解除",
-			noRun: "このラダーにはまだ公式レートの計算がありません", noRunWhy: "最初の対局が終わると、最初の計算が行われます。",
-			provNone: "暫定のbotはいません", provNoneWhy: "対局したbotはすべて掲載済みか、休止中です。", houseNone: "このラダーにハウスbotはいません",
+			noRun: "この部門にはまだ公式レートの計算がありません", noRunWhy: "最初の対局が終わると、最初の計算が行われます。",
+			provNone: "暫定のbotはいません", provNoneWhy: "対局したbotはすべて掲載済みか、休止中です。", houseNone: "この部門にハウスbotはいません",
 			provNote: "速報レートと±2σの不確かさを表示します。暫定のbotに順位はありません。", houseNote: "ハウスbotは運営のbotです。公式レートと区間を表示しますが、順位はありません。",
-			description: (ladder: string, top: string) => `${BRAND}の${ladder}公式順位表${top}。`,
+			description: (ladder: string, top: string) => `${BRAND}の${ladder}公式 Ranking${top}。`,
 			
 		},
 	);

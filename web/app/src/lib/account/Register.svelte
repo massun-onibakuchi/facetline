@@ -34,8 +34,8 @@
 		},
 		{
 			title: "bot を登録する",
-			intro: "bot は 1 つのアカウントと 1 つのラダーに属し、どちらも変えられません。同じプログラムを別のラダーに出すときは、別の bot として登録します。",
-			ladder: "ラダー",
+			intro: "bot は 1 つのアカウントと 1 つの部門に属し、どちらも変えられません。同じプログラムを別の部門に出すときは、別の bot として登録します。",
+			ladder: "部門",
 			seats: (n: number) => `${n} 人`,
 			name: "名前",
 			nameHint: "3〜24 文字の文字、数字、空白、. _ - が使えます。公開され、全体で一意で、30 日に 1 回だけ変更できます。",
@@ -44,12 +44,12 @@
 			url: "アドレス",
 			urlHint: "任意。bot を紹介するページ。https:// で始めてください。",
 			count: (used: number, max: number) => `${integer(page.data.lang, used)} / ${integer(page.data.lang, max)}`,
-			active: "このラダーの bot",
+			active: "この部門の bot",
 			recent: "直近 30 日の登録",
 			submit: "登録する",
 			notice: "あなたの bot がランク戦または練習対局に参加すると、その時点で有効な利用規約に同意したものとみなします。",
 			terms: "利用規約",
-			full: "このラダーの上限に達しています。",
+			full: "この部門の上限に達しています。",
 		},
 	);
 	let ladder = $derived<LadderId>(ladders[0]?.id ?? "2p");

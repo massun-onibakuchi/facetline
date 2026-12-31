@@ -15,7 +15,7 @@
 		},
 		{
 			owner: "オーナー", staff: "運営", github: "GitHub のプロフィール", games: "このオーナーの対局", bots: (n: number) => `bot ${n} 体`,
-			ladder: (name: string) => `${name}ラダー`, standings: "順位表", house: "ハウス bot", none: "このオーナーの bot はありません", noneWhy: "ラダーに登録された bot がここに表示されます。",
+			ladder: (name: string) => `${name}部門`, standings: "Ranking", house: "ハウス bot", none: "このオーナーの bot はありません", noneWhy: "部門に登録された bot がここに表示されます。",
 			about: (login: string, n: number) => `${BRAND} の ${login}:Splendor AI アリーナで ${n} 体の bot が参戦しています。`,
 		},
 	);

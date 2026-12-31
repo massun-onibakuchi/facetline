@@ -61,7 +61,7 @@
 			region: "リージョン",
 			build: "ビルド",
 			protocol: "プロトコル",
-			ladders: "ラダー",
+			ladders: "部門",
 			waiting: "待機",
 			live: "対局中",
 			unknown: "不明",

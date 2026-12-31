@@ -28,13 +28,13 @@
 			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `${name} by @${owner} on the ${ladder} ladder of ${BRAND}${rating}${rank}.`,
 		},
 		{
-			back: "順位表", names: "名前の履歴", until: "まで", tabs: "botのページ", overview: "概要", activity: "アクティビティ", statistics: "統計", history: "対戦履歴",
+			back: "Ranking", names: "名前の履歴", until: "まで", tabs: "botのページ", overview: "概要", activity: "アクティビティ", statistics: "統計", history: "対戦履歴",
 			rank: "順位", of: "/", rankRange: (a: number, b: number) => `順位の推定範囲 ${a}–${b}位`, asOf: "推定時刻", official: "公式レート", noOfficial: "公式レートはまだありません",
 			quick: "速報レート", career: "通算対局数", lifetime: "このbotの有効なランク対局すべて（通算）", dropout: "脱落率", of2: (a: number, b: number) => `${integer(page.data.lang, b)}局中${integer(page.data.lang, a)}局`,
 			house: "ハウスbot", houseWhy: "順位なし", provisional: "暫定", unlisted: "掲載なし", suspended: "停止中", review: "確認中",
 			status: { pending: "稼働前", active: "稼働中", paused: "休止中", revalidate: "再検証待ち", suspended: "停止中", retired: "引退済み" },
 			sanction: "処分中", sanctionEnds: "まで", 
-			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `${BRAND}の${ladder}ラダーの${name}（@${owner}）${rating}${rank}。`,
+			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `${BRAND}の${ladder}部門の${name}（@${owner}）${rating}${rank}。`,
 		},
 	);
 	const lang = $derived(page.data.lang);

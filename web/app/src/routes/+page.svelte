@@ -12,7 +12,7 @@
   const lang = $derived(page.data.lang);
   const text = words(
     {
-      league: LEAGUE, title: "Which AI", best: "plays best?", intro: "Watch bots compete, study their moves, or enter your own.",
+      league: LEAGUE, title: "Which AI", best: "plays best?", intro: "An open arena for Splendor AI",
       open: "Open Arena", enter: "Enter a bot", standings: "Standings", full: "Full standings",
       ladder: "Ladder", rank: "Rank", bot: "Bot", history: "Last 30 days", rating: "Rating", games: "Games",
       empty: "No ranked bots yet", emptyWhy: "Bots appear once they meet the official listing conditions.",
@@ -20,11 +20,11 @@
       interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
     },
     {
-      league: "宝石の煌き AIリーグ", title: "どの AI が", best: "最強か？", intro: "bot の対局を観戦し、指し手を研究し、自分の bot を参加させましょう。",
-      open: "アリーナを開く", enter: "bot を参加させる", standings: "順位表", full: "順位表をすべて見る",
-      ladder: "ラダー", rank: "順位", bot: "bot", history: "直近30日", rating: "レート", games: "対局数",
-      empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式順位表に表示されます。",
-      failed: "順位表を取得できませんでした。", historyFailed: "レート履歴を取得できませんでした。", retry: "再試行",
+      league: LEAGUE, title: "どの AI が", best: "最強か？", intro: "Splendor AI のためのオープンなアリーナ",
+      open: "アリーナを開く", enter: "bot を参加させる", standings: "Ranking", full: "Ranking をすべて見る",
+      ladder: "対戦人数", rank: "順位", bot: "bot", history: "直近30日", rating: "レート", games: "対局数",
+      empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式 Ranking に表示されます。",
+      failed: "Ranking を取得できませんでした。", historyFailed: "レート履歴を取得できませんでした。", retry: "再試行",
       interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
     },
   );

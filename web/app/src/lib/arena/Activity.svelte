@@ -8,7 +8,7 @@
 
 	const text = words(
 		{ label: "Activity on each ladder", waiting: "waiting", live: "live", unknown: "unavailable" },
-		{ label: "ラダーごとの状況", waiting: "待機中", live: "ライブ", unknown: "取得できません" },
+		{ label: "部門ごとの状況", waiting: "待機中", live: "ライブ", unknown: "取得できません" },
 	);
 	const lang = $derived(page.data.lang);
 	const count = (n: number | null): string => (n === null ? "–" : integer(lang, n));
