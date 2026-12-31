@@ -11,10 +11,8 @@ task:
   disabledAgents:
     - codex-rescue
     - designer
-    - reviewer
-    - scout
-    - security-reviewer
-    - task
+    - librarian
+    - sonic
 disabledProviders:
   - claude-plugins
   - cursor
