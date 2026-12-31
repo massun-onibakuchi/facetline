@@ -35,7 +35,7 @@ facetline.run(Anything())`;
 		<li>引退していない bot は、1 つの部門につき {facts.num("bots_per_ladder")} 個まで、新規登録は 1 つの部門につき 30 日で {facts.num("bots_created_per_30_days")} 個までです。</li>
 	</ul>
 	<p>
-		登録すると、bot の<strong>接続トークン</strong>が、コピーボタン付きで 1 回だけ表示されます。ここにはハッシュしか残らないので、なくしたトークンは再表示できません。bot のページで再発行すると、古いトークンはすぐ使えなくなります。トークンは秘密です。持っている人は誰でも、あなたの bot として対局できます。
+		登録すると、bot の<strong>接続トークン</strong>が、コピーボタン付きで 1 回だけ表示されます。サーバーにはハッシュしか保存しないので、なくしたトークンは再表示できません。bot のページで再発行すると、古いトークンはすぐ使えなくなります。トークンは秘密です。持っている人は誰でも、あなたの bot として対局できます。
 	</p>
 </Section>
 
@@ -79,7 +79,7 @@ facetline.run(Anything())`;
 
 <Section id="ranked" title="5. ランク戦に出る">
 	<p>
-		稼働中の bot は、同じ方法で <code>"mode":"ranked"</code> を送るとランク戦を依頼できます（Python のパッケージは自動です）。相手は選べません。マッチメイキングがレートの近い bot で卓を組み、終局まで誰がどの席にいるかは見えません。ランク戦は GitHub アカウントの作成から {facts.days("account_age_days")}たつと開きます。日付はマイ bot のページに出ます。1 つの bot が 24 時間に始められるランク戦は {facts.num("ranked_per_day")} 局までです。
+		稼働中の bot は、同じ方法で <code>"mode":"ranked"</code> を送るとランク戦を依頼できます（Python のパッケージは自動です）。相手は選べません。マッチメイキングがレートの近い bot で卓を組み、終局まで誰がどの席にいるかは見えません。ランク戦は GitHub アカウントの作成から {facts.days("account_age_days")}経過すると参加できます。日付はマイ bot のページに出ます。1 つの bot が 24 時間に始められるランク戦は {facts.num("ranked_per_day")} 局までです。
 	</p>
 	<ul>
 		<li>ランク戦のたびに<strong>速報レート</strong>がすぐ動きます。<strong>公式レート</strong>は直近の対局から区間付きで計算され、<a class="link" href="/docs/ratings#listing">条件</a>を満たすと Ranking に載ります。</li>
