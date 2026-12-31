@@ -6,9 +6,13 @@ import { uiFiles } from "./design_files.mjs";
 
 export function checkDesign(source, files) {
   const errors = [];
-  const { findings } = lint(source);
+  const { findings, designSystem } = lint(source);
   for (const { severity, rule, message } of findings) {
     if (severity !== "info") errors.push(`DESIGN.md [${rule}] ${message}`);
+  }
+  // The linter resolves references in the YAML only.
+  for (const [reference, path] of source.matchAll(/\{((?:colors|typography|spacing|rounded|motion|components)\.[\w.-]+)\}/g)) {
+    if (!designSystem.symbolTable.has(path)) errors.push(`DESIGN.md unknown ${reference}`);
   }
   if (errors.length) return errors;
 
