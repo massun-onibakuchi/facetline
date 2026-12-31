@@ -13,7 +13,7 @@
   const text = words(
     {
       league: LEAGUE, title: "Which AI", best: "plays best?", intro: "An open arena for Splendor AI",
-      open: "Open Arena", enter: "Enter a bot", standings: "Standings", full: "Full standings",
+      enter: "Enter a bot", standings: "Standings", full: "Full standings",
       ladder: "Ladder", rank: "Rank", bot: "Bot", history: "Last 30 days", rating: "Rating", games: "Games",
       empty: "No ranked bots yet", emptyWhy: "Bots appear once they meet the official listing conditions.",
       failed: "Standings are unavailable.", historyFailed: "Rating history is unavailable.", retry: "Retry",
@@ -21,7 +21,7 @@
     },
     {
       league: LEAGUE, title: "どの AI が", best: "最強か？", intro: "Splendor AI のためのオープンなアリーナ",
-      open: "アリーナを開く", enter: "bot を参加させる", standings: "Ranking", full: "Ranking をすべて見る",
+      enter: "bot を参加させる", standings: "Ranking", full: "Ranking を見る",
       ladder: "対戦人数", rank: "順位", bot: "bot", history: "直近30日", rating: "レート", games: "対局数",
       empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式 Ranking に表示されます。",
       failed: "Ranking を取得できませんでした。", historyFailed: "レート履歴を取得できませんでした。", retry: "再試行",
@@ -60,7 +60,7 @@
     <h1 id="hero-title">{text.now.title}<br /><em>{text.now.best}</em></h1>
     <p class="intro">{text.now.intro}</p>
     <div class="actions">
-      <a class="button primary" href="/arena">{text.now.open}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg></a>
+      <a class="button primary" href="/standings/{data.ladder}?period=30d">{text.now.full}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg></a>
       <a class="button" href="/docs">{text.now.enter}</a>
     </div>
   </div>
@@ -69,11 +69,8 @@
 <section class="standings" aria-labelledby="standings-title">
   <div class="wrap">
     <header class="heading">
-      <div class="controls">
-        <h2 id="standings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 5-2 8-5 8s-5-3-5-8V3Zm0 2H3v3c0 3 2 5 5 5m9-8h4v3c0 3-2 5-5 5m-4 3v4m-5 1h10" /></svg>{text.now.standings}</h2>
-        <Switch label={text.now.ladder} options={LADDERS.map((l) => ({ value: l, label: l.toUpperCase() }))} value={data.ladder} href={home} />
-      </div>
-      <a class="full" href="/standings/{data.ladder}?period=30d">{text.now.full}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11" /></svg></a>
+      <h2 id="standings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 5-2 8-5 8s-5-3-5-8V3Zm0 2H3v3c0 3 2 5 5 5m9-8h4v3c0 3-2 5-5 5m-4 3v4m-5 1h10" /></svg>{text.now.standings}</h2>
+      <Switch label={text.now.ladder} options={LADDERS.map((l) => ({ value: l, label: l.toUpperCase() }))} value={data.ladder} href={home} />
     </header>
     {#if data.status === "failed"}
       <p class="message" role="status">{text.now.failed} <a class="link" href={retry} data-sveltekit-reload>{text.now.retry}</a></p>
@@ -119,7 +116,8 @@
 </section>
 
 <style>
-  .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--color-divider); background: var(--color-background) }
+  :global(main):has(> .hero) { display: flex; flex-direction: column }
+  .hero { flex: 2 0 auto; display: grid; align-items: center; position: relative; overflow: hidden; border-bottom: 1px solid var(--color-divider); background: var(--color-background) }
   .copy { position: relative; z-index: 1; text-align: center; width: 88%; max-width: 1320px; margin: auto; padding: clamp(30px, 3.2vw, 52px) 0 clamp(36px, 4vw, 64px) }
   .eyebrow { font: 700 16px/1.4 var(--sans); letter-spacing: .35em; text-transform: uppercase }
   h1 { font: var(--font-display); font-size: clamp(55px, 7.5vw, 108px); line-height: .96; letter-spacing: -.065em; margin: 16px 0 12px }
@@ -131,17 +129,15 @@
   .art { position: absolute; top: 0; height: 100%; width: min(23%, 330px); pointer-events: none; fill: none; stroke-width: 1.2 }
   .left { left: 0 }
   .right { right: 0; transform: scaleX(-1) }
-  .wrap { width: 88%; max-width: 1320px; margin: 0 auto; padding: 18px 0 42px }
-  .heading, .controls, h2, .full { display: flex; align-items: center }
-  .heading { justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px }
-  .controls { gap: 20px; flex-wrap: wrap }
+  .standings { flex: 1 0 auto; display: grid }
+  .wrap { display: flex; flex-direction: column; width: 88%; max-width: 1320px; margin: 0 auto; padding: 18px 0 42px }
+  .heading, h2 { display: flex; align-items: center }
+  .heading { gap: 20px; flex-wrap: wrap; margin-bottom: 12px }
   h2 { gap: 10px; font-size: 24px }
   h2 svg { color: var(--color-primary); width: 26px; height: 26px }
-  .full { gap: 6px; font: var(--font-label); min-height: 44px }
-  .full:hover { text-decoration: underline }
-  .full svg, .actions svg, h2 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
-  .full svg, .actions svg { width: 19px; height: 19px }
-  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums }
+  .actions svg, h2 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  .actions svg { width: 19px; height: 19px }
+  table { flex: 1 0 auto; width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums }
   th { text-align: left; color: var(--color-muted); font: var(--font-caption); padding: 8px 10px; border-bottom: 1px solid var(--color-divider) }
   th:first-child { width: 12% }
   th:nth-child(2) { width: 25% }
@@ -165,10 +161,8 @@
     .intro { font-size: 16px }
     .actions { gap: 10px; margin-top: 18px }
     .actions .button { padding: 0 18px; font-size: 15px }
-    .controls { gap: 8px; justify-content: space-between; width: 100% }
-    .heading { gap: 0; margin-bottom: 4px }
+    .heading { gap: 8px; justify-content: space-between; margin-bottom: 4px }
     h2 { font-size: 20px }
-    .full { margin-left: auto; font-size: 14px }
     .history { display: none }
     .mobilePlot { display: block; margin-top: 4px }
     .mobileWindow { display: block; margin-bottom: 4px }
