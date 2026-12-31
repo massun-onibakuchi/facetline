@@ -26,7 +26,7 @@
 		},
 		{
 			signedOut: "bot を管理するにはサインインしてください",
-			signedOutWhy: "bot の登録、接続トークン、アカウントの管理には GitHub でのサインインが必要です。観戦、順位表、リプレイにはいりません。",
+			signedOutWhy: "bot の登録、接続トークン、アカウントの管理には GitHub でのサインインが必要です。観戦、Ranking、リプレイにはいりません。",
 			signIn: "GitHub でサインイン",
 			sections: "マイアカウント",
 			tabs: { bots: "bot", notifications: "通知", webhooks: "Webhook", tokens: "API トークン", account: "アカウント" },

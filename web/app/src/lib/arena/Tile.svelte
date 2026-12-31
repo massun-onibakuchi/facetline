@@ -17,7 +17,7 @@
 		{
 			live: "ライブ", finished: "終局", table: "卓", turn: (n: number) => `${n}ターン目`, standings: "最終順位",
 			seat: (n: number) => `席${n}`, points: (n: string) => `${n}点`, out: "脱落", outFull: "脱落",
-			watch: "観戦する", replay: "リプレイを開く", ladder: (name: string) => `${name}ラダー`, rank: (n: number) => `${n}位`, band: (b: string) => `平均レート ${b}`,
+			watch: "観戦する", replay: "リプレイを開く", ladder: (name: string) => `${name}部門`, rank: (n: number) => `${n}位`, band: (b: string) => `平均レート ${b}`,
 		},
 	);
 	const lang = $derived(page.data.lang);

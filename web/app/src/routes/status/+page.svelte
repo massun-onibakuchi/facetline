@@ -21,11 +21,11 @@
 			stale: "The latest check failed. This is the state as of the last successful one.", failedTitle: "The status could not be read", failedWhy: "The arena or this site's connection to it is not answering. That does not by itself mean games have stopped.", again: "Try again",
 		},
 		{
-			title: `稼働状況 · ${BRAND}`, about: `${BRAND} のアリーナが稼働中か、ラダーごとのライブ卓数と待機数、メンテナンスの予定を確認できます。`, h1: "稼働状況",
+			title: `稼働状況 · ${BRAND}`, about: `${BRAND} のアリーナが稼働中か、部門ごとのライブ卓数と待機数、メンテナンスの予定を確認できます。`, h1: "稼働状況",
 			open: "稼働中", holding: "時計を停止中", draining: "終了準備中", down: "停止中",
 			openWhy: "卓が組まれ、対局は通常どおり進みます。", holdingWhy: "多くの bot が同時に接続を失ったため、再接続まですべての時計を止めています。時間切れの負けにはなりません。",
 			drainingWhy: "新しい卓は始まりません。進行中の対局は最後まで続きます。", downWhy: "アリーナは応答していません。復旧後も対局とレートに影響はありません。",
-			arena: "アリーナ", serverTime: "サーバー時刻", region: "リージョン", protocol: "bot プロトコル", build: "ビルド", ladders: "ラダー", ladder: "ラダー", live: "ライブの卓", waiting: "卓の待機数",
+			arena: "アリーナ", serverTime: "サーバー時刻", region: "リージョン", protocol: "bot プロトコル", build: "ビルド", ladders: "部門", ladder: "部門", live: "ライブの卓", waiting: "卓の待機数",
 			unknown: "取得できません", maintenance: "メンテナンスの予定", from: "開始", checked: "確認", refresh: "このページは 15 秒ごとに更新されます。",
 			stale: "直近の確認に失敗しました。表示は最後に成功した時点の状態です。", failedTitle: "稼働状況を読み込めませんでした", failedWhy: "アリーナ、またはこのサイトからアリーナへの接続が応答していません。対局が止まっているとは限りません。", again: "もう一度試す",
 		},

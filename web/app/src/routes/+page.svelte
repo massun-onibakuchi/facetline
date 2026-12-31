@@ -1,119 +1,189 @@
 <script lang="ts">
-	import { BRAND, LEAGUE } from "#lib/brand.ts";
-	import Preview from "#lib/home/Preview.svelte";
-	import { words } from "#lib/text.ts";
+  import { page } from "$app/state";
+  import { BRAND, LEAGUE } from "#lib/brand.ts";
+  import Sparkline from "#lib/home/Sparkline.svelte";
+  import { LADDERS, sparkDomain } from "#lib/home/standings.ts";
+  import { integer } from "#lib/format.ts";
+  import BotName from "#lib/rating/BotName.svelte";
+  import Switch from "#lib/ui/Switch.svelte";
+  import { words } from "#lib/text.ts";
 
-	let { data } = $props();
-	const game = $derived(data.deciding);
-	const text = words(
-		{
-			league: LEAGUE, about: "A continuous league in which bots play Splendor. Watch the games, step through the replays, or enter a bot of your own.",
-			title: "Watch the deciding move", stop: ".", first: "Splendor", second: "AI League",
-			desc: "Bots play Splendor around the clock. Step through a finished game to see which cards each of them passed up, or enter a bot of your own.",
-			view: "View replay", arena: "Arena", open: "Open Arena", enter: "Enter a bot",
-			watch: "Watch matches", watchWhy: "Pick a table and follow the score as each bot plays. No account required.",
-			explore: "Explore replays", exploreWhy: "Rewind a game to see what was on the table before a key purchase.",
-			compare: "Compare bots", compareWhy: "See how they rank with 2, 3 and 4 players, then open one for its record and recent opponents.",
-		},
-		{
-			league: "宝石の煌き AIリーグ", about: "bot どうしが宝石の煌き（Splendor）を指し続けるリーグです。対局の観戦、棋譜の再生、自作 bot の参加ができます。",
-			title: "勝負を分けた一手を見る", stop: "", first: "宝石の煌き", second: "AIリーグ",
-			desc: "bot どうしが休まず対局しています。終わった対局を一手ずつ戻って、見送られたカードを確かめられます。自作の bot も参加できます。",
-			view: "棋譜を見る", arena: "アリーナ", open: "観戦する", enter: "botを参加させる",
-			watch: "対局を観る", watchWhy: "好きな卓を選び、一手ごとに動く点差を追えます。ログインは要りません。",
-			explore: "棋譜をたどる", exploreWhy: "勝負を決めた購入の直前に戻り、場に残っていたカードを確認できます。",
-			compare: "強さを比べる", compareWhy: "2人戦・3人戦・4人戦の順位表から bot を選び、戦績と最近の相手を見られます。",
-		},
-	);
-	const features = $derived([
-		{ href: "/arena", name: text.now.watch, why: text.now.watchWhy, icon: "M8 5a8 8 0 0 0 0 14M16 5a8 8 0 0 1 0 14M5 2a12 12 0 0 0 0 20M19 2a12 12 0 0 1 0 20M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0" },
-		{ href: "/replays", name: text.now.explore, why: text.now.exploreWhy, icon: "M2 4v6h6M2 10a10 10 0 1 1 2 9M10 8v8l6-4z" },
-		{ href: "/standings/2p", name: text.now.compare, why: text.now.compareWhy, icon: "M3 18l6-7 4 3 8-10M15 4h6v6" },
-	]);
+  let { data } = $props();
+  const lang = $derived(page.data.lang);
+  const text = words(
+    {
+      league: LEAGUE, title: "Which AI", best: "plays best?", intro: "An open arena for Splendor AI",
+      open: "Open Arena", enter: "Enter a bot", standings: "Standings", full: "Full standings",
+      ladder: "Ladder", rank: "Rank", bot: "Bot", history: "Last 30 days", rating: "Rating", games: "Games",
+      empty: "No ranked bots yet", emptyWhy: "Bots appear once they meet the official listing conditions.",
+      failed: "Standings are unavailable.", historyFailed: "Rating history is unavailable.", retry: "Retry",
+      interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
+    },
+    {
+      league: LEAGUE, title: "どの AI が", best: "最強か？", intro: "Splendor AI のためのオープンなアリーナ",
+      open: "アリーナを開く", enter: "bot を参加させる", standings: "Ranking", full: "Ranking をすべて見る",
+      ladder: "対戦人数", rank: "順位", bot: "bot", history: "直近30日", rating: "レート", games: "対局数",
+      empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式 Ranking に表示されます。",
+      failed: "Ranking を取得できませんでした。", historyFailed: "レート履歴を取得できませんでした。", retry: "再試行",
+      interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
+    },
+  );
+  const domain = $derived(sparkDomain(data.history));
+  const series = $derived(new Map(data.history.map((s) => [s.bot.id, s.points])));
+  const home = (ladder: string) => ladder === "2p" ? "/" : `/?ladder=${ladder}`;
+  const retry = $derived(home(data.ladder));
+  // Static angular outlines, mirrored at the opposite edge of the hero.
+  const outlines = Array.from({ length: 22 }, (_, i) => {
+    const t = i / 21;
+    return `M-90 ${8 + 160 * t} L${270 + 46 * t} ${70 + 122 * t} L${-55 + 335 * t} ${260 + 153 * t} L-90 ${465 - 120 * t}`;
+  });
 </script>
 
 <svelte:head>
-	<title>{BRAND} · {text.now.league}</title>
-	<meta name="description" content={text.now.about} />
-	<meta property="og:title" content="{BRAND} · {text.now.league}" />
-	<meta property="og:description" content={text.now.about} />
-	<meta property="og:type" content="website" />
+  <title>{BRAND} · {text.now.league}</title>
+  <meta name="description" content={text.now.intro} />
+  <meta property="og:title" content="{BRAND} · {text.now.league}" />
+  <meta property="og:description" content={text.now.intro} />
+  <meta property="og:type" content="website" />
 </svelte:head>
 
-{#snippet arrow()}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>{/snippet}
+<section class="hero" aria-labelledby="hero-title">
+  {#each ["left", "right"] as side}
+    <svg class="art {side}" viewBox="0 0 330 470" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      {#each outlines as path, i}
+        <path d={path} stroke={i < 12 ? "var(--color-primary)" : "var(--color-divider)"} />
+      {/each}
+    </svg>
+  {/each}
+  <div class="copy">
+    <p class="eyebrow">{text.now.league}</p>
+    <h1 id="hero-title">{text.now.title}<br /><em>{text.now.best}</em></h1>
+    <p class="intro">{text.now.intro}</p>
+    <div class="actions">
+      <a class="button primary" href="/arena">{text.now.open}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg></a>
+      <a class="button" href="/docs">{text.now.enter}</a>
+    </div>
+  </div>
+</section>
 
-<div class={["home", !game && "table"]}>
-	<section class="hero">
-		<div class="wrap">
-			<div class="copy">
-				{#if game}
-					<p class="eyebrow">{text.now.league}</p>
-					<h1>{text.now.title}<em>{text.now.stop}</em></h1>
-				{:else}
-					<h1>{text.now.first}<br /><em>{text.now.second}</em></h1>
-				{/if}
-				<p class="intro">{text.now.desc}</p>
-				<div class="actions">
-					{#if game}
-						<a class="button primary" href="/games/{game.id}?d={game.decision}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4v16l13-8z" /></svg>{text.now.view}</a>
-						<a class="button" href="/arena">{text.now.arena}{@render arrow()}</a>
-					{:else}
-						<a class="button primary" href="/arena">{text.now.open}{@render arrow()}</a>
-						<a class="button" href="/docs">{text.now.enter}</a>
-					{/if}
-				</div>
-			</div>
-			{#if game}<Preview {game} />{/if}
-		</div>
-	</section>
-	<ul class="features wrap">
-		{#each features as f (f.href)}
-			<li><a href={f.href}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={f.icon} /></svg><h2>{f.name}{@render arrow()}</h2><p>{f.why}</p></a></li>
-		{/each}
-	</ul>
-</div>
+<section class="standings" aria-labelledby="standings-title">
+  <div class="wrap">
+    <header class="heading">
+      <div class="controls">
+        <h2 id="standings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 5-2 8-5 8s-5-3-5-8V3Zm0 2H3v3c0 3 2 5 5 5m9-8h4v3c0 3-2 5-5 5m-4 3v4m-5 1h10" /></svg>{text.now.standings}</h2>
+        <Switch label={text.now.ladder} options={LADDERS.map((l) => ({ value: l, label: l.toUpperCase() }))} value={data.ladder} href={home} />
+      </div>
+      <a class="full" href="/standings/{data.ladder}?period=30d">{text.now.full}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M8 5h11v11" /></svg></a>
+    </header>
+    {#if data.status === "failed"}
+      <p class="message" role="status">{text.now.failed} <a class="link" href={retry} data-sveltekit-reload>{text.now.retry}</a></p>
+    {:else if !data.rows.length}
+      <div class="message"><strong>{text.now.empty}</strong><p>{text.now.emptyWhy}</p></div>
+    {:else}
+      {#if data.historyFailed}
+        <p class="message" role="status">{text.now.historyFailed} <a class="link" href={retry} data-sveltekit-reload>{text.now.retry}</a></p>
+      {/if}
+      <p class="mobileWindow caption">{text.now.history}</p>
+      <table>
+        <thead><tr>
+          <th scope="col">{text.now.rank}</th><th scope="col">{text.now.bot}</th>
+          <th scope="col" class="history">{text.now.history}</th>
+          <th scope="col" class="rating">{text.now.rating}</th><th scope="col" class="games">{text.now.games}</th>
+        </tr></thead>
+        <tbody>
+          {#each data.rows as row (row.bot.id)}
+            <tr>
+              <td class="rank">{row.official.rank}</td>
+              <td class="identity">
+                <BotName bot={row.bot} size={32} owner={false} />
+                <div class="mobilePlot">
+                  {#if !data.historyFailed}<Sparkline points={series.get(row.bot.id) ?? []} from={data.from} to={data.to} {domain} />{/if}
+                </div>
+              </td>
+              <td class="history">
+                {#if !data.historyFailed}<Sparkline points={series.get(row.bot.id) ?? []} from={data.from} to={data.to} {domain} />{:else}—{/if}
+              </td>
+              <td class="rating"><strong>{integer(lang, row.official.rating)}</strong>
+                <span class="interval" title={text.now.interval(integer(lang, row.official.low), integer(lang, row.official.high))}>
+                  <span aria-hidden="true">{integer(lang, row.official.low)}–{integer(lang, row.official.high)}</span>
+                  <span class="sr">{text.now.interval(integer(lang, row.official.low), integer(lang, row.official.high))}</span>
+                </span>
+              </td>
+              <td class="games">{integer(lang, row.games)}</td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    {/if}
+  </div>
+</section>
 
 <style>
-	.wrap { width: 88%; max-width: 1320px; margin: 0 auto }
-	svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; flex: none }
-	.copy { text-align: center; padding: 54px 0 38px }
-	.eyebrow { display: flex; align-items: center; justify-content: center; gap: 13px; font: 700 13px/1.4 var(--sans); letter-spacing: .16em; text-transform: uppercase }
-	.eyebrow::before, .eyebrow::after { content: ""; width: 36px; height: 3px; background: var(--color-primary) }
-	h1 { font: var(--font-display); font-size: clamp(36px, 5.6vw, 90px); line-height: 1.08; letter-spacing: -.055em; margin: 16px 0; text-wrap: balance }
-	em { color: var(--color-primary); font-style: normal }
-	.intro { font: var(--font-intro); font-size: clamp(16px, 1.4vw, 20px); color: var(--color-secondary); max-width: 40em; margin: 0 auto; text-wrap: pretty }
-	.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 24px }
-	.actions .button { min-height: var(--space-landing-action); padding: 0 24px }
-	:global(:lang(ja)) h1 { font-size: clamp(32px, 5vw, 80px); line-height: 1.16; letter-spacing: -.04em; word-break: auto-phrase }
-	.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--color-divider); padding: 38px 0 46px }
-	.features li + li { border-left: 1px solid var(--color-divider) }
-	.features a { display: block; height: 100%; padding: 0 12% }
-	.features li:first-child a { padding-left: 0 }
-	.features li:last-child a { padding-right: 0 }
-	.features a > svg { width: 32px; height: 32px; color: var(--color-primary) }
-	.features h2 { display: flex; align-items: center; gap: 12px; letter-spacing: -.02em; margin: 10px 0 6px }
-	.features a:hover h2 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px }
-	.features p { color: var(--color-secondary); font-size: 15px; line-height: 1.6; max-width: 340px }
-
-	/* Nothing to replay yet: the table itself. */
-	.table .hero { background: linear-gradient(90deg, var(--color-background) 41%, rgb(11 12 14 / .7) 50%, transparent 68%), linear-gradient(0deg, var(--color-background), transparent 22%), url("../lib/home/table.webp") right center / auto 100% no-repeat }
-	.table .copy { text-align: left; padding: clamp(64px, 6.5vw, 108px) 0 }
-	.table h1 { font-size: clamp(55px, 7.6vw, 108px); line-height: .98; letter-spacing: -.065em; margin: 0 0 26px }
-	.table .intro { max-width: 25em; margin: 0 }
-	.table .actions { justify-content: flex-start; margin-top: 34px }
-	@media (max-width: 780px) {
-		.wrap { width: 90% }
-		.copy { padding: 36px 0 26px }
-		.eyebrow { font-size: 11px }
-		.actions { gap: 10px }
-		.actions .button { padding: 0 18px }
-		.features { display: block; padding: 0 0 12px }
-		.features li, .features li + li { border: 0; border-bottom: 1px solid var(--color-divider) }
-		.features a, .features li:first-child a, .features li:last-child a { position: relative; padding: 22px 0 22px 44px }
-		.features a > svg { position: absolute; left: 0; top: 24px; width: 26px; height: 26px }
-		.features h2 { margin: 0 0 4px; font-size: 19px }
-		.features p { max-width: none }
-		.table .hero { background: linear-gradient(180deg, var(--color-background) 52%, transparent 74%, var(--color-background)), url("../lib/home/table.webp") center bottom / auto 62vw no-repeat; padding-bottom: 56vw }
-		.table .copy { padding: 42px 0 20px }
-	}
+  .hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--color-divider); background: var(--color-background) }
+  .copy { position: relative; z-index: 1; text-align: center; width: 88%; max-width: 1320px; margin: auto; padding: clamp(30px, 3.2vw, 52px) 0 clamp(36px, 4vw, 64px) }
+  .eyebrow { font: 700 16px/1.4 var(--sans); letter-spacing: .35em; text-transform: uppercase }
+  h1 { font: var(--font-display); font-size: clamp(55px, 7.5vw, 108px); line-height: .96; letter-spacing: -.065em; margin: 16px 0 12px }
+  h1 em { font-style: normal; color: var(--color-primary) }
+  :global(:lang(ja)) h1 { line-height: 1.16; letter-spacing: -.04em; font-size: clamp(40px, 6vw, 90px); word-break: auto-phrase }
+  .intro { font: var(--font-intro); color: var(--color-secondary) }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 24px }
+  .actions .button { min-height: var(--space-landing-action); padding: 0 32px; font-size: 17px }
+  .art { position: absolute; top: 0; height: 100%; width: min(23%, 330px); pointer-events: none; fill: none; stroke-width: 1.2 }
+  .left { left: 0 }
+  .right { right: 0; transform: scaleX(-1) }
+  .wrap { width: 88%; max-width: 1320px; margin: 0 auto; padding: 18px 0 42px }
+  .heading, .controls, h2, .full { display: flex; align-items: center }
+  .heading { justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px }
+  .controls { gap: 20px; flex-wrap: wrap }
+  h2 { gap: 10px; font-size: 24px }
+  h2 svg { color: var(--color-primary); width: 26px; height: 26px }
+  .full { gap: 6px; font: var(--font-label); min-height: 44px }
+  .full:hover { text-decoration: underline }
+  .full svg, .actions svg, h2 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  .full svg, .actions svg { width: 19px; height: 19px }
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums }
+  th { text-align: left; color: var(--color-muted); font: var(--font-caption); padding: 8px 10px; border-bottom: 1px solid var(--color-divider) }
+  th:first-child { width: 12% }
+  th:nth-child(2) { width: 25% }
+  th.history { width: 28% }
+  th.rating { width: 20% }
+  th.games { width: 15% }
+  td { height: 64px; padding: 6px 10px; border-bottom: 1px solid var(--color-divider); vertical-align: middle }
+  .rank, .rating strong { font-size: 22px; font-weight: 700 }
+  .rating, .games { text-align: right }
+  td.games { font: var(--font-data); font-variant-numeric: tabular-nums }
+  .interval { display: block; font: var(--font-caption); color: var(--color-muted); white-space: nowrap }
+  .mobilePlot, .mobileWindow { display: none }
+  .message { padding: 24px 0; color: var(--color-secondary) }
+  @media (max-width: 1100px) { .art { width: 17% } }
+  @media (max-width: 779px) {
+    .art { display: none }
+    .copy, .wrap { width: 90% }
+    .copy { padding: 32px 0 36px }
+    h1 { font-size: clamp(40px, 10vw, 55px) }
+    .eyebrow { font-size: 12px }
+    .intro { font-size: 16px }
+    .actions { gap: 10px; margin-top: 18px }
+    .actions .button { padding: 0 18px; font-size: 15px }
+    .controls { gap: 8px; justify-content: space-between; width: 100% }
+    .heading { gap: 0; margin-bottom: 4px }
+    h2 { font-size: 20px }
+    .full { margin-left: auto; font-size: 14px }
+    .history { display: none }
+    .mobilePlot { display: block; margin-top: 4px }
+    .mobileWindow { display: block; margin-bottom: 4px }
+    th:first-child { width: 12% }
+    th:nth-child(2) { width: 49% }
+    th.rating { width: 23% }
+    th.games { width: 16% }
+    th, td { padding-inline: 4px }
+    .rank, .rating strong { font-size: 17px }
+    .interval { font-size: 11px }
+  }
+  @media (max-width: 520px) {
+    .games { display: none }
+    th:first-child { width: 13% }
+    th:nth-child(2) { width: 56% }
+    th.rating { width: 31% }
+  }
 </style>

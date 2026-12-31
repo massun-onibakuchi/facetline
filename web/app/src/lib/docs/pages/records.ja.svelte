@@ -22,11 +22,11 @@
 		<table class="table">
 			<thead><tr><th>ファイル</th><th>内容</th><th>API</th></tr></thead>
 			<tbody>
-				<tr><td>記録 <code>facetline-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナ側の事実（ラダー、席と bot、時刻、レートの増減、代打ちの方策、無効の印）が、記録を包みます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
+				<tr><td>記録 <code>facetline-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナ側の事実（部門、席と bot、時刻、レートの増減、代打ちの方策、無効の印）が、記録を包みます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
 				<tr><td>再生束 <code>facetline-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
 				<tr><td>レポート <code>facetline-reports-v1</code></td><td>bot が手に添えた分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も出さなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
 				<tr><td>カタログ</td><td>ルールセットのカードと貴族です。SHA-256 のダイジェストのもとで不変で、ダイジェストは各ルールセットに書かれています。</td><td><code>ruleset.catalog</code> のリンク</td></tr>
-				<tr><td>日次アーカイブ</td><td>ラダーごと、1 日分の記録と事実です。ダイジェストと大きさが付きます。</td><td><code>GET /v1/archives</code></td></tr>
+				<tr><td>日次アーカイブ</td><td>部門ごと、1 日分の記録と事実です。ダイジェストと大きさが付きます。</td><td><code>GET /v1/archives</code></td></tr>
 			</tbody>
 		</table>
 	</div>
@@ -42,7 +42,7 @@
 		Web アプリが表示するものはすべてこの API から来ていて、アカウントは要りません。<code>/v1</code> 以下の JSON の API で、答えはすべて CDN で共有され、<code>ETag</code> と <code>Cache-Control</code> が付き、ブラウザからはどのオリジンからでも読めます。
 	</p>
 	<ul>
-		<li>席は 0 から数えます。時刻は UTC の RFC 3339 です。レートはラダーごとの 1 つの尺度の上の点数で、ラダーをまたいでは比べられません。</li>
+		<li>席は 0 から数えます。時刻は UTC の RFC 3339 です。レートは部門ごとの 1 つの尺度の上の点数で、部門をまたいでは比べられません。</li>
 		<li>一覧は不透明な <code>cursor</code> でページを送り、最後のページでは <code>next</code> が null になります。</li>
 		<li>未知のクエリパラメーターは 400 で拒否されます。</li>
 		<li>エラーは RFC 9457 の problem 文書です。<code>code</code> は安定していますが、文面は変わります。</li>
@@ -54,8 +54,8 @@
 			<thead><tr><th>読むもの</th><th>パス</th></tr></thead>
 			<tbody>
 				<tr><td>稼働状況、待機数とライブの数</td><td><code>/v1/status</code></td></tr>
-				<tr><td>ラダー：ルールセット、時間設定、基準方策、現在の計算</td><td><code>/v1/ladders</code></td></tr>
-				<tr><td>順位表、暫定の bot、ハウス bot</td><td><code>/v1/ladders/{"{ladder}"}/standings</code>、<code>…/standings/provisional</code>、<code>…/standings/house</code></td></tr>
+				<tr><td>部門：ルールセット、時間設定、基準方策、現在の計算</td><td><code>/v1/ladders</code></td></tr>
+				<tr><td>Ranking、暫定の bot、ハウス bot</td><td><code>/v1/ladders/{"{ladder}"}/standings</code>、<code>…/standings/provisional</code>、<code>…/standings/house</code></td></tr>
 				<tr><td>レートの推移、対戦成績、レートの健全性、再計算</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>、<code>…/head-to-head</code>、<code>…/rating-health</code>、<code>…/recomputations</code></td></tr>
 				<tr><td>終局した対局（絞り込みつき）</td><td><code>/v1/games</code></td></tr>
 				<tr><td>対局、そのファイルと局面</td><td><code>/v1/games/{"{id}"}</code>、<code>…/record</code>、<code>…/replay</code>、<code>…/reports</code>、<code>…/snapshot</code></td></tr>

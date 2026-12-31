@@ -13,8 +13,8 @@
 			none: "No archive has been published yet.", failed: "The archives could not be loaded.", more: "Load more days", again: "Try again", loaded: (n: number) => `${n} more days loaded`,
 		},
 		{
-			title: "日次アーカイブ", about: "1 日分の終局したランク戦すべてを、ラダーごとに 1 ファイルの記録とメタデータにまとめたものです。日付は UTC です。",
-			day: "日付", ladder: "ラダー", games: "対局数", size: "サイズ", file: "ファイル", download: "ダウンロード", checksum: "SHA-256",
+			title: "日次アーカイブ", about: "1 日分の終局したランク戦すべてを、部門ごとに 1 ファイルの記録とメタデータにまとめたものです。日付は UTC です。",
+			day: "日付", ladder: "部門", games: "対局数", size: "サイズ", file: "ファイル", download: "ダウンロード", checksum: "SHA-256",
 			none: "公開済みのアーカイブはまだありません。", failed: "アーカイブを読み込めませんでした。", more: "さらに読み込む", again: "もう一度試す", loaded: (n: number) => `${n} 日分を追加しました`,
 		},
 	);

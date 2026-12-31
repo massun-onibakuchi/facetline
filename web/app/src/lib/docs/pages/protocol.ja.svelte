@@ -57,7 +57,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 
 	<Section id="ready" level={3} title="ready と ready_check">
 		<p>
-			<code>ready</code> は、bot のラダーでの対局を依頼します。<code>mode</code> は <code>ranked</code> か <code>practice</code> で、練習対局はハウス bot とすぐに同席し、レートには関係せず、脱落も拒否もなく終えた最初の 1 局が、未検証の bot を検証します。オプションは、このメッセージが依頼する対局にだけ効きます。<code>count</code>（<code>limits.concurrent_games</code> の範囲内）、<code>wire</code>（<code>json</code> か <code>binary</code>）、<code>updates</code>（他席の判断中にも <code>update</code> を受け取る）、<code>legal</code>（合法手を含める。既定は true）です。
+			<code>ready</code> は、bot の部門での対局を依頼します。<code>mode</code> は <code>ranked</code> か <code>practice</code> で、練習対局はハウス bot とすぐに同席し、レートには関係せず、脱落も拒否もなく終えた最初の 1 局が、未検証の bot を検証します。オプションは、このメッセージが依頼する対局にだけ効きます。<code>count</code>（<code>limits.concurrent_games</code> の範囲内）、<code>wire</code>（<code>json</code> か <code>binary</code>）、<code>updates</code>（他席の判断中にも <code>update</code> を受け取る）、<code>legal</code>（合法手を含める。既定は true）です。
 		</p>
 		<Example message={one("Ready")} what="ready の例" />
 		<Example message={one("Ready", 1)} what="ready の別の例" />
@@ -146,7 +146,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 
 <Section id="clock" title="時間設定">
 	<p>
-		各席は Fischer 方式の持ち時間を持ちます。全ラダー共通で {facts.control} です（{facts.ladders.map((l) => `${l.id.toUpperCase()}：${l.initial} + ${l.increment}`).join("、")}）。判断を伴う手番では、その手番の最初の判断が開くときに、加算が 1 回だけ持ち時間に足されます。同じ手番の main と cleanup は 1 つの枠を共有し、サーバーが単独で進めた手番は、消費も加算もありません。
+		各席は Fischer 方式の持ち時間を持ちます。全部門共通で {facts.control} です（{facts.ladders.map((l) => `${l.id.toUpperCase()}：${l.initial} + ${l.increment}`).join("、")}）。判断を伴う手番では、その手番の最初の判断が開くときに、加算が 1 回だけ持ち時間に足されます。同じ手番の main と cleanup は 1 つの枠を共有し、サーバーが単独で進めた手番は、消費も加算もありません。
 	</p>
 	<p>
 		時計は判断が開いた瞬間から動きます。接続中の bot なら <code>request</code> を書き出した時点です。止まるのは <code>act</code> を読み取った時点で、サーバーの単調時計で測ります。通信の往復も使った時間に含まれます。接続の有無に関わらず動き続けます。自分の判断で持ち時間が尽きると、その席は <code>timeout</code> で脱落し、そのあとに届いた <code>act</code> は <code>timed_out</code> で拒否されます。アリーナ自身が稼働していなかった間の時間は、請求されません。

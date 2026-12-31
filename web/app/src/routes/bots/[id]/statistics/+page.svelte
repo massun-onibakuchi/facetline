@@ -56,8 +56,8 @@
 			cardPrestige: "カードの平均威信点", noblePrestige: "貴族の平均威信点", prestigeSample: (n: string) => `脱落なしの目標点到達による終局・${n}局`,
 			conversion: "予約の購入率", convUp: "公開予約の購入", convBlind: "伏せ予約の購入", convSample: (n: string) => `脱落せずに終えた対局・${n}局`,
 			tokens: "トークン", taken: "取った宝石", returned: "返した宝石", goldIn: "受け取った金", goldOut: "使った金", goldBack: "返した金", per100: "100手番あたり",
-			ladderStyle: "ラダーとの比較", ladderNote: (games: string, turns: string) => `ラダーのレート算出期間・${games}・${turns}手番`, percentile: (p: number) => `${p}パーセンタイル`,
-			alike: "プレーが近いbot", styleMissing: "スタイルの集計はまだありません", styleMissingWhy: "スタイルの集計には、ラダーのレート算出期間に30局以上が必要です。",
+			ladderStyle: "部門との比較", ladderNote: (games: string, turns: string) => `部門のレート算出期間・${games}・${turns}手番`, percentile: (p: number) => `${p}パーセンタイル`,
+			alike: "プレーが近いbot", styleMissing: "スタイルの集計はまだありません", styleMissingWhy: "スタイルの集計には、部門のレート算出期間に30局以上が必要です。",
 			features: {
 				turns_per_game: "1局あたりの手番数", seconds_per_turn: "1手番あたりの秒数", double_takes_per_100_turns: "同色2枚取り（100手番あたり）", reserves_per_100_turns: "予約（100手番あたり）",
 				blind_reserve_share: "予約のうち伏せ予約の割合", reserves_bought_share: "予約のうち後で購入した割合", tier1_share: "購入に占める段Iの割合", tier3_share: "購入に占める段IIIの割合",
