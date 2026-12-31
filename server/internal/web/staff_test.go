@@ -7,12 +7,9 @@ import (
 	"time"
 )
 
-// member signs somebody in who has accepted the terms.
 func (town *town) member(id int64, login string) (*person, int64) {
 	town.t.Helper()
 	p := town.signIn(id, login)
-	me := p.call(town, "GET", "/v1/me", "/v1/me", nil, 200)
-	p.call(town, "PUT", "/v1/me/terms", "/v1/me/terms", map[string]any{"version": me["terms"].(map[string]any)["current"]}, 204)
 	return p, town.one(`SELECT id FROM accounts WHERE github_id = $1`, id)
 }
 

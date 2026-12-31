@@ -7,10 +7,9 @@
 	import Switch from "#lib/ui/Switch.svelte";
 	import { task } from "#lib/ui/task.svelte.ts";
 
-	let { ladders, limits, accepted, created }: {
+	let { ladders, limits, created }: {
 		ladders: { id: LadderId; seats: number }[];
 		limits: Me["limits"];
-		accepted: boolean;
 		created: (bot: MyBot, token: string) => void;
 	} = $props();
 	const text = words(
@@ -29,7 +28,8 @@
 			active: "Bots on this ladder",
 			recent: "Registered in the last 30 days",
 			submit: "Register",
-			terms: "Accept the terms first.",
+			notice: "When your bot participates in a ranked or practice game, you are deemed to have accepted the terms in effect at that time.",
+			terms: "Terms of use",
 			full: "You have reached a limit on this ladder.",
 		},
 		{
@@ -47,7 +47,8 @@
 			active: "このラダーの bot",
 			recent: "直近 30 日の登録",
 			submit: "登録する",
-			terms: "先に規約に同意してください。",
+			notice: "あなたの bot がランク戦または練習対局に参加すると、その時点で有効な利用規約に同意したものとみなします。",
+			terms: "利用規約",
 			full: "このラダーの上限に達しています。",
 		},
 	);
@@ -95,8 +96,9 @@
 			<span class="caption" id="url-hint">{text.now.urlHint}</span>
 		</label>
 		<Problem message={register.failure} />
-		{#if !accepted}<p class="caption">{text.now.terms}</p>{:else if full}<p class="caption">{text.now.full}</p>{/if}
-		<div><button type="submit" class="button primary" disabled={register.busy || !accepted || full}>{text.now.submit}</button></div>
+		<p class="caption">{text.now.notice} <a class="link" href="/docs/terms">{text.now.terms}</a></p>
+		{#if full}<p class="caption">{text.now.full}</p>{/if}
+		<div><button type="submit" class="button primary" disabled={register.busy || full}>{text.now.submit}</button></div>
 	</form>
 </section>
 

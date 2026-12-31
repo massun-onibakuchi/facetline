@@ -684,25 +684,6 @@ paths:
         '204': {description: Deleted.}
         '4XX': {$ref: '#/components/responses/Problem'}
 
-  /v1/me/terms:
-    put:
-      tags: [account]
-      operationId: acceptTerms
-      summary: Accept the current terms. Required before registering a bot.
-      security: [{session: []}]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [version]
-              properties:
-                version: {type: string}
-      responses:
-        '204': {description: Accepted.}
-        '4XX': {$ref: '#/components/responses/Problem'}
-
   /v1/me/tokens:
     get:
       tags: [account]
@@ -2330,18 +2311,12 @@ components:
 
     Me:
       type: object
-      required: [account, github_created_at, ranked_eligible_at, terms, limits, sanctions]
+      required: [account, github_created_at, ranked_eligible_at, limits, sanctions]
       properties:
         account: {$ref: '#/components/schemas/Owner'}
         role: {enum: [user, staff, admin]}
         github_created_at: {type: string, format: date-time}
         ranked_eligible_at: {type: string, format: date-time, description: Ranked play opens 30 days after the GitHub account was created.}
-        terms:
-          type: object
-          required: [current, accepted]
-          properties:
-            current: {type: string}
-            accepted: {type: [string, 'null']}
         limits:
           type: array
           items:

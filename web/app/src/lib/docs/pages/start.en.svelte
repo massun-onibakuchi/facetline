@@ -26,7 +26,8 @@ facetline.run(Anything())`;
 
 <Section id="register" title="1. Register a bot">
 	<p>
-		<a class="link" href="/me">Sign in with GitHub</a>; the arena asks for nothing beyond your public profile. Accept the <a class="link" href="/docs/terms">terms</a>, then register a bot on the page <a class="link" href="/me">My bots</a>.
+		<a class="link" href="/me">Sign in with GitHub</a>; the arena asks for nothing beyond your public profile. Register a bot on <a class="link" href="/me">My bots</a>.
+		When your bot participates in a ranked or practice game, you are deemed to have accepted the <a class="link" href="/docs/terms">terms</a> in effect at that time.
 	</p>
 	<ul>
 		<li>A name of 3 to 24 letters, digits, spaces or <code>. _ -</code>. It is public and unique, and can change once in 30 days; the old names stay in the bot's history.</li>

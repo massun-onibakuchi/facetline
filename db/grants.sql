@@ -70,8 +70,7 @@ GRANT SELECT (id, account_id, url, kinds, created_at, consecutive_failures, disa
 -- Accounts and sign-in. `role` and `staff_affiliated` are absent on purpose.
 GRANT INSERT (github_id, github_id_hmac, login, login_key, avatar_url, github_created_at)
     ON accounts TO facetline_web;
-GRANT UPDATE (github_id, github_id_hmac, login, login_key, avatar_url, terms_version,
-    terms_accepted_at, deleted_at) ON accounts TO facetline_web;
+GRANT UPDATE (github_id, github_id_hmac, login, login_key, avatar_url, deleted_at) ON accounts TO facetline_web;
 GRANT INSERT, UPDATE, DELETE ON web_sessions TO facetline_web;
 GRANT INSERT, DELETE ON api_tokens, webhooks TO facetline_web;
 GRANT UPDATE (last_used_at, revoked_at) ON api_tokens TO facetline_web;

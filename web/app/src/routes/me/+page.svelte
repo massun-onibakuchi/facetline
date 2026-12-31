@@ -18,9 +18,6 @@
 	const text = words(
 		{
 			title: "My bots",
-			termsTitle: "Accept the terms to register a bot",
-			termsWhy: (version: string) => `Please read the terms of use (version ${version}) before accepting them. You only need to accept each version once.`,
-			terms: "Read and accept",
 			banned: "Ranked play is closed to your account",
 			bannedUntil: "until",
 			bannedWhy: "Your bots can still play practice games. The notice says why, and you can appeal it.",
@@ -43,9 +40,6 @@
 		},
 		{
 			title: "マイ bot",
-			termsTitle: "bot を登録するには規約への同意が必要です",
-			termsWhy: (version: string) => `利用規約（版 ${version}）をお読みのうえ、同意してください。同意は各版につき 1 回だけです。`,
-			terms: "読んで同意する",
 			banned: "このアカウントはランク戦に出られません",
 			bannedUntil: "期限：",
 			bannedWhy: "bot は練習対局を続けられます。通知に理由があり、異議を申し立てられます。",
@@ -70,7 +64,6 @@
 	let issued = $state<{ bot: MyBot; token: string } | null>(null);
 	const inForce = $derived(data.me?.sanctions.find((s) => s.in_force && s.level !== "warning"));
 	const young = $derived(data.me ? new Date(data.me.ranked_eligible_at) > new Date() : false);
-	const accepted = $derived(data.me?.terms.accepted === data.me?.terms.current);
 	const ordered = $derived([...data.bots].sort((a, b) => Number(a.status === "retired") - Number(b.status === "retired") || b.created_at.localeCompare(a.created_at)));
 
 	function created(bot: MyBot, token: string) {
@@ -87,15 +80,6 @@
 
 {#if data.me}
 	<div class="stack">
-		{#if !accepted}
-			<div class="panel banner" role="status">
-				<div>
-					<h2>{text.now.termsTitle}</h2>
-					<p class="secondary">{text.now.termsWhy(data.me.terms.current)}</p>
-				</div>
-				<a class="button primary" href="/me/terms?to=/me">{text.now.terms}</a>
-			</div>
-		{/if}
 		{#if inForce}
 			<div class="panel banner" role="status">
 				<div>
@@ -164,7 +148,7 @@
 					</ul>
 				{/if}
 			</section>
-			<Register ladders={data.ladders} limits={data.me.limits} accepted={accepted} {created} />
+			<Register ladders={data.ladders} limits={data.me.limits} {created} />
 		</div>
 	</div>
 {/if}
