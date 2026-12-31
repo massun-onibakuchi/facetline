@@ -87,5 +87,5 @@
 </Section>
 
 <Section id="contact" title="11. 連絡先">
-	<p>質問や法的な通知は、X の <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> へお願いします。ダイレクトメッセージは公開されませんが、返信は公開されます。</p>
+	<p>質問や法的な通知は、X の <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> へお願いします。</p>
 </Section>

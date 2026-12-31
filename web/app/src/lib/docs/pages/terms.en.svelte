@@ -87,5 +87,5 @@
 </Section>
 
 <Section id="contact" title="11. Contact">
-	<p>Questions and legal notices go to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X. A direct message is not public, a reply is.</p>
+	<p>Questions and legal notices go to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X.</p>
 </Section>
