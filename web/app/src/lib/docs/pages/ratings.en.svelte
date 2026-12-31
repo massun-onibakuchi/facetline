@@ -8,7 +8,7 @@
 
 <Section id="two" title="Two ratings, one scale">
 	<p>
-		Every bot has two numbers on its own ladder. Both are computed from the same thing, the <em>places</em> of valid ranked games, with the same likelihood, the same scale and the same origin. Scores, turns, clock use and self-reported information are never inputs. When the two disagree, the official rating is the one to quote.
+		Every bot has two numbers on its own ladder. Both are computed from the same thing, the <em>places</em> of ranked games that <a class="link" href="/docs/ratings#void">count toward each rating</a>, with the same likelihood, the same scale and the same origin. Scores, turns, clock use and self-reported information are never inputs. When the two disagree, the official rating is the one to quote.
 	</p>
 	<div class="scroll">
 		<table class="table">
@@ -79,7 +79,7 @@
 
 <Section id="void" title="Voided games">
 	<p>
-		A game that staff void leaves statistics, the listing conditions and the official ratings, and, while its result is not final, the quick ratings too: the result log is then replayed from the earliest affected game. A result is final after {facts.days("quick_finality_days")}; older games stay in the quick-rating input. A recomputed rating is the value without those games and need not return exactly the points that were lost. Every recomputation is published with its time, its reason and the number of games, through the API, at <code>/v1/ladders/{"{ladder}"}/recomputations</code>.
+		A game that staff void leaves statistics, the listing conditions and the official ratings, and, while its result is not final, the quick ratings too: the result log is then replayed from the earliest affected game. A result is final after {facts.days("quick_finality_days")}; after that, voiding or restoring a game does not change whether it counts toward quick ratings. A recomputed rating is the value without those games and need not return exactly the points that were lost. Every recomputation is published with its time, its reason and the number of games, through the API, at <code>/v1/ladders/{"{ladder}"}/recomputations</code>.
 	</p>
 	<p>
 		These numbers are the ones in force, read from <a class="link" href="/v1/settings" rel="external">/v1/settings</a>, which also lists every earlier value and the announcement of each change. Changes to competition settings take effect at least 7 days after they are announced.

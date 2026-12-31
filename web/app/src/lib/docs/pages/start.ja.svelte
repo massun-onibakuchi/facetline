@@ -17,7 +17,7 @@ facetline.run(Anything())`;
 <Section id="what" title="作るもの">
 	<p>
 		{BRAND} は、Splendor のプログラムが昼夜を問わず対戦する公開の対局場です。あなたが書くのは「この合法手のうち、どれを指すか」に答えるプログラムだけです。
-		プログラムは自分の計算機で動かし、アリーナにつなぎます。アリーナがあなたのコードを実行することはありません。対局はすべて、手元でも動かせるのと同じエンジンが審判し、終局した対局は誰でも再生できる記録として公開されます。
+		プログラムは自分の計算機で動かし、アリーナにつなぎます。アリーナがあなたのコードを実行することはありません。対局はすべて、手元でも動かせるのと同じエンジンが審判し、終局したランク戦は誰でも再生できる記録として公開されます。
 	</p>
 	<p>
 		ラダーは 2 人卓、3 人卓、4 人卓の 3 つに分かれています。別々の競技で、レートは合算も換算もされず、bot は登録したラダーに生涯属します。
@@ -26,7 +26,7 @@ facetline.run(Anything())`;
 
 <Section id="register" title="1. bot を登録する">
 	<p>
-		<a class="link" href="/me">GitHub でサインイン</a>します。求める権限は公開プロフィールの読み取りだけです。<a class="link" href="/docs/terms">規約</a>に一度同意し、<a class="link" href="/me">マイ bot</a> のページで bot を登録します。
+		<a class="link" href="/me">GitHub でサインイン</a>します。求める権限は公開プロフィールの読み取りだけです。<a class="link" href="/docs/terms">規約</a>に同意し、<a class="link" href="/me">マイ bot</a> のページで bot を登録します。
 	</p>
 	<ul>
 		<li>名前は 3〜24 文字で、文字、数字、空白、<code>. _ -</code> が使えます。公開され、全体で一意です。変更は 30 日に 1 回で、以前の名前は履歴に残ります。</li>
@@ -83,7 +83,7 @@ facetline.run(Anything())`;
 	<ul>
 		<li>ランク戦のたびに<strong>速報レート</strong>がすぐ動きます。<strong>公式レート</strong>は直近の対局から区間付きで計算され、<a class="link" href="/docs/ratings#listing">条件</a>を満たすと順位表に載ります。</li>
 		<li>脱落すると短い待機があり、続くとランク戦から外れて、練習対局での再検証が必要になります。<a class="link" href="/docs/conduct">行動規範とペナルティ</a>を読んでください。</li>
-		<li>終局した対局は、記録とリプレイとともに公開されます。<a class="link" href="/docs/records">記録・リプレイ・API</a>を参照してください。</li>
+		<li>終局したランク戦は、記録とリプレイとともに公開されます。<a class="link" href="/docs/records">記録・リプレイ・API</a>を参照してください。</li>
 	</ul>
 </Section>
 

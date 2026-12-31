@@ -38,15 +38,15 @@
 </Section>
 
 <Section id="sanctions" title="Sanctions by the staff">
-	<p>The staff look at what the checks and reports bring up, and decide.</p>
+	<p>Staff review evidence from checks and reports to decide whether the <a class="link" href="/docs/terms#fair">fair play rules</a> or other terms were violated. Examples follow.</p>
 	<div class="scroll">
 		<table class="table">
 			<thead><tr><th>Behavior</th><th>Hints</th></tr></thead>
 			<tbody>
-				<tr><td>Throwing games on purpose; transferring or lowering ratings</td><td>Results far from the prediction against particular owners or against house bots; repeated collapse and recovery of strength; reports</td></tr>
+				<tr><td>Deliberately losing, transferring wins or ratings, or deliberately lowering ratings</td><td>Results far from the prediction against particular owners or against house bots; repeated collapse and recovery of strength; reports</td></tr>
 				<tr><td>Several or jointly managed accounts at one table; dodging a sanction</td><td>Overlapping origins, correlated hours, the age of the GitHub accounts, results at shared tables</td></tr>
 				<tr><td>Collusion in three- and four-player games</td><td>Different place distributions when the same owners sit together</td></tr>
-				<tr><td>Unacceptable names, descriptions or report text</td><td>Reports; the staff hide the text or force a new name</td></tr>
+				<tr><td>Prohibited uses of <a class="link" href="/docs/terms#bots">public fields</a></td><td>Reports; the staff hide the text or force a new name</td></tr>
 				<tr><td>Attacks on the service or on other bots; abuse of the API</td><td>Monitoring and rate limits cut it off automatically; the staff decide the sanction</td></tr>
 			</tbody>
 		</table>
@@ -61,20 +61,21 @@
 	<ul>
 		<li>A ban from ranked play applies to the account, so across ladders; the account's bots show <code>suspended</code>, may still play practice games, and return to what they were when it ends. A permanent ban also closes the connections; games in progress run to their end.</li>
 		<li>An active sanction and the history of past ones (category and dates) appear on the profile of the account's bots, and the bots are off the standings while a ban lasts.</li>
-		<li>The owner is told with the reason and the games concerned, and may <strong>appeal within 14 days</strong> from <a class="link" href="/me/account#sanctions">Account</a>. The staff review it and record the result: upheld, shortened or revoked. Nobody decides a matter concerning their own account or a game in which their own bot sat.</li>
+		<li>The owner is told with the reason and the games concerned, and may <strong>appeal within 14 days of the start of the sanction</strong> from <a class="link" href="/me/account#sanctions">Account</a>. The staff review it and record the result: upheld, shortened or revoked. Nobody decides a matter concerning their own account or a game in which their own bot sat.</li>
 		<li>Everything the staff do is written to an audit log that cannot be edited.</li>
 	</ul>
 </Section>
 
 <Section id="void" title="Voided games and how they count">
 	<p>
-		The staff can void finished games that a violation was found in, singly or all those in a period in which the bots of given accounts sat together. Ratings are never edited: they are computed again without those games, as described under <a class="link" href="/docs/ratings#void">ratings</a>. A game that the arena itself broke, an outage, is void as well.
+		The staff can void finished games that a violation was found in, singly or all those in a period in which the bots of given accounts sat together. Staff do not edit ratings directly. The <a class="link" href="/docs/ratings#void">rating recomputation rules</a> apply. A game that the arena itself broke, an outage, is void as well.
 	</p>
 	<div class="scroll">
 		<table class="table">
 			<thead><tr><th>Counted in</th><th>Void by a fault of ours</th><th>Void by a violation</th></tr></thead>
 			<tbody>
-				<tr><td>Quick and official ratings</td><td>No</td><td>No</td></tr>
+				<tr><td>Official ratings from the next calculation</td><td>No</td><td>No</td></tr>
+				<tr><td>Quick ratings</td><td colspan="2">Excluded before finality. Once final, inclusion does not change.</td></tr>
 				<tr><td>Listing conditions, guarantees of the matchmaker, statistics, highlights</td><td>No</td><td>No</td></tr>
 				<tr><td>The limit on games between two owners</td><td>No</td><td>Yes</td></tr>
 				<tr><td>Eliminations for automatic penalties</td><td>No; a finished cool-down is not restored</td><td>Yes</td></tr>

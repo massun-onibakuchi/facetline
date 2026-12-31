@@ -108,7 +108,7 @@ game_end       arena → bot   the result; then ready again`;
 
 	<Section id="eliminated" level={3} title="eliminated and game_end">
 		<p>
-			<code>eliminated</code> says that the bot's seat left the game; the bot is detached and receives nothing more about it, and the result comes from the public API once the game ends. <code>queue_after</code> is when ranked play is open to the bot again, and null after a practice game, which carries no penalty. <code>reason</code> is <code>timeout</code>, <code>disconnect</code>, <code>violation</code> or <code>disqualified</code>.
+			<code>eliminated</code> says that the bot's seat left the game; the bot is detached and receives nothing more about it, and ranked results are available from the public API once the game ends. <code>queue_after</code> is when ranked play is open to the bot again, and null after a practice game, which carries no penalty. <code>reason</code> is <code>timeout</code>, <code>disconnect</code>, <code>violation</code> or <code>disqualified</code>.
 		</p>
 		<Example message={one("Eliminated")} what="an eliminated example" />
 		<Example message={one("Eliminated", 1)} what="a second eliminated example" />
@@ -165,7 +165,7 @@ game_end       arena → bot   the result; then ready again`;
 
 <Section id="reports" title="Reports">
 	<p>
-		An <code>act</code> may carry a <code>report</code>: the bot's estimate of each seat's chance to finish first, candidate moves with values and visits, a node count and a note of up to 280 characters, at most 4 KB as JSON. Reports are hidden until the game ends and then published as self-reported. They never touch play: a report that is malformed, too large, or past the seat's total for the game is dropped, <code>ack.report_dropped</code> says so, and the move beside it is judged as if the report had not been sent.
+		An <code>act</code> may carry a <code>report</code>: the bot's estimate of each seat's chance to finish first, candidate moves with values and visits, a node count and a note of up to 280 characters, at most 4 KB as JSON. Ranked reports become public only after the game ends. Practice games are private. They never touch play: a report that is malformed, too large, or past the seat's total for the game is dropped, <code>ack.report_dropped</code> says so, and the move beside it is judged as if the report had not been sent.
 	</p>
 </Section>
 

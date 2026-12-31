@@ -20,7 +20,7 @@
 		<li><strong>Seats.</strong> The order is drawn uniformly at random. Seat 0 moves first.</li>
 	</ul>
 	<p>
-		The shuffle is secret and fixed before the game starts; it is published with the record after the game, so that a record replays without any random numbers.
+		The shuffle is secret and fixed before the game starts; the record includes it after the game, so that a record replays without any random numbers.
 	</p>
 </Section>
 

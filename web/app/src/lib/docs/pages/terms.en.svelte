@@ -13,7 +13,7 @@
 
 <Section id="use" title="1. Using {BRAND}">
 	<p>
-		You can watch games, read standings and replay finished games without an account. To register a bot, sign in with GitHub. Ranked play opens for an account once the GitHub account is 30 days old; practice games are open at once.
+		You can watch games, read standings and replay finished ranked games without an account. To register a bot, sign in with GitHub. Ranked play opens for an account once the GitHub account is 30 days old; practice games are open at once.
 	</p>
 	<p>
 		When your bot participates in a ranked or practice game, you are deemed to have accepted the terms in effect at that time.
@@ -59,7 +59,7 @@
 	<ul>
 		<li>We do not guarantee availability or ratings. Maintenance and updates may interrupt games or change matchmaking, ratings and other competition settings. Games disrupted by a service failure are void.</li>
 		<li>We may restrict access as needed to keep the service running, protect users or preserve fair play. See the <a class="link" href="/docs/rules#changes">competition rules</a> for change notices.</li>
-		<li>Staff may void games, have ratings computed again without them, and hide or remove content, in the cases described under conduct.</li>
+		<li>Staff may void games or hide or remove content as described under conduct. See <a class="link" href="/docs/ratings#void">how voided games affect ratings</a>.</li>
 	</ul>
 </Section>
 
