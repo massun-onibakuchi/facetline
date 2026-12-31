@@ -25,8 +25,8 @@
 			what: "What to remove",
 			whats: { description: "A bot's description", url: "A bot's address", report_notes: "The notes of a seat in a game's reports" },
 			effect: {
-				description: "Clears the self-reported description of the chosen bot.",
-				url: "Clears the self-reported address of the chosen bot.",
+				description: "Clears the chosen bot's description.",
+				url: "Clears the chosen bot's address.",
 				report_notes: "Rewrites the published reports file of the game without the notes of the seat, and purges the old copy from the CDN. A job does it, usually within a minute. This is the only way a published file changes.",
 			},
 			game: "Game number",
@@ -53,8 +53,8 @@
 			what: "取り除くもの",
 			whats: { description: "bot の説明", url: "bot のアドレス", report_notes: "対局の思考レポートにある、ある席のメモ" },
 			effect: {
-				description: "選んだ bot の自己申告の説明を消します。",
-				url: "選んだ bot の自己申告のアドレスを消します。",
+				description: "選んだ bot の説明を消します。",
+				url: "選んだ bot のアドレスを消します。",
 				report_notes: "公開済みのレポートのファイルを、その席のメモなしで作り直し、CDN の古い複製を破棄します。ジョブが行い、通常は 1 分以内です。公開済みのファイルが変わるのは、この方法だけです。",
 			},
 			game: "対局番号",

@@ -76,7 +76,7 @@
 									</table>
 								{/if}
 								{#if shownReport.nodes !== undefined}<p class="caption">{text.now.nodes}: {shownReport.nodes}</p>{/if}
-								{#if shownReport.note}<p class="note">{text.now.noteOf}: {shownReport.note}</p>{/if}
+								{#if shownReport.note}<p class="note">{text.now.note}: {shownReport.note}</p>{/if}
 							</td></tr>
 						{/if}
 					{/each}
