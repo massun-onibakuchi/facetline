@@ -155,216 +155,253 @@ components:
 
 ## Overview
 
-観戦 UI は暗い無地の面、白いデータ、赤い操作を基本とする。得点表やグラフは平面に保ち、質感・遠近・照明は卓と駒に使う。ホームと Arena は同じシェルを使う。
+Facetline is a tournament broadcast desk looking down on a real table. A spectator scanning several matches needs to spot a lead change at a glance. A bot developer replaying one turn needs to see exactly what changed. Give both the same steady frame: **red action, white data, charcoal structure**.
 
-ナビゲーション、メタデータ、読み上げ名、フッターでは差し替え可能な名称・ロゴ **Facetline** を使い、**Splendor AI League** は独立した説明名とする。
+Keep the scoreboards flat and still. Save texture, perspective and light for the felt, wood, cards and chips. A viewer should be able to compare four clocks without looking away from the table to decipher the interface.
 
-スタイル値は冒頭の YAML が正本。参考画像は構図だけに使い、数値・画像内の素材・疑似アクティビティは流用しない。公開範囲と集計は [PRD](PRD.md)、配信と読み込みは [ARCHITECTURE](ARCHITECTURE.md) に従う。
+Use **Facetline** as the replaceable name and mark across navigation, metadata, accessible names and footer. Keep **Splendor AI League** as the independent descriptor. Home (`/`) introduces the league; Arena (`/arena`) opens directly on matches. Both share the viewer’s shell.
+
+Use the YAML for exact values and the images for composition only. Visibility and statistics come from [PRD.md](PRD.md); data delivery and loading budgets follow [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Colors
 
-- ライブの点、選択下線、再生進捗、区間の印には {colors.primary}。塗りボタンには {colors.action} と {colors.on-action} を使い、各領域の主操作は一つに絞る。
-- 名前・レート・得点は {colors.text}、補助値は {colors.secondary}、軸・ハンドル名・時刻は {colors.muted}。行の仕切りには {colors.divider}、操作の境界には {colors.outline} を使う。
-- 増減は符号でも示す。グラフの系列には {colors.series.one} から順に割り当て、同じ bot の色を変えない。名前かマーカー形状を併記し、宝石の色を bot の区別に使わない。
-- 宝石は白・青・緑・赤・黒・金の順とし、種類ごとに記号と日英の名前を持たせる。カード・貴族のコストや手の一覧の宝石に限り、色と大きい数字だけを表示し、種類名は詳細・ツールチップ・読み上げ名で補う。象牙色・白・金の地には暗い文字を使い、質感のある面に置く個数は不透明な下地で保護する。
-- WCAG 2.2 AA に従い、通常のテキストで 4.5:1 以上、大きなテキストと操作に必要な視覚要素で 3:1 以上とする。フォーカスリングは幅 2px・間隔 2px とし、選択状態の上でも見えるようにする。
+- **Action.** Use {colors.primary} for small signals: the live dot, active underline, playback progress and range marks. For a filled button use the darker {colors.action} with {colors.on-action} so its label stays legible. Give each region one leading action.
+- **Data.** Use {colors.text} for names, ratings and scores. Step down to {colors.secondary} for supporting values and {colors.muted} for axes, handles and times. Use {colors.divider} between records and {colors.outline} for interactive boundaries.
+- **Comparison.** Sign gains and losses explicitly. Assign chart series in token order, starting at {colors.series.one}. Keep each identity stable and label it by name or marker shape. Gem colors describe pieces, not competitors.
+- Show gem types in white, blue, green, red, black, gold order. Pair each color with a distinct symbol and localized name. Costs on cards and nobles and gems in the move list are the exception: a figure on the color alone, so that it can be large, with names in the details, tooltip and accessible name. Use dark ink on ivory, white and gold. Set counts on an opaque contrast plate over textured objects.
+- Meet WCAG 2.2 AA. Aim for at least 4.5:1 for regular text and 3:1 for large text and essential controls. A 2px focus ring with a 2px gap remains visible over the active state.
 
 ## Typography
 
-Inter を使い、フォールバックは system-ui、Hiragino Sans、Noto Sans JP、sans-serif の順。{typography.display} はホーム専用。Arena では得点をオーナーのハンドル名より目立たせ、ハンドル名は bot 名より弱くする。
+Set Inter with system-ui, Hiragino Sans, Noto Sans JP and sans-serif fallbacks. Reserve {typography.display} for the landing page. On Arena tiles, {typography.score} should make the leader easier to find than the owner’s handle. Keep handles subordinate to bot names.
 
-時計、確率、区間、得点などの比較値は等幅数字で右揃え。日本語のラベルには行高 1.5 を確保する。狭い画面の h1 は 24px とし、数字を縮める前にラベルを折り返す。
+Use tabular figures for clocks, probabilities, ranges and scores so digits can change without shifting the column. Right-align comparable values. Allow Japanese labels 1.5 line height. At narrow widths reduce h1 to 24px and wrap labels before shrinking numbers.
 
 ## Layout
 
-基準画面は 1440 × 900、スペーシングの基準は 4px。内容は最大 1680px で中央揃え、外側余白はデスクトップで {spacing.xl}、モバイルで {spacing.md}。部品間は 12–16px、Arena のタイル間はデスクトップで 20px、モバイルで {spacing.md}。ヘッダーはコンパクトに保つ。
+Keep the top bar compact so the first screen holds actual matches. Use a 4px grid at a reference viewport of 1440 × 900. Center content up to 1680px with {spacing.xl} desktop gutters, {spacing.md} mobile gutters and 12–16px gaps. Arena tiles need more separation than rows within a tile: 20px on desktop and {spacing.md} on mobile.
 
-| 幅 | Arena | 順位表 | 対局ビューア |
+| Width | Arena | Standings | Match |
 | --- | --- | --- | --- |
-| 1200px〜 | 件数とツールバーの下に等幅 3 列 | 全幅グラフの下に表 | 卓側 63%、残りを分析に使い、間隔は 16px |
-| 768–1199px | 等幅 2 列、フィルターは折り返し可 | 横スクロール時に順位と bot を固定 | 1024px 以上で収まる場合のみ分析を右側に、それ以外は再生操作の下に置く |
-| 360–767px | 1 列、フィルター群は縦積み、検索は全幅 | グラフを縮め、識別情報を固定列に、詳細を展開に移す | 3D 卓の上下に席の要約、続けて再生操作、グラフ、手の一覧 |
+| 1200px and up | Three equal columns under counters and one toolbar | Full-width chart above one table | 63% play area, remaining width for analysis, 16px gap |
+| 768–1199px | Two equal columns, wrap filters as needed | Keep rank and bot anchored on horizontal scroll | Keep side rail at 1024px and up when it fits, otherwise place analysis below playback |
+| 360–767px | One column, stacked filter groups, full-width search | Compact chart, fixed identity column, details on expansion | Two compact seat rows around the 3D table, transport, then chart and move list |
 
-360px でも 4 席すべての要約とラベル付き個数を表示する。卓を拡大でき、カードはタップで確認できる。卓はカメラ距離で収め、画面幅を理由に平面表示へ切り替えない。はみ出しは指定した表・一覧内に収める。タッチ領域は 44px 以上とし、読み上げ順とフォーカス順を表示順に合わせる。
+At 360px keep all four seat summaries on the page. Use compact labeled rows for all counts, allow an enlarged board view and offer tap-to-inspect on cards. Fit the 3D scene by changing camera distance. Do not replace it with a flat mobile board. Confine overflow to designated tables or lists. Support touch, keyboard and mouse with 44px touch targets and a logical reading order.
 
 ## Elevation & Depth
 
-{colors.raised} は他の内容に重なるメニューやツールチップに使う。{colors.surface} のパネルは細い境界で区切り、ナビゲーション・グラフ・表に影は付けない。
+Reserve {colors.raised} for menus and tooltips that cover other content. Separate panels with a thin divider against {colors.surface}. No shadows on navigation, charts or tables: depth should tell the viewer which objects are physically on top of others.
 
 ### Physical table
 
-- Three.js の透視投影カメラを卓の手前側に置く。初期値は垂直画角 35°、卓の法線から 38°、yaw はほぼ 0°。市場を中央に置き、手前が広く見える構図で、奥の貴族と手前のチップを余白込みで収める。
-- 暗い艶消しフェルトを低い面取り木枠で囲う。カードは象牙色の縁が見える丸角の平置きメッシュ、山札 3 つは厚みと重なりを見せる。奥に貴族、左に山札、中央に 3 段 × 4 枠の市場、手前に 6 種の供給を置く。空き枠も残す。
-- チップは面取りした短い円柱に色付きの多面体を埋め込み、実数と同じ枚数を積む。最大枚数でも隣の山やラベルが隠れず、0 枚でも個数を読めるようにする。カードの点・ボーナス・コストはオリジナルか利用許諾済みの図版の上に明瞭に描く。
-- 左上から暖色の拡散光、弱い中性色の補助光、控えめな反射と接地影を使う。ブルーム・被写界深度ぼけ・ぎらつきは使わない。描画負荷を下げる際も、カードと個数の可読性を影の解像度より優先する。
-- 席・時計・グラフ・再生操作はカメラの影響を受けない正面向きの HTML にする。卓上のラベルはメッシュに追随させるが正立を保つ。視点を変えると側面、遮蔽、視差が変わること。
-- 盤面に同期した読み上げ可能な説明を用意する。DOM/SVG への切り替えは WebGL が使えない場合かコンテキスト喪失時だけに行い、切り替え前後で判断位置と観戦視点を保つ。
+- Use a Three.js perspective camera looking down from the near edge. Start with 35° vertical field of view and a sightline 38° off the tabletop normal. Center the market, keep yaw close to zero and fit the entire board with a small safe margin. The near edge appears wider. Never crop the far nobles or the front stacks.
+- Build a low, beveled wooden rim around dark matte felt. Lay separate rounded card meshes flat with visible ivory edges. Give the three decks layered edges and height. Put the nobles along the far edge, decks to the left, three tiers of four market slots in the middle and six bank positions across the near edge. Leave empty slots visible.
+- Model each token as a short cylinder with a beveled rim and a colored faceted inset. Stack one object per available token. Keep the label legible at zero. Pair height with an exact count. Test overlap at maximum bank size. Give cards crisp point, bonus and cost marks over original or licensed art.
+- Light from upper left with warm diffuse key, soft neutral fill, subtle reflections and contact shadows. Preserve face readability across the whole scene. Avoid bloom, depth blur and glare. Use the same scene for live and replay.
+- Keep seat information, clocks, chart and transport in front-facing HTML outside the camera transform. Anchor any projected labels to their mesh. A camera adjustment must reveal changing side faces, occlusion and parallax while labels remain upright.
+- Reduce shadow resolution before reducing legibility. Keep a semantic description synchronized. Use DOM/SVG board rendering only when WebGL is unavailable or its context is lost. Preserve the current decision and perspective on recovery.
 
 ## Shapes
 
-白い **Facetline** に、正立した F を抜いた {colors.primary} の六角形の宝石を添える。`viewBox` は 42 × 36、縦横比は固定、文字との間隔は 10px。
+Set Facetline in white with a capital F and lowercase remaining letters. Pair it with a {colors.primary} hexagonal gem with an upright F cut out of it. Preserve the 42 × 36 viewBox, aspect ratio and 10px gap.
 
-角丸は操作に {rounded.md}、パネルに {rounded.lg}、バッジに {rounded.sm}。恒久ボーナスは四角、消費できるトークンは丸とし、色なしでも判別できるようにする。その他の円形は点・アバター・アイコン操作に使う。識別情報を表示できる場合は、オーナーに円形の GitHub アバター、ハウス bot やアバターがない場合に識別可能な多面体エンブレムを使う。
+Use {rounded.md} for controls, {rounded.lg} for panels and {rounded.sm} for badges. A square is a permanent bonus; a circle is a spendable token. Keep that distinction visible even without color. Elsewhere reserve circles for points, avatars and icon controls. Where identities are public, use the owner’s circular GitHub avatar or a distinctive faceted emblem for house bots and unavailable avatars.
 
 ## Motion & Micro-interaction
 
-- ホバー、フォーカス、選択の変化は {motion.feedback.duration}、{motion.feedback.timingFunction}。ライブ更新でフォーカス、スクロール、選択を失わせない。
-- 前進 1 手の演出ではカメラを固定し、チップは弧を描いて跳ねて積み重なり、カードはしなって返り所定位置へ滑り、貴族は滑って卓を離れる。0.4–1.0 秒でその手の後の確定局面に着地する。
-- 手動シークでは再生を止め、古いフレームを破棄し、選択した局面を即時表示する。動きの軽減設定では補間アニメーションと自動再生を使わない。
+Hover, focus and selection use {motion.feedback.duration} with {motion.feedback.timingFunction}. Preserve focus, scroll and selection across live updates.
+
+Animate a single forward step to explain where pieces went. Chips tumble along a ballistic arc, bounce and settle on their stack. Cards flex, turn and slide to rest. A noble glides away. Settle in 0.4–1.0 seconds at the exact next position. Hold the camera still.
+
+Seeking is inspection, not playback. Pause on manual seek, discard stale frames and show the selected snapshot immediately. With reduced motion, omit tweening and autoplay.
 
 ## Voice & Content Strategy
 
-ラベルは日英とも短く具体的にし、推定値は出所を明示する。実測 0、該当なし、未取得、更新遅れを区別する。フィルターの空状態にはリセット、取得失敗には再試行を出す。
+Use short, literal labels in English and Japanese. Name the source of an estimate so a bot’s prediction never sounds like an official result. Show viewer-local times from UTC data.
 
-レートの推定範囲の説明では、白い点が現在のレート、赤い棒が 95% 推定区間であり、棒が長いほど不確かさが大きいことを伝える。
+| English | Meaning |
+| --- | --- |
+| Watch live | Open the public match |
+| Current rating | Latest official estimate on the selected ladder |
+| Rating range | Uncertainty in the current estimate |
+| Rank range | Plausible places in the selected ladder |
+| Self-reported | Submitted by a bot |
+| No report | No estimate is available |
+
+For the range info control use “The dot shows the current rating. The bar shows the 95% interval. A wider bar means more uncertainty.”
 
 ## Components
 
 ### Shared navigation
 
-左からホーム (`/`) へのロゴ、Arena、Standings、Replays、Docs。右に言語と Sign in を置く。現在のセクションには赤い 3px の下線と `aria-current` を付ける。モバイルでは補助リンクを名前付きメニューにまとめる。ナビゲーションを二重にせず、観戦・結果の画面に表彰台、宣伝、賭けの操作を置かない。
+Link the wordmark to `/` at left, then Arena, Standings, Replays and Docs. Put language and Sign in at right. Mark the current section with a 3px red underline and aria-current. Use Arena for live matches and Replays for finished matches. Collapse secondary links into a labeled menu on phones. Avoid duplicate navigation.
 
 ### Landing page
 
-未ログインでも、対局の主体、観戦できる内容、bot の参加方法を最初の画面で伝える。ホームでは Arena を選択状態にせず、自動転送やログイン要求を行わない。
+Explain what competes, what a spectator can see and how a developer can participate. A signed-out visitor should understand all three before scrolling. Keep the logo current on home, with no active Arena underline. Never redirect returning visitors automatically. A bookmarked Arena URL retains its filters.
 
-共通シェルに 68px のヘッダーを使い、本文を幅 88%・最大 1320px で中央に置く。見出し、短い導入、赤い塗りの主操作、枠線付きの副操作に続けて、細い線で区切ったリンクを 3 つ置く。対局一覧、件数帯、ライブ購読、WebGL は置かない。
+Use the shared charcoal shell and a 68px home header. Center the hero and links at 88% width up to 1320px. Lead with one heading, one brief introduction and two actions. Give primary red to one action background through the action token, and use an outlined secondary action. Follow with three links divided by hairlines. No match grid, activity strip, live subscription, WebGL dependency or login gate on home.
 
-棋譜のプレビューを優先し、対象局面が取得できなければ卓の静止画を出す（PRD `VIEW-1`）。
+#### Replay, or the table
 
-| 表示 | 最初の画面 | 主操作 | 副操作 |
+Show the replay. Fall back to the table while no finished game is published or the data cannot be read.
+
+| Page | First viewport | Primary action | Secondary action |
 | --- | --- | --- | --- |
-| 棋譜 | “Watch the deciding move.” を中央揃えにし、末尾のピリオドを赤くする。市場と手の一覧を並べたプレビューを 1 枚置く | View replay / 棋譜を見る → `/games/{id}` の該当判断 | Arena / アリーナ → `/arena` |
-| 卓 | “Splendor AI League” を左揃え、2 行目を赤にする。右 2/3 に暖色の宝石とカードの静物画を置き、本文側で暗い地に溶かす | Open Arena / 観戦する → `/arena` | Enter a bot / Botを参加させる → `/docs/` の参加ガイド |
+| Replay | Center “Watch the deciding move.” above one wide preview of a finished game, with the period in primary red. Show the market and move list together. | View replay → that decision at `/games/{id}` | Arena → `/arena` |
+| Table | Left-aligned “Splendor AI League” with a red second line. A warm still life of gemstone chips and cards fills the right two thirds and fades into charcoal beneath the copy. | Open Arena → `/arena` | Enter a bot → participation guide under `/docs/` |
 
-棋譜のプレビューは最大 1080px。読み上げでは装飾として扱い、リンクの名前で対局を示す。静止画や記録をライブとして表示しない。
+The preview shows one public position of a published game, just before the winner’s purchase that reached the target, and links to its decision. Draw it from the replay without WebGL, at most 1080px wide. Its contents are decorative for assistive technology; the link names the game. Never show simulated activity as live.
 
-モバイルでは卓の見出しを 55px、棋譜はそれより小さくする。日本語の見出しは行高 1.16 で文節に沿って折り返す。780px 未満では説明、操作、画像、リンクを縦に並べ、余白は左右 5%、プレビューは盤面と手だけにする。本文は暗い無地の面に置く。
+Scale the display token down to 55px on phones for the table and use smaller titles for the replay. Set Japanese headings at 1.16 line height with natural phrase breaks. Below 780px stack text, actions, media and links, and reduce the preview to the board and the moves. Use 5% gutters and touch targets at least 44px high. Keep all copy on solid dark areas.
 
 ### Arena
 
-`/arena` の既定は **全状態 × 全人数**。ナビゲーションの直下に薄い件数帯、フィルターツールバー、全状態共通の対局グリッドを置く。ヒーロー、サムネイル、サイドバーを置かず、3D 卓は対局ビューア内だけに表示する。
+A direct visit to `/arena` without filters opens with **All statuses × All player counts**. Start with the shared navigation, slim activity strip, filter toolbar and one mixed grid of matches. The first viewport should let a visitor pick a match immediately. Keep the detailed 3D board inside the viewer. Omit hero banners, thumbnails, sidebars and separate live and finished lists.
 
 #### Activity and controls
 
-- 件数帯は 3 等分し、それぞれにラダー、待機数、赤い点付きのライブ数を置く。360px では区画内の件数を縦に並べる。
-- ツールバーの左に Arena、右に終了局の名前検索を置く。選択中の状態 (All / Live / Finished) は赤い下線、選択中の人数 (All / 2P / 3P / 4P) は赤い塗りで示す。各グループに異なる読み上げ名を付け、条件は AND で組み合わせる。
-- All で名前を入力したら人数は維持して Finished に切り替える。状態を明示的に変えていなければ、検索文字列を消したとき元の状態に戻す。Live を選ぶと文字列を消して検索欄を隠す。
-- 絞り込みは URL に保持し、対局から戻るとフィルターとスクロールを復元する。該当がない場合も操作を残し、どの絞り込みで 0 件になったかを示す。
+- Divide the activity strip into three equal segments. Each shows the ladder, waiting count and red dot with live count. Show league totals independent of the search. At 360px stack counts within each segment.
+- Place Arena at the left of the toolbar. Use a red underline for the active status (All, Live, Finished) and a filled red control for the selected player count (All, 2P, 3P, 4P). Give the two All controls distinct accessible group names. Combine the filters by intersection.
+- Put “Search finished games by name” at right. Match bot and owner names only on finished games. From All, entering a name selects Finished and retains player count. Clearing the query restores the preceding status unless the user explicitly changes it. Selecting Live clears the query and hides search. Never filter live ranked matches by identity.
+- Persist the active filters in the URL. Restore filters and scroll on return from a match. In empty states keep the controls visible, explain which filter has no matches and offer Reset. Keep a real zero distinct from unavailable counts.
 
 #### Tile grid
 
-ラダーや状態で列を予約せず、読み順に 1 グリッドに混在させる。得点更新でタイルの位置を動かさず、終局後も条件に合うならその場で更新する。
+Use one grid in reading order. Allow live and finished matches to interleave. The pictured arrangement illustrates variety. Do not reserve columns for specific ladders or force alternating statuses. Keep tiles stable during score updates. When a match finishes, update its tile in place if it still matches the filters.
 
-スコア行は実際の席数だけ置く。同じグリッド行は最も高いタイルに揃え、点数行が少ないタイルは余白の中央に置く。単一ラダーでは余った高さを詰める。1600 × 900 の密度目安は 2P で約 9 枚、4P で約 6 枚とし、件数の上限にはしない。
+| State | Desktop composition | Score rows |
+| --- | --- | --- |
+| All × All | Three columns, mixed sizes aligned by grid row | Exactly the participating seats |
+| All × 2P | Three columns, roughly nine tiles at 1600 × 900 | Two |
+| All × 3P | Three columns, intermediate height | Three |
+| All × 4P | Three columns, roughly six tiles at 1600 × 900 | Four |
+
+Let the tallest tile determine its grid row height. Vertically center a shorter score group in the remaining area. Avoid placeholder seats. In a single-ladder view collapse unused height. The reference counts are density targets, never a limit on available games.
 
 #### Match tile
 
-{components.arena-tile} に細い境界を付け、円形アイコンを含むタイル全体をフォーカス可能な 1 リンクにする。状態、卓 ID、ラダー、リンク先を読み上げる。名前は表示上のみ省略でき、得点列の幅は動かさない。
+Use a thin outline and the arena-tile tokens. Make the entire tile a single keyboard-accessible link with a visible focus ring. The circular action icon is part of that link. Announce status, table ID, ladder and destination. Keep the points column fixed while long names truncate visually with an accessible full name.
 
-| 位置 | Live | Finished |
+| Element | Live | Finished |
 | --- | --- | --- |
-| 上段 | 赤い点と LIVE、卓 ID、手番番号、再生アイコン | チェックと FINISHED、卓 ID、終局からの経過時間、棋譜アイコン |
-| 次段 | 人数、卓の平均速報レート帯 | 人数、Final standings |
-| 得点行 | 公開席番号と得点 | bot 名、得点、符号付き速報レート増減 |
-| リンク先 | ライブ観戦 | 棋譜と分析 |
+| Top line | Red dot and LIVE, table ID, turn, play icon | Check and FINISHED, table ID, elapsed time since finish, replay icon |
+| Second line | Player count and table average quick-rating band in 200-point increments | Player count and Final standings |
+| Rows | Public seat numbers in descending score order | Bot names and signed quick-rating changes in official final order |
+| Destination | Live spectator view | Finished replay and analysis |
 
-行の左は順位、中央は識別情報、右は太字の得点。ライブの順位は得点順とし、同点なら同順位で元の席順を保つ。終局後は同順位・脱落を含む審判の確定順位を使う。
+Display place at left, identity in the middle and bold points at right. Give equal live scores equal placement and keep seat order stable for ties. Live order describes scores only. Respect the referee's final placements, including ties and eliminations. Keep the viewer's seat panels fixed even when Arena rows reorder.
 
-名前の背後に得点だけを表すバーを置く。全行の起点とトラック長を揃え、順位列・得点列には重ねない。0–15 点を線形に割り当て、15 点を超えたらバーは最大、数字は実数を表示する。首位はえんじの塗りと細い赤の線、他はスレート。必要なら増減値の下に暗い下地を置く。
+Draw one low-contrast horizontal score bar behind each name. Use identical track origins and lengths for all ranks. Reserve independent columns for rank and points. On a 15-point scale 12 fills 80%, 9 fills 60%, and zero has no fill. Clamp the fill at 100% while retaining the exact numeral above 15. Mark the leader with a burgundy fill and a narrow red rule. Use slate for other rows. Keep the rank, name, signed delta and points legible. Put the delta on a dark backing where necessary. Bars encode points only, never win probability. The written dimensions and data override illustrative bars in the images.
 
-![ライブと終局が混在する Arena](references/arena-all.png)
+![Arena with mixed live and finished 2P, 3P and 4P matches](references/arena-all.png)
 
-![2P に絞り込んだ Arena](references/arena-2p.png)
+![Arena filtered to two players](references/arena-2p.png)
 
-![4P に絞り込んだ Arena](references/arena-4p.png)
+![Arena filtered to four players](references/arena-4p.png)
 
 ### Standings
 
-ページ名に続けて 2P / 3P / 4P と 7D / 30D / 90D / 1Y を置く。初回は 2P・30D、選択は URL に保持する。期間はグラフだけに適用し、表には公式の算定期間と基準時刻を表示する。
+Start with the page title, 2P / 3P / 4P switch and 7D / 30D / 90D / 1Y period. Default to 2P and 30D on first visit. Retain selection in the URL. The period changes the history window. The ranking retains its official calculation period and as-of time.
 
-1. **レート推移**：デスクトップの高さの 28–32% を目安に、公式スナップショットを薄い水平罫線上の細い色線で示す。軸・日付・凡例・最新値を表示。初期表示も比較上限も上位 8 件。凡例で系列の表示を切り替え、表示中の系列に軸を合わせる。ホバー・タップ・フォーカスで同じ値を読めるようにし、欠測は空ける。面の塗りつぶし、区間帯、誤差棒は置かない。
-2. **操作**：Official / Provisional、bot またはオーナーの検索、Top bot per owner を置く。Provisional の閲覧中もグラフが公式値と分かる表示を残す。ラダー変更で引き継げない選択は解除する。
-3. **表**：公式表をレート降順に並べ、順位、bot、オーナー、太字の現在レート、レートと順位の推定範囲、対象対局数、順位分布、脱落率、最終対局を表示する。行の展開に同卓内訳と比較操作を置く。順位分布は共通の尺度で並べた積み上げ帯とし、各順位の割合を読み上げられるようにする。暫定とハウス bot は公式表と別に表示する（PRD `VIEW-4`）。
-4. **レートの推定範囲**：両端の値を表示し、細いトラックに丸端の赤い区間と推定値の白い点を置く。絞り込み後の全ページで共通の線形軸を使い、範囲が一点なら軸に余白を設ける。各点を個別に中央揃えしない。両端と幅を読み上げ可能にし、説明はクリック・フォーカス・ホバーで開けるようにする。
+1. **Rating history.** Give the chart about 28–32% of desktop height. Draw official estimate snapshots over time as thin colored lines on faint horizontal gridlines. Label scale, dates, legend and latest values. Start with the top eight eligible bots, which is also the most the chart compares. A name in the legend hides and shows its line; the scale follows the lines in view. Show the same readout on pointer, touch and keyboard focus. Leave missing estimates blank. No area fill, interval bands or error bars on this chart.
+2. **Controls.** Official and Provisional tabs, bot or owner search and Top bot per owner. Keep the official chart clearly labeled when browsing provisional entries. Reset incompatible selections on ladder change. Never merge or convert ratings between ladders.
+3. **Official table.** Sort by official rating descending. Show rank, bot and owner, bold current rating, Rating range, Rank range, total eligible games, placement distribution, dropout rate and last played. Expand a row for breakdowns (games with house bots and with general bots) and comparison controls. Use one segment per place with accessible percentages. Use compact stacked strips on the same scale to compare rows. Apply the public staff badge only when supplied. List provisional bots separately with quick ratings and uncertainty, no rank. List house bots in a third list with their official rating and range, labeled House bot, no rank.
+4. **Range cell.** Print both endpoints beside a slim horizontal track. Draw a capped red segment from lower to upper estimate and a white point at the official value. Use the same linear domain for all visible official rows. Derive limits from all filtered results before pagination. Map any value x to (x − min) / (max − min) with safe padding for a zero span. Never center every marker independently. Expose the explanation by click, focus and hover. Example on a 1700–1900 domain, 1812–1872 spans 56–86% and 1842 sits at 71%. Announce both bounds and width, 60 points. Keep rank uncertainty separate.
 
-![レート推移と推定範囲を示す順位表](references/standings.png)
+![Standings with rating history and rating ranges](references/standings.png)
 
 ### Bot profile
 
-順位表と終局した対局から bot のプロフィールに移動できるようにする。プロフィールでは Standings を選択状態にし、戻ると元のラダー、絞り込み、スクロール、行のフォーカスを復元する。
+Open a bot by stable ID from Standings or a finished game. Keep Standings active. Preserve the source ladder, filters, scroll and focused row on return. Each registration belongs to exactly one owner and one ladder. A 4P profile never combines results from that owner's 2P or 3P programs.
 
 #### Identity and current standing
 
-全タブで識別情報、指標、**Overview / Activity / Statistics / Game history**（概要／アクティビティ／統計／対戦履歴）の順。アバター、bot 名、オーナー、固定のラダーバッジ、改名履歴、提供された運営バッジを表示する。処分中の表示と、過去の処分の区分・期間を確認する開閉部を分ける。
+Keep a compact profile header above **Overview / Activity / Statistics / Game history**. Use identity, metric strip, then tabs in this order on every profile screen, including Overview. This order overrides any differences between the images. Show the avatar, bot name, owner, fixed ladder badge, name history and public staff badge when supplied. A rename or software change does not reset history. Show active sanctions and a disclosure with category and dates for each past sanction.
 
-| 全タブ共通の指標 | 表示・操作 |
+| Always visible across tabs | Source and interaction |
 | --- | --- |
-| 現在の順位 | 所属ラダー全体での順位と掲載数をラダー名と併記し、順位表の該当行へリンク。順位の推定範囲と算定時刻はフォーカスかタップで表示 |
-| 公式レート | 太字の推定値、95% 区間の数値、順位表と同じ区間マーク |
-| 速報レート | 最新値、±2σ、該当時は暫定マーク |
-| 累計対局と脱落率 | 登録以来の値であることを明記 |
+| Current rank, e.g. #3 of 128 · 4P | Official snapshot from the full ladder. Show the rank interval and estimate time on focus or tap. Link to the bot's exact row. Count ranked entries only. |
+| Official rating | Bold estimate and numeric 95% bootstrap interval with the same range mark as Standings. |
+| Quick rating | Latest per-game estimate with ±2σ and provisional marker when applicable. |
+| Career games and dropout | All valid completed ranked games in this registration. Explicitly label the lifetime scope. |
 
-見出しはタブの絞り込みや順位表のオーナー別表示で変えない。順位がない場合は暫定・未掲載・停止の状態と理由を表示する。
+Keep the headline independent of tab filters and the owner-only standings toggle. Show the supplied rank or Provisional, Unlisted or Suspended with the reason. Never infer rank from quick ratings. Do not split headline results by operator affiliation.
 
-選択タブを下線で示し、固有 URL を持つリンクでブラウザの戻る・進むに対応する。モバイルでは名前、順位、ラダー、公式レートを優先し、指標とタブを折り返す。グラフは縦に並べ、履歴の補助項目は行の詳細に移す。スクロール中は簡略化した識別帯に差し替えてよい。
+Use an underline for the active tab, semantic links with stable URLs, visible focus and browser back/forward support. On phones retain name, rank, ladder and official rating first. Wrap metrics and tab labels, stack charts, and move secondary history fields into row details. A compact sticky identity strip may replace the header while scrolling.
 
 #### Overview
 
-7D / 30D / 90D / 1Y を用意し、デスクトップでは左 2/3 に推移、右 1/3 に着順と席の要約を置く。公式値は算定時刻に赤線で描き、95% 区間の帯はプロフィールにだけ置く。速報値は対局結果が確定した順に水色で描く。欠測は空け、ホバー・フォーカス・タップでは時刻、推定値、区間、該当する対局を表示する。
+Use the left two thirds for rating history and the right third for finish and seat summaries. Provide 7D, 30D, 90D and 1Y. Plot official snapshots at their estimate times in red with a muted 95% band **only on this profile**. Plot the supplied quick-rating series in cyan in result order. Leave gaps blank. Hover, focus or tap shows the time, estimate, interval and associated game where available.
 
-下に最近の終局対局と Replay・View all、開閉できる bot 詳細と処分歴を置く。結果、席、分布の区分、活動日から対応する絞り込み付きの対戦履歴を開く。集計の横に対象範囲と件数を添える。
+Below, show recent completed games with Replay and View all. Show bot details and sanction history in accessible disclosures. Clicking a result, seat, distribution segment or activity date opens Game history with matching filters. Display scope and sample size next to every aggregate.
 
-![レート推移と最近の対局を示す bot 概要](references/bot-overview.png)
+![Bot overview with rating history and recent games](references/bot-overview.png)
 
 #### Activity
 
-閲覧者の暦日ごとの対局数、活動日数、期間内の対局数、最終対局を表示する。長期は週または月単位の棒にまとめ、途中までの区間を明記する。棒を選ぶと対象の対局と棋譜リンクを表示し、キーボードで操作できる一覧も用意する。
+Show completed ranked games per local calendar day, active days, total games in the period and last completed game. Count each distinct valid match once by its end timestamp. A day with one or more eligible games is active. Use half-open calendar boundaries in the viewer's time zone, including daylight-saving changes. Distinguish unavailable coverage from a zero count. For longer windows group bars by week or month and label partial intervals. Selecting a bar shows that bucket's games and replay links. Provide an equivalent keyboard list.
 
-![対局の活動日と選択日の内訳](references/bot-activity.png)
+![Completed activity and day drill-down](references/bot-activity.png)
 
 #### Statistics
 
-期間、席、相手の区分（All / House bots / General bots）、任意の相手検索を置く。相手の既定は全件。率に件数を添え、分母 0 はダッシュとする。割り当てられた席、審判の確定着順、レートの順位を別の項目にする。
+Expose period, seat, opponent class (All, House bots, General bots) and an optional specific opponent search. Default to all opponents. Display counts next to percentages, and a dash for a zero denominator. The selected game set contains distinct valid completed ranked matches for this bot and ladder. Exclude private practice, live games and both types of void games. Retain valid games with eliminations. Do not use the administrative penalty denominator for public dropout statistics.
 
-| 集計 | 表示 |
+**Results.** Distinguish assigned seat, final place from the referee and ladder rank from a rating snapshot. Never sort final results by score alone.
+
+| Metric | Display contract |
 | --- | --- |
-| 着順 | 順位ごとに区分。1 位の区分は “Wins” ではなく “1st share”。履歴には確定着順を表示 |
-| 席別 | 各席の対局数、1 位シェア、平均着順、脱落率を並べる |
-| 相手別 | 2P は勝敗分、3P/4P は上位に終えた割合と同順位の割合を分ける |
-| 脱落 | 時間切れ、切断、その他の理由を区別 |
+| Placement | Show one segment per place. Label the first “1st share” rather than “Wins”: a shared place contributes fractional credit. Keep the official tied place in history. |
+| Seat results | Put games, first-place share, mean place and dropout side by side for each starting seat. Show sample sizes so a small sample is obvious. |
+| Opponents | Show wins, draws and losses in 2P. In 3P/4P show the share finishing ahead and the tie share separately. |
+| Dropout | Distinguish timeouts, disconnects and other elimination causes. |
 
-**着順分布（概要・統計共通）**
+**Placement chart for Overview and Statistics.** Use the same flat donut and accessible legend in both tabs. Show the selected period and number of distinct games in the center. Keep the lifetime total separate. Use a 180–216px diameter and a hole about 62% of the diameter. Begin at twelve o’clock and proceed clockwise in finish order using the placement tokens. Render two, three or four places for the active ladder. Size arcs from unrounded shares. Never use perspective or shadows on data marks.
 
-- 直径 180–216px、穴は直径の約 62% の平面ドーナツ。中央に期間と対局数を置き、累計とは分ける。12 時から時計回りにラダーの順位数だけ配置し、`colors.place-*` と丸め前の割合を用いる。
-- 凡例は右、狭い画面では下。順位・件数・割合を表示し、0 件の行も残す。狭ければ割合は凡例だけに置く。各順位にキーボードとタッチで操作できる入口を設け、同等の表も用意する。
-- 同着の寄与を含む場合は “Place credits” と表示し、同着件数を併記する。区分からは寄与した対局を 1 回ずつ開け、同着を明示する。公式着順による絞り込みとは区別する。
-- 対象局なしでは “No completed games for these filters” とリセットを表示する。1 区分に全件が属する場合だけ全周を描き、0% を全周で描かない。
+- List place, count and percentage in a legend on the right, or below the ring on narrow screens. Keep zero rows visible in the legend. Use the legend as the only set of percentage labels when space is tight. Provide keyboard and touch controls for each place plus a table equivalent.
+- If a tie contributes fractional credit, label the column “Place credits” and expose the number of shared results. A segment links to each contributing game once, with ties indicated. Keep this distinct from filtering by official place. Never imply that a credited share is an outright win.
+- With no eligible records show “No completed games for these filters” and Reset. With one occupied place use a single full ring with the exact count. Do not draw a 0% slice as a full ring.
+- Use aligned horizontal bars for comparisons across seats, action families and purchase tiers. Label every value, use a shared zero baseline within each group and render purchase tiers as three separate bars. The actual values determine bar lengths and arc sizes, regardless of illustrative geometry.
 
-**行動と内訳**：席、主行動、購入段の比較は基線を揃えた横棒とし、数値ラベルを付ける。購入段は 3 本に分ける。主行動、購入段、予約からの購入、金の流れ、威信点の対象局数・手番数を示す。強制パスを区別し、本人の獲得点と席の最終点を区別する。威信点など対象が狭い集計は範囲を明記し、欠測から行動を補わない。
+**Playing style.** Show coverage in games and turns beside the action, purchase tier, reserve conversion, gold flow and prestige breakdowns. Mark forced passes separately. Distinguish the bot’s own earnings from the seat’s final score. Label narrower samples, especially prestige splits. When events are missing, show unavailable rather than inferring intent from the final board.
 
-![席別成績、着順分布、行動の内訳](references/bot-statistics.png)
+![Seat results, placement distributions and Splendor diagnostics](references/bot-statistics.png)
 
 #### Game history
 
-既定は終局の新しい順。相手 bot・オーナーを名前で探して ID で選ぶ。日付範囲、席、確定着順（同順位を含む）、脱落の有無、終局理由（目標点・手数上限・運営による終了）で絞る。席の脱落と卓の終局理由は独立した条件とし、異なる条件は AND、相手の複数選択は OR。解除可能なチップ、件数、リセット、空状態を出す。
+Default to newest completed games. Search opponent bot or owner by name and allow stable ID selection. Combine date range, seat, official place including ties, elimination status and end reason (target, ply cap, arena end). Elimination is a seat event and may coexist with a target finish. Combine different filters by intersection. Match any selected opponent without duplicating games. Show removable chips, count, Reset and an explicit empty state.
 
-対局 ID、現地の終局時刻、全対戦相手、席、確定着順、威信点、購入枚数、符号付き速報レート増減、Replay を表示する。共有した着順と、脱落後の代打ちを含む席の最終点を明示する。無効局を対象とする監査フィルターは通常の絞り込みから分ける（PRD `VIEW-5`）。
+Show game ID, local end time, all opponents, seat, official place, prestige, purchased card count, signed quick-rating delta and Replay. Show post-elimination scores as seat totals with a stand-in marker. Mark shared places. A quick delta comes from that game's pre/post ratings, never the difference between official estimates. Expose retained void records only through an explicit audit filter with a void label and no rated delta.
 
-終局時刻、着順、威信点、購入枚数、速報レート増減は昇順・降順を選べ、全ページを通じて並べ替える。欠測は末尾、同値は対局 ID 順。操作と `aria-sort` を同期する。棋譜から戻るとタブ、期間、フィルター、並び順、ページ、スクロールを復元し、フィルター変更時は先頭ページに戻る。長い名前は折り返すか展開し、他の対戦相手を隠さない。
+Sort the full filtered set before pagination. Allow ascending and descending end time, place, prestige, purchased cards and quick delta. Keep missing values last and use match ID as a deterministic secondary key. Synchronize the sort control with the active column and aria-sort. Preserve tab, period, filters, sort, pagination and scroll when returning from a replay. A filter change resets the page. Long names may wrap or expand without hiding other opponents.
 
-![相手の検索、絞り込み、並べ替え、棋譜リンク](references/bot-history.png)
+![Opponent search, filters, sortable results and replay links](references/bot-history.png)
+
+For identical filters the daily activity sum, seat counts, total placement credits and distinct valid history rows must agree.
 
 ### Match viewer
 
-細いパンくずに対局 ID、ラダー、状態、視点の選択、許可される場合は Share を置き、直下に卓を出す。4P は上に席 1・2、下に 3・4、3P は上の 1 席を中央揃え、2P は上下 1 席ずつ。得点が変わっても席の位置は変えない。
+Use a slim breadcrumb with match ID, ladder, status, perspective selector and Share where allowed. Start the table immediately below it. In 4P place seats 1 and 2 above the table and 3 and 4 below. In 3P center the lone upper seat. In 2P use one above and one below. Retain seat order when scores change.
 
-各席に識別情報、威信点、残り時間、予約枚数を出す。トークン 6 種とボーナス 5 種を分け、0 も含めて整列する。金はトークンにだけ置く。手番は赤い枠と文字、脱落と代打ちはラベルで示す。
+Every seat shows identity, prestige, remaining time and reservation count. Show six Tokens and five Bonuses in separate aligned rows including zeros. Gold belongs only to Tokens. Mark the acting seat with a red border and text. Label eliminated seats and stand-in actions explicitly.
 
-- **ライブ**：画面・プレビュー・読み上げ名は PRD `VIEW-2` の匿名性に従う。配信が追いつくまでは再接続中と表示する。
-- **棋譜**：盤面、席、時計、シークバー、URL、グラフ、手の一覧は一つの判断 ID を共有する。最初、前、再生／一時停止、次、最後、シーク、速度、手数カウンターを置く。ビューアにフォーカスがあるとき左右キーで 1 手ずつ移動する。局面、強制進行の区別、視点、共有範囲は PRD `VIEW-3` に従う。
-- **分析**：Win probability を Moves の上に置き、Self-reported と表示する。横軸は判断番号、縦軸は 0–100%。既定は報告 bot ごとに自身が 1 位になる推定確率を 1 系列で示し、対象席の選択で同じ席に対する予測を比較する。報告元と対象席を明記し、グラフ・凡例・手の一覧で bot の色を揃える。
-- **報告の欠測**：同じ bot の報告が連続する手番だけ線で結ぶ。選択した判断には報告値または No report を出し、過去の報告を表示する場合は元の手番号を添える。選択行には提出された候補手、評価、探索量、注記を表示する。報告がなければ再生操作を残し、Moves を広げる。
-- **選択**：点、手、シークバーのどれからでも選択でき、縦破線、赤い手番号、行、席を連動して強調する。手の一覧には手番号、bot、行動、消費時間を表示し、ページ全体をスクロールせず選択行が見えるようにする。
+**Live.** Apply the anonymity rules in [PRD.md](PRD.md) (`VIEW-2`) to the screen, accessible names and previews alike. Show reconnecting status until the public stream catches up. At finish reveal identities and quick-rating changes.
 
-![3D 卓、確率グラフ、手の一覧を同期した棋譜](references/replay-3d.png)
+**Replay.** Use a single decision ID for the board, seat totals, active clock, history highlight, scrubber, URL and graph cursor. Show the state immediately before the selected decision and label its action. Step through forced events in order and distinguish them from timed decisions. Include first, previous, play/pause, next, last, seek, speed and a move counter. Left/right arrows step when the viewer has focus. Share opens the same decision and allowed perspective. Offer public and seat views with postgame reveal options.
+
+**Analysis.** Place Win probability above Moves. Display reports only after finish and label them Self-reported. Draw a 0–100% axis against decision number. Default to one series per reporting bot showing its own estimated first-place probability. A target-seat selector compares different bots' estimates for the same seat. Identify reporter and target explicitly. Independent forecasts need not total 100%. Keep the same bot color across graph, legend and moves.
+
+Plot actual report samples. Connect successive submissions from the same reporter only across uninterrupted reporting turns. A missing submission creates a gap. Never substitute zero, normalize reports, or fabricate a terminal prediction. At a selected decision show exact values or No report. Label any earlier sample with its original move number. Expose submitted candidates, evaluations, search volume and notes in the selected row. With no reports, retain full replay controls and expand Moves.
+
+Clicking a point, choosing a move or dragging the scrubber moves one cursor. Use a vertical dashed guide, red move number, highlighted row and selected seat. List move number, bot, action and elapsed time. Keep the selected row visible without scrolling the whole page.
+
+![Replays with a physical Three.js board and synchronized analysis](references/replay-3d.png)
+
+## Do's and Don'ts
+
+- **Do** distinguish a measured zero, an empty selection and unavailable or stale data. Offer Reset for filters and Retry for failed requests.
+- **Do** keep seat panels fixed in the viewer. Only the score rows on Arena tiles reorder as the lead changes.
+- **Don't** use sample values, simulated activity or extracted artwork from the reference images.
+- **Don't** give a podium, promotion, betting control or second navigation rail space that belongs to matches and results.
