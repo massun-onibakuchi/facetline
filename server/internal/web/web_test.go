@@ -273,11 +273,8 @@ func id(v any) int64 { return int64(v.(float64)) }
 func TestLifeOfABot(t *testing.T) {
 	town := build(t)
 	ann := town.signIn(1, "Ann")
-	me := ann.call(town, "GET", "/v1/me", "/v1/me", nil, 200)
-	terms := me["terms"].(map[string]any)["current"]
+	ann.call(town, "GET", "/v1/me", "/v1/me", nil, 200)
 	bot := map[string]any{"ladder": "3p", "name": "Rubellite", "description": "Likes red.", "url": "https://example.com/"}
-	ann.call(town, "POST", "/v1/me/bots", "/v1/me/bots", bot, 409) // terms first
-	ann.call(town, "PUT", "/v1/me/terms", "/v1/me/terms", map[string]any{"version": terms}, 204)
 	created := ann.call(town, "POST", "/v1/me/bots", "/v1/me/bots", bot, 201)
 	ann.call(town, "POST", "/v1/me/bots", "/v1/me/bots", bot, 409) // the name is taken
 	token, botID := created["token"].(string), id(created["bot"].(map[string]any)["bot"].(map[string]any)["id"])

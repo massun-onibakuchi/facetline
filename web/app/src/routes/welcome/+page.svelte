@@ -8,7 +8,6 @@
 	onMount(async () => {
 		const me = await identify(true).catch(() => null);
 		const to = within(page.url.origin, page.url.searchParams.get("to"), "/me");
-		const next = !me ? "/" : me.terms.accepted === me.terms.current ? to : `/me/terms?to=${encodeURIComponent(to)}`;
-		await goto(next, { replace: true });
+		await goto(me ? to : "/", { replace: true });
 	});
 </script>

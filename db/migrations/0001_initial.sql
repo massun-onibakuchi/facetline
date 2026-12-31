@@ -46,8 +46,6 @@ CREATE TABLE accounts (
     role               account_role NOT NULL DEFAULT 'user',
     -- Public badge for personal bots of people affiliated with the operator.
     staff_affiliated   boolean NOT NULL DEFAULT false,
-    terms_version      text,
-    terms_accepted_at  timestamptz,
     created_at         timestamptz NOT NULL DEFAULT now(),
     deleted_at         timestamptz,
     CHECK (role = 'system' OR github_id_hmac IS NOT NULL),

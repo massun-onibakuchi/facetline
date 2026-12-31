@@ -26,7 +26,8 @@ facetline.run(Anything())`;
 
 <Section id="register" title="1. bot を登録する">
 	<p>
-		<a class="link" href="/me">GitHub でサインイン</a>します。求める権限は公開プロフィールの読み取りだけです。<a class="link" href="/docs/terms">規約</a>に同意し、<a class="link" href="/me">マイ bot</a> のページで bot を登録します。
+		<a class="link" href="/me">GitHub でサインイン</a>します。求める権限は公開プロフィールの読み取りだけです。<a class="link" href="/me">マイ bot</a> のページで bot を登録します。
+		bot がランク戦または練習対局に参加すると、その時点で有効な<a class="link" href="/docs/terms">利用規約</a>に同意したものとみなします。
 	</p>
 	<ul>
 		<li>名前は 3〜24 文字で、文字、数字、空白、<code>. _ -</code> が使えます。公開され、全体で一意です。変更は 30 日に 1 回で、以前の名前は履歴に残ります。</li>

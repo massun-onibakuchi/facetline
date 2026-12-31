@@ -21,9 +21,6 @@ import (
 	"github.com/massun-onibakuchi/facetline/server/internal/objects"
 )
 
-// TermsVersion is the version of the terms that have to be accepted before a bot can be registered.
-const TermsVersion = "2027-01.1"
-
 func (s *Server) accountRoutes() {
 	read := func(*visitor) bool { return true }
 	write := func(v *visitor) bool { return v.session || v.write }
@@ -34,7 +31,6 @@ func (s *Server) accountRoutes() {
 	s.personal("DELETE /v1/auth/session", "signOut", session, s.signOut)
 	s.personal("GET /v1/me", "getMe", read, s.getMe)
 	s.personal("DELETE /v1/me", "deleteMe", session, s.deleteMe)
-	s.personal("PUT /v1/me/terms", "acceptTerms", session, s.acceptTerms)
 	s.personal("GET /v1/me/tokens", "listApiTokens", session, s.listAPITokens)
 	s.personal("POST /v1/me/tokens", "createApiToken", session, s.createAPIToken)
 	s.personal("DELETE /v1/me/tokens/{token_id}", "revokeApiToken", session, s.revokeAPIToken)
@@ -67,9 +63,8 @@ func (s *Server) getMe(r *http.Request, q *query, v *visitor) (any, error) {
 	}
 	var o owner
 	var since time.Time
-	var accepted *string
-	if err := s.db.QueryRow(ctx, `SELECT id, login, avatar_url, staff_affiliated, github_created_at, terms_version FROM accounts WHERE id = $1`, v.id).
-		Scan(&o.ID, &o.Login, &o.AvatarURL, &o.Staff, &since, &accepted); err != nil {
+	if err := s.db.QueryRow(ctx, `SELECT id, login, avatar_url, staff_affiliated, github_created_at FROM accounts WHERE id = $1`, v.id).
+		Scan(&o.ID, &o.Login, &o.AvatarURL, &o.Staff, &since); err != nil {
 		return nil, err
 	}
 	type allowance struct {
@@ -96,7 +91,7 @@ func (s *Server) getMe(r *http.Request, q *query, v *visitor) (any, error) {
 	}
 	return map[string]any{
 		"account": o, "role": v.role, "github_created_at": since, "ranked_eligible_at": since.AddDate(0, 0, settings.AccountAgeDays),
-		"terms": map[string]any{"current": TermsVersion, "accepted": accepted}, "limits": append([]allowance{}, limits...), "sanctions": sanctions,
+		"limits": append([]allowance{}, limits...), "sanctions": sanctions,
 	}, nil
 }
 
@@ -127,24 +122,10 @@ func (s *Server) deleteMe(r *http.Request, q *query, v *visitor) (any, error) {
 			batch.Queue(`DELETE FROM `+table+` WHERE account_id = $1`, v.id)
 		}
 		batch.Queue(`
-			UPDATE accounts SET github_id = NULL, login = 'deleted-' || id, login_key = 'deleted-' || id, avatar_url = NULL, terms_version = NULL, terms_accepted_at = NULL,
+			UPDATE accounts SET github_id = NULL, login = 'deleted-' || id, login_key = 'deleted-' || id, avatar_url = NULL,
 				deleted_at = now() WHERE id = $1`, v.id)
 		return tx.SendBatch(ctx, batch).Close()
 	})
-}
-
-func (s *Server) acceptTerms(r *http.Request, q *query, v *visitor) (any, error) {
-	var terms struct {
-		Version string `json:"version"`
-	}
-	if err := errors.Join(q.done(), body(r, &terms)); err != nil {
-		return nil, err
-	}
-	if terms.Version != TermsVersion {
-		return nil, refuse(http.StatusConflict, "terms_changed", "These are not the current terms. Read them again.")
-	}
-	_, err := s.db.Exec(r.Context(), `UPDATE accounts SET terms_version = $2, terms_accepted_at = now() WHERE id = $1`, v.id, terms.Version)
-	return nil, err
 }
 
 type apiToken struct {
@@ -343,13 +324,6 @@ func (s *Server) createBot(r *http.Request, q *query, v *visitor) (any, error) {
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if err := lock(ctx, tx, v.id); err != nil {
 			return err
-		}
-		var terms *string
-		if err := tx.QueryRow(ctx, `SELECT terms_version FROM accounts WHERE id = $1`, v.id).Scan(&terms); err != nil {
-			return err
-		}
-		if terms == nil || *terms != TermsVersion {
-			return refuse(http.StatusConflict, "terms_required", "Accept the current terms first.")
 		}
 		var bots, created int
 		var known, banned bool

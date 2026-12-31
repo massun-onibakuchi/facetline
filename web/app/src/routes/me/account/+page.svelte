@@ -19,11 +19,6 @@
 			github: "GitHub account",
 			githubCreated: "Created",
 			rankedFrom: "Ranked play from",
-			termsTitle: "Terms",
-			termsAccepted: (v: string) => `You accepted version ${v}.`,
-			termsNone: "You have not accepted the current terms.",
-			termsRead: "Read the terms",
-			termsAccept: "Accept",
 			sanctionsTitle: "Sanctions",
 			noSanctions: "No sanction on your account.",
 			inForce: "In force",
@@ -60,11 +55,6 @@
 			github: "GitHub アカウント",
 			githubCreated: "作成日",
 			rankedFrom: "ランク戦に出られる日",
-			termsTitle: "規約",
-			termsAccepted: (v: string) => `版 ${v} に同意済みです。`,
-			termsNone: "現在の規約にはまだ同意していません。",
-			termsRead: "規約を読む",
-			termsAccept: "同意する",
 			sanctionsTitle: "処分",
 			noSanctions: "アカウントへの処分はありません。",
 			inForce: "有効中",
@@ -98,7 +88,6 @@
 		},
 	);
 	const me = $derived(data.me);
-	const done = $derived(me?.terms.accepted === me?.terms.current);
 	let appealing = $state<number | null>(null);
 	let appeal = $state("");
 	let appealed = $state(false);
@@ -139,15 +128,6 @@
 					<div><dt>{text.now.githubCreated}</dt><dd><When at={me.github_created_at} as="date" /></dd></div>
 					<div><dt>{text.now.rankedFrom}</dt><dd><When at={me.ranked_eligible_at} as="date" /></dd></div>
 				</dl>
-			</section>
-
-			<section class="panel">
-				<h2>{text.now.termsTitle}</h2>
-				<p class="secondary">{done ? text.now.termsAccepted(me.terms.current) : text.now.termsNone}</p>
-				<div class="row">
-					<a class="button" href="/docs/terms">{text.now.termsRead}</a>
-					{#if !done}<a class="button primary" href="/me/terms?to=/me/account">{text.now.termsAccept}</a>{/if}
-				</div>
 			</section>
 
 			<section class="panel" id="sanctions" aria-labelledby="sanctions-title">
