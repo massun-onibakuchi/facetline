@@ -28,7 +28,7 @@ facetline.run(Anything())
 card values. `facetline.BatchBot` gets the open decisions of many games as NumPy arrays (`pip install facetline[numpy]`).
 Start from `facetline/samples`.
 
-Every finished game is public. `facetline replay -seat 0 game.json | FACETLINE_LINES=1 python anything.py` prints the moves your
+Finished ranked games are public. Practice games are private. `facetline replay -seat 0 game.json | FACETLINE_LINES=1 python anything.py` prints the moves your
 bot would make in it now.
 
 ## 日本語

@@ -16,7 +16,7 @@
 
 <Section id="files" title="The files of a game">
 	<p>
-		Finished ranked games are published under <a class="link" href="/docs/terms#records">CC BY 4.0</a>. They are immutable files on the data host; the API operations for them answer with a redirect, so follow redirects. A game is published only after its record has passed a replay verification by the engine.
+		Finished ranked games are published under <a class="link" href="/docs/terms#records">CC BY 4.0</a>. The files are on the data host; the API operations for them answer with a redirect, so follow redirects. A game is published only after its record has passed a replay verification by the engine.
 	</p>
 	<div class="scroll">
 		<table class="table">
@@ -24,13 +24,13 @@
 			<tbody>
 				<tr><td>Record <code>facetline-record-v1</code></td><td>The game as its referee kept it: the outcome of the secret shuffle (<code>setup</code>), every submitted move in order, the eliminations and the result. Replaying it needs no random numbers, only the rules. The arena's own facts (ladder, seats and bots, times, rating changes, the stand-in policy, a void mark) are wrapped around it.</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
 				<tr><td>Replay bundle <code>facetline-replay-v1</code></td><td>Everything a viewer needs to replay without knowing the rules: the position before the first step, every public step with its events and clocks, the cards that were reserved unseen, and the result. It holds no names.</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
-				<tr><td>Reports <code>facetline-reports-v1</code></td><td>The self-reported analysis the bots attached to their moves, published only after the game and kept for 400 days. Not found while the game is live, after that time, or when no seat reported.</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
+				<tr><td>Reports <code>facetline-reports-v1</code></td><td>The analysis the bots attached to their moves, published only after the game and kept for 400 days. Not found while the game is live, after that time, or when no seat reported.</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
 				<tr><td>Catalog</td><td>The cards and nobles of a ruleset, immutable under its SHA-256 digest, which every ruleset names.</td><td>the link in <code>ruleset.catalog</code></td></tr>
 				<tr><td>Daily archive</td><td>The records and facts of a ladder's day, with a digest and size.</td><td><code>GET /v1/archives</code></td></tr>
 			</tbody>
 		</table>
 	</div>
-	<p>Games are public with their players once they finish. Practice games are private to their owner, are deleted after 30 days, and are reached through <code>/v1/me/games/{"{id}"}</code> with the owner's session or a personal API token. A live ranked game never shows who sits in it.</p>
+	<p>Ranked games are public with their players once they finish. Practice games are private to their owner, are deleted after 30 days, and are reached through <code>/v1/me/games/{"{id}"}</code> with the owner's session or a personal API token. A live ranked game never shows who sits in it.</p>
 	<p>
 		<code>facetline replay</code> checks a record, with the engine, and prints its result; it takes a file, an address, or <code>-</code> for standard input. With <code>-bundle</code> it writes the replay bundle instead. With <code>-seat 0</code> it writes what the first seat was told, message by message, so a bot can go through a finished game as if it were played.
 	</p>

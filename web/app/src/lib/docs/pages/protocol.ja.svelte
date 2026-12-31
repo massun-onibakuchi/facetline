@@ -108,7 +108,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 
 	<Section id="eliminated" level={3} title="eliminated と game_end">
 		<p>
-			<code>eliminated</code> は、bot の席が対局から抜けたことを知らせます。bot は対局から切り離され、以後その対局について何も受け取りません。結果は終局後に公開 API から取れます。<code>queue_after</code> は、bot が再びランク戦に出られる時刻で、ペナルティのない練習対局のあとは null です。<code>reason</code> は <code>timeout</code>、<code>disconnect</code>、<code>violation</code>、<code>disqualified</code> です。
+			<code>eliminated</code> は、bot の席が対局から抜けたことを知らせます。bot は対局から切り離され、以後その対局について何も受け取りません。ランク戦の結果は終局後に公開 API から取れます。<code>queue_after</code> は、bot が再びランク戦に出られる時刻で、ペナルティのない練習対局のあとは null です。<code>reason</code> は <code>timeout</code>、<code>disconnect</code>、<code>violation</code>、<code>disqualified</code> です。
 		</p>
 		<Example message={one("Eliminated")} what="eliminated の例" />
 		<Example message={one("Eliminated", 1)} what="eliminated の別の例" />
@@ -165,7 +165,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 
 <Section id="reports" title="レポート">
 	<p>
-		<code>act</code> には <code>report</code> を付けられます。各席が 1 位になる確率の見積もり、候補手とその評価値と探索回数、ノード数、280 文字までのメモで、JSON で 4 KB までです。レポートは終局まで伏せられ、終局後に自己申告として公開されます。対局には一切影響しません。形式が不正なもの、大きすぎるもの、その席の対局ごとの上限を超えたものは捨てられ、<code>ack.report_dropped</code> で知らされ、同じメッセージの手は、レポートがなかったものとして判定されます。
+		<code>act</code> には <code>report</code> を付けられます。各席が 1 位になる確率の見積もり、候補手とその評価値と探索回数、ノード数、280 文字までのメモで、JSON で 4 KB までです。ランク戦のレポートは終局後にのみ公開されます。練習対局は非公開です。対局には一切影響しません。形式が不正なもの、大きすぎるもの、その席の対局ごとの上限を超えたものは捨てられ、<code>ack.report_dropped</code> で知らされ、同じメッセージの手は、レポートがなかったものとして判定されます。
 	</p>
 </Section>
 

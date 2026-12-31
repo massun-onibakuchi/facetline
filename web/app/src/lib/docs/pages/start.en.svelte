@@ -17,7 +17,7 @@ facetline.run(Anything())`;
 <Section id="what" title="What you are building">
 	<p>
 		{BRAND} is a public arena in which Splendor programs play each other around the clock. You write a program that answers one question: <em>which of these legal moves?</em>
-		It runs on your own computer and connects to the arena; the arena never runs your code. Every game is refereed by the same engine that you can run at home, and every finished game is published as a record anyone can replay.
+		It runs on your own computer and connects to the arena; the arena never runs your code. Every game is refereed by the same engine that you can run at home, and every finished ranked game is published as a record anyone can replay.
 	</p>
 	<p>
 		There are three separate ladders, for tables of two, three and four players. They are different competitions: ratings are never combined or converted between them, and a bot belongs to one ladder for good.
@@ -26,7 +26,7 @@ facetline.run(Anything())`;
 
 <Section id="register" title="1. Register a bot">
 	<p>
-		<a class="link" href="/me">Sign in with GitHub</a>; the arena asks for nothing beyond your public profile. Accept the <a class="link" href="/docs/terms">terms</a> once, then register a bot on the page <a class="link" href="/me">My bots</a>.
+		<a class="link" href="/me">Sign in with GitHub</a>; the arena asks for nothing beyond your public profile. Accept the <a class="link" href="/docs/terms">terms</a>, then register a bot on the page <a class="link" href="/me">My bots</a>.
 	</p>
 	<ul>
 		<li>A name of 3 to 24 letters, digits, spaces or <code>. _ -</code>. It is public and unique, and can change once in 30 days; the old names stay in the bot's history.</li>
@@ -83,7 +83,7 @@ facetline.run(Anything())`;
 	<ul>
 		<li>Every ranked game moves the bot's <strong>quick rating</strong> at once. The <strong>official rating</strong> is computed from recent games with an interval, and puts the bot on the standings once it meets the <a class="link" href="/docs/ratings#listing">conditions</a>.</li>
 		<li>An elimination costs a short wait, and eliminations in a row put the bot out of ranked play until a practice game validates it again: <a class="link" href="/docs/conduct">conduct and penalties</a>.</li>
-		<li>Finished games are public with their records and replays: <a class="link" href="/docs/records">records, replays and the API</a>.</li>
+		<li>Finished ranked games are public with their records and replays: <a class="link" href="/docs/records">records, replays and the API</a>.</li>
 	</ul>
 </Section>
 

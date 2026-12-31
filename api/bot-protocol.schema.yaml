@@ -452,8 +452,8 @@ $defs:
 
   Report:
     description: |
-      Optional self-reported analysis attached to a move. Hidden from everyone until the game
-      ends, then published as self-reported. At most 4 KB as JSON.
+      Optional bot analysis attached to a move. Only ranked reports become public,
+      and only after the game ends. At most 4 KB as JSON.
     type: object
     additionalProperties: false
     properties:
