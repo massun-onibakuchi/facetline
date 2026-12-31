@@ -7,7 +7,6 @@
 	let {}: { facts?: Facts } = $props();
 </script>
 
-<p class="note">Operator: <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X</p>
 <p>{BRAND} is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner.</p>
 
 <Section id="use" title="1. Using {BRAND}">

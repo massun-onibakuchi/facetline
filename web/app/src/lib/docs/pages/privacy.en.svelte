@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND, CONTACT } from "#lib/brand.ts";
+	import { BRAND } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -7,7 +7,6 @@
 	let {}: { facts?: Facts } = $props();
 </script>
 
-<p class="note">Operator responsible for your data: <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X</p>
 <p>{BRAND} is an unofficial fan project.</p>
 
 <Section id="use" title="How we use information">

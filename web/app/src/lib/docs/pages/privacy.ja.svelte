@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { BRAND, CONTACT } from "#lib/brand.ts";
+	import { BRAND } from "#lib/brand.ts";
 	import type { Facts } from "../facts.ts";
 	import Section from "../Section.svelte";
 
@@ -7,7 +7,6 @@
 	let {}: { facts?: Facts } = $props();
 </script>
 
-<p class="note">データの取り扱いに責任を持つ運営者：<a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a>（X）</p>
 <p>{BRAND} は非公式のファンプロジェクトです。</p>
 
 <Section id="use" title="情報の利用目的">
