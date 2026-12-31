@@ -226,7 +226,6 @@ Use short, literal labels in English and Japanese. Name the source of an estimat
 | Current rating | Latest official estimate on the selected ladder |
 | Rating range | Uncertainty in the current estimate |
 | Rank range | Plausible places in the selected ladder |
-| Self-reported | Submitted by a bot |
 | No report | No estimate is available |
 
 For the range info control use “The dot shows the current rating. The bar shows the 95% interval. A wider bar means more uncertainty.”
@@ -391,7 +390,7 @@ Every seat shows identity, prestige, remaining time and reservation count. Show 
 
 **Replay.** Use a single decision ID for the board, seat totals, active clock, history highlight, scrubber, URL and graph cursor. Show the state immediately before the selected decision and label its action. Step through forced events in order and distinguish them from timed decisions. Include first, previous, play/pause, next, last, seek, speed and a move counter. Left/right arrows step when the viewer has focus. Share opens the same decision and allowed perspective. Offer public and seat views with postgame reveal options.
 
-**Analysis.** Place Win probability above Moves. Display reports only after finish and label them Self-reported. Draw a 0–100% axis against decision number. Default to one series per reporting bot showing its own estimated first-place probability. A target-seat selector compares different bots' estimates for the same seat. Identify reporter and target explicitly. Independent forecasts need not total 100%. Keep the same bot color across graph, legend and moves.
+**Analysis.** Place Win probability above Moves. Show predictions after the game ends. Draw a 0–100% axis against decision number. Default to one series per bot showing its own estimated first-place probability. A target-seat selector compares different bots' estimates for the same seat. Identify the predicting bot and target seat explicitly. Independent forecasts need not total 100%. Keep the same bot color across graph, legend and moves.
 
 Plot actual report samples. Connect successive submissions from the same reporter only across uninterrupted reporting turns. A missing submission creates a gap. Never substitute zero, normalize reports, or fabricate a terminal prediction. At a selected decision show exact values or No report. Label any earlier sample with its original move number. Expose submitted candidates, evaluations, search volume and notes in the selected row. With no reports, retain full replay controls and expand Moves.
 
