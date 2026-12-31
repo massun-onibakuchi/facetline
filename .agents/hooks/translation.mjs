@@ -15,11 +15,12 @@ function snapshot(cwd) {
     if (typeof match !== "string" || !match) throw new Error("Translation rule match must be a nonempty string");
     return match;
   });
-  const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+  const paths = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...rules.scope.source_roots],
     { cwd, maxBuffer: 16 * 1024 * 1024 }).toString().split("\0").filter(Boolean);
   const files = {};
   for (const path of [...new Set(paths)].sort()) {
-    if (path === rulesFile || !/\.(?:svelte|[cm]?[jt]sx?|md|json|ya?ml|html)$/i.test(path)) continue;
+    if (!/\.(?:svelte|[cm]?[jt]sx?|md|json|ya?ml|html)$/i.test(path) ||
+        /(?:^|\/)(?:__tests__|__fixtures__|tests?)\//i.test(path) || /\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(path)) continue;
     const file = join(cwd, path);
     let stat;
     try { stat = lstatSync(file); } catch (error) {
@@ -69,7 +70,8 @@ export function translationGate(cwd = root) {
       if (!findings.length) return;
       return "Possible Japanese translation issues detected: " + JSON.stringify(findings) + ". " +
         "Read TRANSLATION.json and review the flagged occurrences in context, including their source-language " +
-        "counterparts. Patterns are candidates, not automatic errors. Fix issues introduced by this turn, " +
+        "counterparts. Only user-facing text is in scope; ignore comments, internal strings and other non-user-facing " +
+        "text. Patterns are candidates, not automatic errors. Fix issues introduced by this turn, " +
         "preserve unrelated edits, and verify any fixes. Report unresolved issues before finishing.";
     },
   });

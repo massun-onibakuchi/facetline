@@ -22,8 +22,7 @@ for (const host of ["omp", "pi"]) {
       ".agents/hooks/design.mjs", ".agents/hooks/skill-links.mjs", ".agents/hooks/translation.mjs",
       `.${host}/extensions/repo-hooks.ts`]) cpSync(file, join(root, file));
     writeFileSync(join(root, ".gitignore"), ".dev/\n");
-    mkdirSync(join(root, "localization"));
-    const file = join(root, "localization/labels.ts");
+    const file = join(root, "web/app/src/labels.ts");
     writeFileSync(file, 'export const words = ["Ranking", "順位表"];');
     const extension = await import(pathToFileURL(join(root, `.${host}/extensions/repo-hooks.ts`)));
     const handlers = {};
@@ -50,7 +49,7 @@ for (const host of ["omp", "pi"]) {
     const result = await stop(event);
     const message = host === "pi" ? result.entries[0].content : result.reason;
     assert.match(message, /TRANSLATION\.json/);
-    assert.match(message, /localization\/labels\.ts/);
+    assert.match(message, /web\/app\/src\/labels\.ts/);
     assert.match(message, /ラダー/);
     assert.match(message, /部門/);
     assert.match(message, /対戦人数/);
@@ -104,7 +103,8 @@ test("new structured terms and suggestions work without changing hook code", asy
   const rules = JSON.parse(readFileSync("TRANSLATION.json", "utf8"));
   rules.terms.push({ match: "不自然な表現", suggestions: [{ text: "自然な表現", when: "in this context" }] });
   writeFileSync(join(root, "TRANSLATION.json"), JSON.stringify(rules));
-  const file = join(root, "labels.ts");
+  mkdirSync(join(root, "web/app/src"), { recursive: true });
+  const file = join(root, "web/app/src/labels.ts");
   writeFileSync(file, 'const label = "表示";');
   const gate = translationGate(root);
   gate.start("first");
@@ -113,4 +113,28 @@ test("new structured terms and suggestions work without changing hook code", asy
   assert.match(message, /不自然な表現/);
   assert.match(message, /自然な表現/);
   assert.match(message, /in this context/);
+});
+
+test("only published UI and legal copy paths trigger review", async t => {
+  const root = mkdtempSync(join(tmpdir(), "facetline-scope-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  cpSync("TRANSLATION.json", join(root, "TRANSLATION.json"));
+  for (const dir of ["docs", "tools", "web/app/src/lib/docs/pages", "web/app/src/lib/__tests__", "web/packages/table/src"]) {
+    mkdirSync(join(root, dir), { recursive: true });
+  }
+  const gate = translationGate(root);
+  gate.start("first");
+  for (const path of ["docs/internal.md", "tools/internal.ts", "web/app/src/lib/labels.test.ts", "web/app/src/lib/__tests__/fixture.ts"]) {
+    writeFileSync(join(root, path), "ラダー");
+  }
+  assert.equal(await gate.stop("first"), undefined, "internal files and tests are excluded");
+  gate.start("first");
+  writeFileSync(join(root, "web/app/src/lib/docs/pages/terms.ja.svelte"), "<p>順位表</p>");
+  const legal = await gate.stop("first");
+  assert.match(legal, /terms\.ja\.svelte/);
+  gate.start("second");
+  writeFileSync(join(root, "web/packages/table/src/text.ts"), 'const label = "ラダー";');
+  const ui = await gate.stop("second");
+  assert.match(ui, /web\/packages\/table\/src\/text\.ts/);
 });

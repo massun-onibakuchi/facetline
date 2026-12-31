@@ -1,12 +1,16 @@
 {
   "version": 1,
   "locale": "ja",
+  "scope": {
+    "description": "User-facing interface and published documentation, including legal terms. Internal code, comments, tests and developer documentation are not subject to these guidelines.",
+    "source_roots": ["web/app/src/", "web/packages/table/src/", "web/packages/viewer/src/"]
+  },
   "principles": [
     "Review translations in context against the source language and surrounding UI. Preserve meaning and product terminology; prefer natural Japanese over literal translation.",
     "Do not translate proper names or established English labels merely for consistency with Japanese prose.",
     "Preserve identifiers, API paths, protocol values and other technical names exactly.",
     "Keep equivalent English and Japanese copy aligned in meaning without forcing word-for-word translations.",
-    "Inspect labels, accessible names, metadata, messages and documentation affected by the change.",
+    "Inspect user-facing labels, accessible names, metadata, messages and published documentation affected by the change. Ignore comments, internal strings and other text not shown to users.",
     "Treat pattern matches as review candidates, not automatic errors. Examples, quotations and technical contexts may be valid. Do not change unrelated work.",
     "Pattern matching cannot find every awkward translation; apply this guidance during ordinary translation work as well."
   ],
