@@ -59,13 +59,13 @@ export const docs: Doc[] = [
   {
     slug: "terms",
     title: { en: "Terms of use", ja: "利用規約" },
-    summary: { en: "Draft terms of an unofficial fan project, version 2027-01.1.", ja: "非公式のファンプロジェクトの規約（草案）。版 2027-01.1。" },
+    summary: { en: "Terms of use for this unofficial fan project, version 2027-01.1.", ja: "非公式のファンプロジェクトの利用規約（版 2027-01.1）。" },
     load: { en: () => import("./pages/terms.en.svelte"), ja: () => import("./pages/terms.ja.svelte") },
   },
   {
     slug: "privacy",
     title: { en: "Privacy notice", ja: "プライバシー" },
-    summary: { en: "Draft privacy notice, version 2027-01.1: how we use and share information.", ja: "プライバシーの案内（草案、版 2027-01.1）。情報の利用目的と公開範囲。" },
+    summary: { en: "Privacy notice, version 2027-01.1: how we use and share information.", ja: "プライバシーの案内（版 2027-01.1）。情報の利用目的と公開範囲。" },
     load: { en: () => import("./pages/privacy.en.svelte"), ja: () => import("./pages/privacy.ja.svelte") },
   },
 ];

@@ -62,7 +62,7 @@ services:
     <<: *facetline
     # House bots have an entrance of their own, which refuses other tokens, as the public one refuses theirs.
     command: [arena, --listen, ':7000', --live-listen, ':7001', --house-listen, ':7002', --proxied, --journal, /var/lib/facetline/journal,
-      --public-url, 'https://${FACETLINE_DOMAIN}', --data-url, 'https://data.${FACETLINE_DOMAIN}']
+      --public-url, 'https://${FACETLINE_DOMAIN}', --data-url, '${DATA_URL:?set the public object origin}']
     environment:
       DATABASE_URL: postgres://facetline_arena:${ARENA_DB_PASSWORD}@postgres:5432/facetline
     depends_on:
@@ -80,7 +80,7 @@ services:
     # Listens only on the address it has in the api network, which it shares with the tunnel alone.
     # The client address in Cloudflare's headers is trusted for that reason.
     command: [web, --listen, 'web-public:8080', --proxied, --arena-live-url, 'http://arena:7001', --region, ap-northeast-1,
-      --public-url, 'https://${FACETLINE_DOMAIN}', --data-url, 'https://data.${FACETLINE_DOMAIN}']
+      --public-url, 'https://${FACETLINE_DOMAIN}', --data-url, '${DATA_URL:?set the public object origin}']
     environment:
       DATABASE_URL: postgres://facetline_web:${WEB_DB_PASSWORD}@postgres:5432/facetline
       # Staff requests must carry a token of this Cloudflare Access application.
@@ -112,7 +112,7 @@ services:
   jobs:
     <<: *facetline
     # Rating runs use this many cores, which also bounds what they ask of PostgreSQL.
-    command: [jobs, --workers, '2', --data-url, 'https://data.${FACETLINE_DOMAIN}']
+    command: [jobs, --workers, '2', --data-url, '${DATA_URL:?set the public object origin}']
     environment:
       DATABASE_URL: postgres://facetline_jobs:${JOBS_DB_PASSWORD}@postgres:5432/facetline
       WEBHOOK_PRIVATE_KEY: ${WEBHOOK_PRIVATE_KEY}

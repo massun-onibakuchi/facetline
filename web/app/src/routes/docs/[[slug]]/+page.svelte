@@ -35,5 +35,4 @@
 	.article :global(.table td), .article :global(.table th) { vertical-align: top }
 	.article :global(.table td) { height: auto; padding-block: 10px }
 	.article :global(.note) { background: var(--color-surface); border: 1px solid var(--color-divider); border-left: 3px solid var(--color-primary); border-radius: var(--radius-md); padding: 12px 16px; color: var(--color-secondary) }
-	.article :global(.draft) { background: var(--color-surface); border: 1px solid var(--color-outline); border-radius: var(--radius-md); padding: 12px 16px }
 </style>

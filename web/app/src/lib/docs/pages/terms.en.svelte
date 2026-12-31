@@ -7,9 +7,7 @@
 	let {}: { facts?: Facts } = $props();
 </script>
 
-<div class="draft" role="note">
-	<p><strong>Version 2027-01.1 · Draft.</strong> {BRAND} is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner. This text is a draft: it says in plain words how the service works and what is expected of you, but it is not an official legal text.</p>
-</div>
+<p>{BRAND} is an unofficial fan project. It is not made, endorsed or sponsored by the makers or the owner of Splendor, which is a trademark of its owner.</p>
 
 <Section id="use" title="1. Using {BRAND}">
 	<p>

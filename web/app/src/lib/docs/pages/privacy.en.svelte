@@ -7,9 +7,7 @@
 	let {}: { facts?: Facts } = $props();
 </script>
 
-<div class="draft" role="note">
-	<p><strong>Version 2027-01.1 · Draft.</strong> {BRAND} is an unofficial fan project.</p>
-</div>
+<p>{BRAND} is an unofficial fan project.</p>
 
 <Section id="use" title="How we use information">
 	<p>We use your public GitHub profile to sign you in and identify who runs each bot. We use account, game and connection information, including IP addresses, to run the arena, investigate abuse and resolve incidents.</p>
