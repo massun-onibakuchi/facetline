@@ -22,9 +22,9 @@
 		<table class="table">
 			<thead><tr><th>ファイル</th><th>内容</th><th>API</th></tr></thead>
 			<tbody>
-				<tr><td>記録 <code>facetline-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナ側の事実（部門、席と bot、時刻、レートの増減、代打ちの方策、無効の印）が、記録を包みます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
-				<tr><td>再生束 <code>facetline-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
-				<tr><td>レポート <code>facetline-reports-v1</code></td><td>bot が手に添えた分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も出さなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
+				<tr><td>記録 <code>facetline-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナ側の情報（部門、席と bot、時刻、レートの増減、代打ちの方策、無効の印）が記録に付与されます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
+				<tr><td>リプレイバンドル <code>facetline-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
+				<tr><td>レポート <code>facetline-reports-v1</code></td><td>bot が手に添えた分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も提出しなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
 				<tr><td>カタログ</td><td>ルールセットのカードと貴族です。SHA-256 のダイジェストのもとで不変で、ダイジェストは各ルールセットに書かれています。</td><td><code>ruleset.catalog</code> のリンク</td></tr>
 				<tr><td>日次アーカイブ</td><td>部門ごと、1 日分の記録と事実です。ダイジェストと大きさが付きます。</td><td><code>GET /v1/archives</code></td></tr>
 			</tbody>
@@ -32,14 +32,14 @@
 	</div>
 	<p>終局したランク戦は、参加者の名前つきで公開されます。練習対局は本人だけに見え、30 日後に削除され、オーナーのセッションか個人 API トークンで <code>/v1/me/games/{"{id}"}</code> から参照します。進行中のランク戦では、誰が座っているかは決して分かりません。</p>
 	<p>
-		<code>facetline replay</code> は、エンジンで記録を検証して結果を表示します。ファイル、アドレス、標準入力を表す <code>-</code> のどれかを受け取ります。<code>-bundle</code> を付けると、代わりに再生束を書き出します。<code>-seat 0</code> を付けると、最初の席が受け取ったメッセージを順に書き出すので、終わった対局を、指しているときと同じ形で bot に入力できます。
+		<code>facetline replay</code> は、エンジンで記録を検証して結果を表示します。ファイル、アドレス、標準入力を表す <code>-</code> のどれかを受け取ります。<code>-bundle</code> を付けると、代わりにリプレイバンドルを書き出します。<code>-seat 0</code> を付けると、最初の席が受け取ったメッセージを順に書き出すので、終わった対局を、指しているときと同じ形で bot に入力できます。
 	</p>
 	<Code code={fetchRecord} what="リプレイのコマンド" />
 </Section>
 
 <Section id="api" title="公開 API">
 	<p>
-		Web アプリが表示するものはすべてこの API から来ていて、アカウントは要りません。<code>/v1</code> 以下の JSON の API で、答えはすべて CDN で共有され、<code>ETag</code> と <code>Cache-Control</code> が付き、ブラウザからはどのオリジンからでも読めます。
+		Web アプリが表示するものはすべてこの API から来ていて、アカウントは要りません。<code>/v1</code> 以下の JSON の API で、レスポンスはすべて CDN でキャッシュされ、<code>ETag</code> と <code>Cache-Control</code> が付き、ブラウザからはどのオリジンからでも読めます。
 	</p>
 	<ul>
 		<li>席は 0 から数えます。時刻は UTC の RFC 3339 です。レートは部門ごとの 1 つの尺度の上の点数で、部門をまたいでは比べられません。</li>
@@ -51,7 +51,7 @@
 	</ul>
 	<div class="scroll">
 		<table class="table">
-			<thead><tr><th>読むもの</th><th>パス</th></tr></thead>
+			<thead><tr><th>取得対象</th><th>パス</th></tr></thead>
 			<tbody>
 				<tr><td>稼働状況、待機数とライブの数</td><td><code>/v1/status</code></td></tr>
 				<tr><td>部門：ルールセット、時間設定、基準方策、現在の計算</td><td><code>/v1/ladders</code></td></tr>
@@ -74,7 +74,7 @@
 
 <Section id="openapi" title="OpenAPI の定義">
 	<p>
-		契約はファイルです。サーバーの答えはこれに照らして試験され、Web アプリの型もこれから生成しています。
+		API とプロトコルの定義は次のファイルで管理されています。サーバーのレスポンスはこれに照らしてテストされ、Web アプリの型もこれから生成しています。
 	</p>
 	<ul>
 		<li><a class="link" href="/contracts/openapi.yaml" rel="external">openapi.yaml</a>：HTTP API の全操作（公開、管理、運営）。</li>
@@ -86,10 +86,10 @@
 
 <Section id="management" title="スクリプトから bot を管理する">
 	<p>
-		<code>/v1/me</code> の管理 API は、<a class="link" href="/me">マイ bot</a> のページと同じことができます。ブラウザのセッションのほかに、<a class="link" href="/me/tokens">API トークン</a>のページで作る<strong>個人 API トークン</strong>（読み取り、または読み取りと書き込み）でも使えます。bot の接続トークンとは別のもので、接続トークンは bot プロトコル以外には何も開きません。bot の引退、アカウントの削除、トークンの管理にはサインインが必要で、トークンではできません。
+		<code>/v1/me</code> の管理 API は、<a class="link" href="/me">マイ bot</a> のページと同じことができます。ブラウザのセッションのほかに、<a class="link" href="/me/tokens">API トークン</a>のページで作る<strong>個人 API トークン</strong>（読み取り、または読み取りと書き込み）でも使えます。bot の接続トークンとは別のもので、接続トークンは bot プロトコル以外には使えません。bot の引退、アカウントの削除、トークンの管理にはサインインが必要で、トークンではできません。
 	</p>
 	<Code code={personal} what="個人トークンでのリクエスト" />
 	<p>
-		通知は、確かめられる署名を付けて Webhook に送ることもできます。<a class="link" href="/me/webhooks">Webhook</a>を参照してください。
+		通知は検証可能な署名付きで Webhook に送ることもできます。<a class="link" href="/me/webhooks">Webhook</a>を参照してください。
 	</p>
 </Section>

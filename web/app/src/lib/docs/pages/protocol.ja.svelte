@@ -46,7 +46,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 </Section>
 
 <Section id="messages" title="メッセージ">
-	<p>このページの例はすべて、サーバーの試験の基準である契約 <code>bot-protocol.schema.yaml</code> からそのまま取っています。席は 0 から数えます。トークンの配列は、白、青、緑、赤、黒、金の順です。</p>
+	<p>このページの例はすべて、サーバーのテスト基準であるスキーマ <code>bot-protocol.schema.yaml</code> からそのまま取っています。席は 0 から数えます。トークンの配列は、白、青、緑、赤、黒、金の順です。</p>
 
 	<Section id="hello" level={3} title="hello">
 		<p>
@@ -132,7 +132,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 		手は、卓の上の動作ではなく、行き着く局面を表します。take は、返さなければならないトークンを含めた、席のトークンの正味の変化なので、取り方と返し方が違っても同じ持ち数に行き着くものは 1 つの手です。支払い、返すトークン、貴族は、サーバーが代わりに選ぶことはありません。ルールが選択を与えるところでは bot が選び、与えないところではサーバーは尋ねません。合法手が 1 つの判断はすぐに適用され、<code>events</code> に <code>auto: true</code> で現れます。合法な主な行動がない手番はパスです。
 	</p>
 	<p>
-		主な手には、その手番の cleanup を含められます。<code>discard</code> と <code>noble</code> を、それぞれ主な行動のあとに求められる場合に限って付けます。何を返せるか、どの貴族が対象かは、途中で公開されるカードに左右されないので、そのような手は全体としてまとめて検査され、cleanup の判断は開きません。サーバーが受け付けるのは、一覧にある手、一覧にある主な手とその後に合法な cleanup を合わせたもの、それだけです。契約にある手を 1 行に 1 つ示します。
+		主な手には、その手番の cleanup を含められます。<code>discard</code> と <code>noble</code> を、それぞれ主な行動のあとに求められる場合に限って付けます。何を返せるか、どの貴族が対象かは、途中で公開されるカードに左右されないので、そのような手は全体としてまとめて検査され、cleanup の判断は開きません。サーバーが受け付けるのは、一覧にある手、一覧にある主な手とその後に合法な cleanup を合わせたもの、それだけです。スキーマにある手の例を 1 行に 1 つ示します。
 	</p>
 	<Code code={moves} what="手の例" json />
 	<ul>
@@ -174,7 +174,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 		<code>request</code>、<code>update</code>、<code>ack</code>、<code>act</code> には、固定長のバイナリ形式もあり、バイナリフレームで送ります。対局ごとに <code>ready.wire</code> で選びます。サーバーは <code>act</code> をどちらの形式でもいつでも受け付けます。1 つのフレームには 1 つ以上のメッセージを続けて入れられ、各メッセージは 16 バイトのヘッダーで始まります。<code>length</code> はヘッダーと本体を合わせた長さで、8 の倍数です。そのため、読み手はすべてのメッセージ種別を知らなくてもフレームをたどれます。
 	</p>
 	<p>
-		整数はリトルエンディアンで、各フィールドは自分の大きさの倍数の位置にあり、各構造体は最も幅の広いフィールドの倍数の大きさです。つまり、C の構造体、Rust の <code>repr(C)</code>、アラインされた NumPy の dtype と同じ自然な配置で、request をまとめて、解析せずに 1 つの構造化配列として読めます。手は 16 バイトの 1 つの並びで、符号なしのバイトとして比べた順に並び、<code>legal</code> は両方の形式でその順です。Python のパッケージには dtype が <code>facetline.layout</code> としてあります。
+		整数はリトルエンディアンで、各フィールドは自身のサイズの倍数にアラインされ、各構造体のサイズは最大のフィールドの倍数になります。つまり、C の構造体、Rust の <code>repr(C)</code>、アラインされた NumPy の dtype と同じ自然な配置で、request をまとめて、解析せずに 1 つの構造化配列として読めます。手は 16 バイトの 1 つの並びで、符号なしのバイトとして比べた順に並び、<code>legal</code> は両方の形式でその順です。Python のパッケージには dtype が <code>facetline.layout</code> としてあります。
 	</p>
 	<ul>
 		<li><code>request</code>：ヘッダー、<code>Position</code>、<code>events</code> 個の <code>Event</code>、<code>legal</code> 個の <code>Move</code>。</li>
@@ -188,16 +188,16 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 
 <Section id="lines" title="行形式の通信">
 	<p>
-		WebSocket を話したくないプログラムのために、同じ JSON メッセージを、標準入力と標準出力に 1 行に 1 つずつ流す方法があります。<code>facetline connect -- &lt;プログラム&gt;</code> が接続とトークンを持ち、プログラムを起動して、アリーナのメッセージを 1 行ずつ渡し、プログラムが書いた行をアリーナに送ります。<code>facetline local</code> は、そのようなプログラムどうしを対戦させます。対局はプログラムのほうから依頼します。環境変数 <code>FACETLINE_LINES=1</code> が、この方法で起動されたことを伝えます。
+		WebSocket を扱わないプログラムのために、同じ JSON メッセージを、標準入力と標準出力に 1 行に 1 つずつ流す方法があります。<code>facetline connect -- &lt;プログラム&gt;</code> が接続とトークンを持ち、プログラムを起動して、アリーナのメッセージを 1 行ずつ渡し、プログラムが書いた行をアリーナに送ります。<code>facetline local</code> は、そのようなプログラムどうしを対戦させます。対局はプログラムのほうから依頼します。環境変数 <code>FACETLINE_LINES=1</code> が、この方法で起動されたことを伝えます。
 	</p>
 	<p>メッセージには、どちらの方法で届いたかを示すものはありません。バイナリ形式はここでは使えません。<code>"wire": "binary"</code> を求めるプログラムは、<code>facetline connect</code> が断ります。やり取りの一部を、行にして示します（<code>&lt;</code> は標準入力から読む行、<code>&gt;</code> は標準出力へ書く行）。</p>
 	<Code code={exchange} what="行形式でのやり取り" json />
-	<p>標準エラー出力はあなたのものです。<code>facetline connect</code> と <code>facetline local</code> は、それを自分の標準エラー出力へ流します。</p>
+	<p>標準エラー出力は自由に利用できます。<code>facetline connect</code> と <code>facetline local</code> は、それを自分の標準エラー出力へ流します。</p>
 </Section>
 
 <Section id="limits" title="上限値と接続を閉じるコード">
 	<p>
-		<code>hello.limits</code> が、その接続で有効な値を伝えます。<code>concurrent_games</code>、<code>message_bytes</code>、<code>messages_per_second</code>（対局ごと）、<code>ready_check_ms</code>、<code>disconnect_grace_ms</code>、<code>violations</code>、<code>report_bytes</code>、<code>report_game_bytes</code>、<code>ranked_games_per_day</code> です。現在は、ready_check への応答は {facts.sec("ready_check_ms")} 以内、1 局に拒否された手が {facts.num("violations")} 回で席は脱落し、1 つの bot が 24 時間に始められるランク戦は {facts.num("ranked_per_day")} 局です。大きさの上限を超えるメッセージや、頻度の上限を超える送信は、接続を閉じさせます。<code>request</code> への返答は頻度に数えないので、どれだけ速く指してもかまいません。
+		<code>hello.limits</code> が、その接続で有効な値を伝えます。<code>concurrent_games</code>、<code>message_bytes</code>、<code>messages_per_second</code>（対局ごと）、<code>ready_check_ms</code>、<code>disconnect_grace_ms</code>、<code>violations</code>、<code>report_bytes</code>、<code>report_game_bytes</code>、<code>ranked_games_per_day</code> です。現在は、ready_check への応答は {facts.sec("ready_check_ms")} 以内、1 局に拒否された手が {facts.num("violations")} 回で席は脱落し、1 つの bot が 24 時間に始められるランク戦は {facts.num("ranked_per_day")} 局です。大きさの上限を超えるメッセージや、頻度の上限を超える送信を行うと、接続が閉じられます。<code>request</code> への返答は頻度に数えないので、どれだけ速く指してもかまいません。
 	</p>
 	<table class="table">
 		<thead><tr><th>コード</th><th>意味</th></tr></thead>
@@ -213,6 +213,6 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 		アカウントが期間つきでランク戦を停止されている bot は、状態が <code>suspended</code> のまま接続を保ち、練習対局を遊べます。
 	</p>
 	<p class="note">
-		互換性：未知のフィールドを無視する受信側が耐えられる追加は、v1 のままです。それ以外は新しいパス <code>/v2/bot</code> として、古いものと並べて少なくとも 90 日間提供されます。
+		互換性：未知のフィールドを無視できる受信側と互換性のある追加は、v1 のまま行います。それ以外は新しいパス <code>/v2/bot</code> として、古いものと並べて少なくとも 90 日間提供されます。
 	</p>
 </Section>
