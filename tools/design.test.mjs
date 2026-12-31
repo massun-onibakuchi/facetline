@@ -15,6 +15,11 @@ test("Google lint reports broken component references", () => {
   assert.match(checkDesign(broken, []).join("\n"), /broken-ref/);
 });
 
+test("a renamed token is reported where the prose still uses it", () => {
+  const stale = `${source}\nUse {colors.primary} and {colors.renamed}.\n`;
+  assert.deepEqual(checkDesign(stale, []), ["DESIGN.md unknown {colors.renamed}"]);
+});
+
 test("the Vite token set covers nested colors, fonts, radii and spacing", () => {
   const css = designCSS(source);
   for (const key of ["color-gem-red", "font-body", "radius-md", "space-lg"]) {

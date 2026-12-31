@@ -307,7 +307,7 @@ tags: [prd, product]
 ### 11.2 盤面
 
 - **[BOARD-1]** ライブと再生は同じ 3D 卓を使う。盤面の契約は [Physical table](DESIGN.md#physical-table) に従う。
-- **[BOARD-2]** 席、時計、グラフ、再生操作は [Physical table](DESIGN.md#physical-table) に従う。
+- **[BOARD-2]** 席、時計、グラフ、再生操作は [Match viewer](DESIGN.md#match-viewer) に従う。
 - **[BOARD-3]** 手の演出の終点を手の後の観測に一致させる。演出は [Motion & Micro-interaction](DESIGN.md#motion--micro-interaction) に従う。
 - **[BOARD-4]** WebGL が使えなくても同じ局面と視点を観戦・再生できること。
 - **[BOARD-5]** 盤面の読み込みは [ARCHITECTURE.md](ARCHITECTURE.md)、サイズ予算は [ENV-4] に従う。
