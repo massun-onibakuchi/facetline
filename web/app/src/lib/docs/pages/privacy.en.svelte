@@ -8,7 +8,7 @@
 </script>
 
 <div class="draft" role="note">
-	<p><strong>Version 2027-01.1 · Draft.</strong> {BRAND} is an unofficial fan project. We will name the operator here before launch.</p>
+	<p><strong>Version 2027-01.1 · Draft.</strong> {BRAND} is an unofficial fan project.</p>
 </div>
 
 <Section id="use" title="How we use information">

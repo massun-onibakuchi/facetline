@@ -8,7 +8,7 @@
 </script>
 
 <div class="draft" role="note">
-	<p><strong>版 2027-01.1 ・ 草案。</strong> {BRAND} は非公式のファンプロジェクトです。正式公開までに運営者の名称をここに記載します。</p>
+	<p><strong>版 2027-01.1 ・ 草案。</strong> {BRAND} は非公式のファンプロジェクトです。</p>
 </div>
 
 <Section id="use" title="情報の利用目的">
