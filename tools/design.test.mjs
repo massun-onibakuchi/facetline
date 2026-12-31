@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -27,10 +28,12 @@ for (const host of ["omp", "pi"]) {
   test(`${host} injects only on the first failure per session, including after reload`, async t => {
     const root = mkdtempSync(join(tmpdir(), "facetline-design-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
+    execFileSync("git", ["init", "-q"], { cwd: root });
     mkdirSync(join(root, "web/app/src"), { recursive: true });
     mkdirSync(join(root, "web/packages"));
     for (const file of ["DESIGN.md", "web/app/design.ts", "web/app/vite.config.ts",
       "tools/check_design.mjs", "tools/design_files.mjs", ".agents/hooks/design.mjs",
+      ".agents/hooks/check-gate.mjs", ".agents/hooks/skill-links.mjs",
       `.${host}/extensions/repo-hooks.ts`]) {
       cpSync(file, join(root, file));
     }
