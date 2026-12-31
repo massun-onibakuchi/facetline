@@ -1,0 +1,72 @@
+# The host is updated separately through SSM, never by this workflow.
+name: staging
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: facetline-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: staging
+    permissions: {contents: read, packages: write}
+    env:
+      FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
+      DATA_URL: ${{ vars.DATA_URL }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      FACETLINE_IMAGE: ghcr.io/${{ github.repository_owner }}/facetline-staging
+      POSTGRES_IMAGE: ghcr.io/${{ github.repository_owner }}/facetline-staging-postgres
+    steps:
+      - name: Check staging targets before publishing
+        env:
+          HAS_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          test "$FACETLINE_DOMAIN" = staging.facetline.dev
+          test "$DATA_URL" = https://staging-data.facetline.dev
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test "$HAS_TOKEN" = true || { echo 'Missing STAGING_CLOUDFLARE_API_TOKEN'; exit 1; }
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: jdx/mise-action@v5
+        with: {install_args: node pnpm}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @facetline/app build
+      - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --dry-run
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/facetline/Dockerfile
+          platforms: linux/amd64
+          build-args: VERSION=staging-${{ github.sha }}
+          tags: ${{ env.FACETLINE_IMAGE }}:${{ github.sha }}
+          push: true
+      - uses: docker/build-push-action@v6
+        with:
+          context: deploy/postgres
+          platforms: linux/amd64
+          tags: ${{ env.POSTGRES_IMAGE }}:19-${{ github.sha }}
+          push: true
+      - name: Record the matching host images
+        run: |
+          {
+            echo '```dotenv'
+            echo "FACETLINE_IMAGE=$FACETLINE_IMAGE"
+            echo "FACETLINE_VERSION=$GITHUB_SHA"
+            echo "POSTGRES_IMAGE=$POSTGRES_IMAGE"
+            echo "POSTGRES_VERSION=19-$GITHUB_SHA"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --tag "staging-${GITHUB_SHA:0:12}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
