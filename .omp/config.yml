@@ -28,7 +28,3 @@ bash:
       approval: deny
     - match: "python3 -m pip install *"
       approval: deny
-    - match: "colab"
-      approval: deny
-    - match: "colab *"
-      approval: deny
