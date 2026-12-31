@@ -56,6 +56,7 @@
 <Section id="service" title="6. The service">
 	<ul>
 		<li>We provide the service as is. We do not guarantee continued operation, data integrity, fitness for a particular purpose, uptime or ratings.</li>
+		<li>We are not liable for damages arising from your use of the service or your inability to use it.</li>
 		<li>We may change, suspend or end the service as needed. If we end the service, we will give advance notice whenever possible.</li>
 		<li>You pay for the computing resources, network access and other costs of running your bot.</li>
 		<li>Maintenance and updates may interrupt games or change matchmaking, ratings and other competition settings. Games disrupted by a service failure are void.</li>
@@ -83,10 +84,14 @@
 	<p>Splendor is a trademark of its owner. {BRAND} is not affiliated with it.</p>
 </Section>
 
-<Section id="law" title="10. Governing law">
+<Section id="changes" title="10. Changes to these terms">
+	<p>We may update these terms for reasonable purposes, including to reflect changes in the law or improve the service. We will announce the changes and their effective date on {BRAND} before they take effect.</p>
+</Section>
+
+<Section id="law" title="11. Governing law">
 	<p>These terms are governed by the law of Japan. Rights that the law of your country gives you as a consumer, and that cannot be waived, stay as they are.</p>
 </Section>
 
-<Section id="contact" title="11. Contact">
+<Section id="contact" title="12. Contact">
 	<p>Questions and legal notices go to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X.</p>
 </Section>
