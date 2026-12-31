@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -18,7 +18,7 @@ for (const host of ["omp", "pi"]) {
       mkdirSync(join(root, path, ".."), { recursive: true });
       writeFileSync(join(root, path), "");
     }
-    for (const file of ["tools/design_files.mjs", "tools/check_skill_links.py", ".agents/hooks/check-gate.mjs",
+    for (const file of ["TRANSLATION.json", "tools/design_files.mjs", "tools/check_skill_links.py", ".agents/hooks/check-gate.mjs",
       ".agents/hooks/design.mjs", ".agents/hooks/skill-links.mjs", ".agents/hooks/translation.mjs",
       `.${host}/extensions/repo-hooks.ts`]) cpSync(file, join(root, file));
     writeFileSync(join(root, ".gitignore"), ".dev/\n");
@@ -49,9 +49,11 @@ for (const host of ["omp", "pi"]) {
     } else assert.equal(await stop({ stop_hook_active: true }), undefined);
     const result = await stop(event);
     const message = host === "pi" ? result.entries[0].content : result.reason;
-    assert.match(message, /TRANSLATION\.md/);
+    assert.match(message, /TRANSLATION\.json/);
     assert.match(message, /localization\/labels\.ts/);
     assert.match(message, /ラダー/);
+    assert.match(message, /部門/);
+    assert.match(message, /対戦人数/);
     assert.equal(await stop(event), undefined);
     reload();
     input();
@@ -75,6 +77,7 @@ test("tagline punctuation is flagged only for the landing page", async t => {
   const root = mkdtempSync(join(tmpdir(), "facetline-tagline-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   execFileSync("git", ["init", "-q"], { cwd: root });
+  cpSync("TRANSLATION.json", join(root, "TRANSLATION.json"));
   const dir = join(root, "web/app/src/routes");
   mkdirSync(dir, { recursive: true });
   const file = join(dir, "+page.svelte");
@@ -92,4 +95,22 @@ test("tagline punctuation is flagged only for the landing page", async t => {
   gate.start("second");
   writeFileSync(file, 'intro: "An open arena for Splendor AI."\nintro: "Splendor AI のアリーナ"');
   assert.match(await gate.stop("second"), /tagline punctuation/);
+});
+
+test("new structured terms and suggestions work without changing hook code", async t => {
+  const root = mkdtempSync(join(tmpdir(), "facetline-terms-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  const rules = JSON.parse(readFileSync("TRANSLATION.json", "utf8"));
+  rules.terms.push({ match: "不自然な表現", suggestions: [{ text: "自然な表現", when: "in this context" }] });
+  writeFileSync(join(root, "TRANSLATION.json"), JSON.stringify(rules));
+  const file = join(root, "labels.ts");
+  writeFileSync(file, 'const label = "表示";');
+  const gate = translationGate(root);
+  gate.start("first");
+  writeFileSync(file, 'const label = "不自然な表現";');
+  const message = await gate.stop("first");
+  assert.match(message, /不自然な表現/);
+  assert.match(message, /自然な表現/);
+  assert.match(message, /in this context/);
 });
