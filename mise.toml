@@ -56,6 +56,10 @@ run = ["pnpm run check:design", "node --test tools/design.test.mjs"]
 description = "Check portable skill links and backlinks"
 run = ["uv run --script tools/check_skill_links.py", "uv run --script tools/test_skill_links.py", "node --test tools/skill_links.test.mjs"]
 
+[tasks."check:translation"]
+description = "Test Japanese translation review hooks"
+run = "node --test tools/translation.test.mjs"
+
 [tasks."check:web"]
 description = "Type-check the web app and its packages"
 run = "pnpm -r check"
@@ -74,7 +78,7 @@ run = [
 
 [tasks.check]
 description = "Every static check"
-depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env", "check:go", "check:design", "check:skills", "check:web", "check:sdk"]
+depends = ["check:openapi", "check:access", "check:protocol", "check:wire", "check:db", "check:env", "check:go", "check:design", "check:skills", "check:translation", "check:web", "check:sdk"]
 
 [tasks.build]
 description = "Build the facetline program into bin/"

@@ -19,7 +19,7 @@ for (const host of ["omp", "pi"]) {
       writeFileSync(join(root, path), "");
     }
     for (const file of ["tools/design_files.mjs", "tools/check_skill_links.py",
-      ".agents/hooks/check-gate.mjs", ".agents/hooks/design.mjs", ".agents/hooks/skill-links.mjs",
+      ".agents/hooks/check-gate.mjs", ".agents/hooks/design.mjs", ".agents/hooks/skill-links.mjs", ".agents/hooks/translation.mjs",
       `.${host}/extensions/repo-hooks.ts`]) {
       cpSync(file, join(root, file));
     }
