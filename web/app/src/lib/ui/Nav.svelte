@@ -6,8 +6,8 @@
 	import { words } from "#lib/text.ts";
 
 	const text = words(
-		{ main: "Main", arena: "Arena", standings: "Standings", replays: "Replays", docs: "Docs", signIn: "Sign in", mine: "My bots", guide: "Developer guide", language: "Language", staff: "Staff" },
-		{ main: "メイン", arena: "アリーナ", standings: "順位表", replays: "リプレイ", docs: "ドキュメント", signIn: "サインイン", mine: "マイbot", guide: "参加方法", language: "言語", staff: "運営" },
+		{ main: "Main", arena: "Arena", standings: "Standings", replays: "Replays", docs: "Docs", signIn: "Sign in", mine: "My bots", guide: "Enter a bot", language: "Language", staff: "Staff" },
+		{ main: "メイン", arena: "アリーナ", standings: "順位表", replays: "リプレイ", docs: "ドキュメント", signIn: "サインイン", mine: "マイbot", guide: "bot を参加させる", language: "言語", staff: "運営" },
 	);
 	const path = $derived(page.url.pathname);
 	/** A page belongs to the section a reader comes from: a bot to the standings, a finished game to the replays. */
@@ -48,8 +48,11 @@
 			{#if staff}<a class="button quiet" href="/admin">{text.now.staff}</a>{/if}
 			<a class="button" href="/me" aria-current={path.startsWith("/me") ? "page" : undefined}>{text.now.mine}</a>
 		{:else}
-			<a class={["button", home && "quiet"]} href={signIn(home ? "/me" : path)} rel="external">{text.now.signIn}</a>
-			{#if home}<a class="button guide" href="/docs">{text.now.guide}</a>{/if}
+			{#if home}
+				<a class="button guide" href="/docs">{text.now.guide}</a>
+			{:else}
+				<a class="button" href={signIn(path)} rel="external">{text.now.signIn}</a>
+			{/if}
 		{/if}
 	</div>
 </header>
@@ -66,7 +69,6 @@
 	.button { min-height: 36px }
 	.wide .bar { min-height: var(--space-landing-header); width: 88%; max-width: 1320px; padding: 0 }
 	.guide { min-height: 44px }
-	@media (max-width: 960px) { .guide { display: none } }
 	@media (max-width: 767px) {
 		.wide .bar { width: 100%; padding: 4px var(--gutter) 0 }
 		.bar { flex-wrap: wrap; gap: 0 8px; padding-top: 4px }

@@ -1,4 +1,4 @@
-import { deciding } from "#lib/home/deciding.ts";
+import { homeLadder, homeStandings } from "#lib/home/standings.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ fetch }) => ({ deciding: await deciding(fetch) });
+export const load: PageServerLoad = ({ fetch, url }) => homeStandings(fetch, homeLadder(url.searchParams.get("ladder")));
