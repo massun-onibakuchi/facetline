@@ -39,7 +39,7 @@
 	const strips = $derived(Array.from({ length: seats }, (_, i) => vocab.now.place(i + 1)).join(" / "));
 </script>
 
-<div class="scroll">
+<div class="ranking">
 	<table class="table standings">
 		<caption class="sr">{text.now.list}</caption>
 		<thead>
@@ -47,12 +47,12 @@
 				<th scope="col" class="c-rank">{text.now.rank}</th>
 				<th scope="col" class="c-bot">{text.now.bot}</th>
 				<th scope="col" class="num c-rating">{vocab.now.rating}</th>
-				<th scope="col" class="opt">{vocab.now.range} <Explain label={vocab.now.range}>{vocab.now.rangeHelp}</Explain></th>
-				<th scope="col" class="num opt">{vocab.now.rankRange}</th>
-				<th scope="col" class="num opt">{text.now.games}</th>
-				<th scope="col" class="opt">{text.now.placement} ({strips})</th>
-				<th scope="col" class="num opt">{vocab.now.dropout}</th>
-				<th scope="col" class="opt">{text.now.last}</th>
+				<th scope="col" class="estimate">{vocab.now.range} <Explain label={vocab.now.range}>{vocab.now.rangeHelp}</Explain></th>
+				<th scope="col" class="num estimate">{vocab.now.rankRange}</th>
+				<th scope="col" class="num games">{text.now.games}</th>
+				<th scope="col" class="placement">{text.now.placement} ({strips})</th>
+				<th scope="col" class="num extra">{vocab.now.dropout}</th>
+				<th scope="col" class="extra">{text.now.last}</th>
 				<th scope="col" class="c-open"></th>
 			</tr>
 		</thead>
@@ -62,12 +62,12 @@
 					<td class="c-rank num"><strong>{row.official.rank}</strong></td>
 					<td class="c-bot"><BotName bot={row.bot} /></td>
 					<td class="c-rating num"><strong class="rating">{integer(lang, row.official.rating)}</strong></td>
-					<td class="opt"><RangeMark rating={row.official.rating} low={row.official.low} high={row.official.high} {domain} /></td>
-					<td class="num opt">{row.official.rank_low} – {row.official.rank_high}</td>
-					<td class="num opt">{integer(lang, row.games)}</td>
-					<td class="opt"><PlacementStrip credits={row.placement_credits} label={text.now.placement} /></td>
-					<td class="num opt">{percent(lang, row.eliminations, row.games)}</td>
-					<td class="opt secondary">{#if row.last_played_at}<When at={row.last_played_at} as="date" />{:else}{text.now.never}{/if}</td>
+					<td class="estimate"><RangeMark rating={row.official.rating} low={row.official.low} high={row.official.high} {domain} /></td>
+					<td class="num estimate">{row.official.rank_low} – {row.official.rank_high}</td>
+					<td class="num games">{integer(lang, row.games)}</td>
+					<td class="placement"><PlacementStrip credits={row.placement_credits} label={text.now.placement} /></td>
+					<td class="num extra">{percent(lang, row.eliminations, row.games)}</td>
+					<td class="extra secondary">{#if row.last_played_at}<When at={row.last_played_at} as="date" />{:else}{text.now.never}{/if}</td>
 					<td class="c-open">
 						<button type="button" class="chevron" aria-expanded={open.includes(row.bot.id)} aria-controls="detail-{row.bot.id}" aria-label={text.now.details(row.bot.name)} onclick={() => toggle(row.bot.id)}>
 							<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -79,12 +79,12 @@
 						<td colspan="10">
 							<div class="panelrow">
 								<dl class="facts">
-									<div><dt>{vocab.now.range}</dt><dd><RangeMark rating={row.official.rating} low={row.official.low} high={row.official.high} {domain} /></dd></div>
-									<div><dt>{vocab.now.rankRange}</dt><dd class="num">{row.official.rank_low} – {row.official.rank_high}</dd></div>
-									<div><dt>{text.now.games}</dt><dd class="num">{integer(lang, row.games)}</dd></div>
-									<div><dt>{text.now.placement} ({strips})</dt><dd><PlacementStrip credits={row.placement_credits} label={text.now.placement} /></dd></div>
-									<div><dt>{vocab.now.dropout}</dt><dd class="num">{percent(lang, row.eliminations, row.games)} · {text.now.of(row.eliminations, row.games)}</dd></div>
-									<div><dt>{text.now.last}</dt><dd>{#if row.last_played_at}<When at={row.last_played_at} as="date" />{:else}{text.now.never}{/if}</dd></div>
+									<div class="estimate"><dt>{vocab.now.range}</dt><dd><RangeMark rating={row.official.rating} low={row.official.low} high={row.official.high} {domain} /></dd></div>
+									<div class="estimate"><dt>{vocab.now.rankRange}</dt><dd class="num">{row.official.rank_low} – {row.official.rank_high}</dd></div>
+									<div class="games"><dt>{text.now.games}</dt><dd class="num">{integer(lang, row.games)}</dd></div>
+									<div class="placement"><dt>{text.now.placement} ({strips})</dt><dd><PlacementStrip credits={row.placement_credits} label={text.now.placement} /></dd></div>
+									<div class="extra"><dt>{vocab.now.dropout}</dt><dd class="num">{percent(lang, row.eliminations, row.games)} · {text.now.of(row.eliminations, row.games)}</dd></div>
+									<div class="extra"><dt>{text.now.last}</dt><dd>{#if row.last_played_at}<When at={row.last_played_at} as="date" />{:else}{text.now.never}{/if}</dd></div>
 								</dl>
 								<div class="split">
 									<h3>{text.now.split}</h3>
@@ -115,14 +115,20 @@
 </div>
 
 <style>
-	.standings { min-width: 980px }
-	th.c-rank, td.c-rank { width: 56px; padding-left: 4px }
+	.ranking { container-type: inline-size }
+	td.c-bot { max-width: 0 }
+	th.c-rank, td.c-rank { width: 64px; padding-left: 4px }
 	td.c-rank strong { font-size: 18px }
-	.c-bot { min-width: 220px; max-width: 300px }
-	.c-rating { width: 110px }
+	.c-bot :global(.owner) { max-width: 100% }
+	.c-rating { width: 124px }
 	.rating { font: var(--font-rating); font-size: 22px }
-	th.opt { white-space: nowrap }
-	.c-open { width: 52px; text-align: center; padding: 0 }
+	th.estimate { width: 276px }
+	th.estimate.num { width: 132px }
+	th.games { width: 96px }
+	th.placement { width: 288px; white-space: normal }
+	th.extra { width: 136px }
+	th.extra.num { width: 96px }
+	th.c-open, td.c-open { width: 48px; text-align: center; padding: 0 }
 	.chevron { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--color-secondary); border-radius: var(--radius-md) }
 	.chevron:hover { color: var(--color-text); background: var(--color-raised) }
 	.chevron[aria-expanded="true"] svg { transform: rotate(180deg) }
@@ -137,26 +143,40 @@
 	.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; grid-column: 1 / -1 }
 	.button[aria-disabled="true"] { opacity: .5; cursor: default }
 
-	/* A narrow screen keeps rank, bot and rating; the rest is in the details. */
-	@media (max-width: 1199px) {
-		.standings { min-width: 1040px }
-		th.c-rank, td.c-rank { position: sticky; left: 0; z-index: 1; background: var(--color-background) }
-		th.c-bot, td.c-bot { position: sticky; left: 56px; z-index: 1; background: var(--color-background) }
-		tr.row:hover td.c-rank, tr.row:hover td.c-bot { background: var(--color-hover) }
-		tr.row:target td.c-rank, tr.row:target td.c-bot { background: var(--color-selected) }
-	}
-	@media (max-width: 767px) {
-		.standings { min-width: 0 }
-		.opt { display: none }
-		.c-bot { min-width: 0; max-width: none }
-		th.c-bot, td.c-bot { position: static }
-		th.c-rank, td.c-rank { position: static; width: 40px }
-		.panelrow { grid-template-columns: minmax(0, 1fr) }
+	/* Move secondary columns into the expanded row as the table gets narrower. */
+	@container (width < 1440px) {
+		tr > .extra, .facts > div { display: none }
 		.facts { display: grid; gap: 10px }
-		.facts div { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 8px; align-items: center }
+		.facts > div { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 8px; align-items: center }
+		.facts > .extra { display: grid }
 		.facts dt { font: var(--font-caption); color: var(--color-muted) }
 		.facts dd { font: var(--font-data); min-width: 0 }
+	}
+	@container (width < 1200px) {
+		tr > .placement { display: none }
+		.facts > .placement { display: grid }
+	}
+	@container (width < 944px) {
+		tr > .estimate { display: none }
+		.facts > .estimate { display: grid }
+		.panelrow { grid-template-columns: minmax(0, 1fr) }
+	}
+	@container (width < 544px) {
+		tr > .games { display: none }
+		.facts > .games { display: grid }
+		.standings :is(th, td):not(.c-open) { padding-inline: 4px }
+		th.c-rank, td.c-rank { width: 44px }
+		.standings th.c-bot { width: 100%; white-space: normal }
+		.c-rating { width: 96px }
+		.panelrow { padding: 12px }
+		.facts :global(.mark) { display: flex; flex-direction: column; align-items: stretch; gap: 6px }
 		.facts :global(.ends) { min-width: 0 }
-		.facts :global(.track) { min-width: 40px }
+		.facts :global(.track) { flex: none; max-width: none }
+		.actions .button { white-space: normal }
+	}
+	@container (width < 400px) {
+		.facts > div { grid-template-columns: minmax(0, 1fr); gap: 4px }
+		.facts dd, .facts :global(.ends) { text-align: left }
+		.c-bot :global(.bot) { gap: 4px }
 	}
 </style>
