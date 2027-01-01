@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -109,8 +110,18 @@ func share(w http.ResponseWriter, r *http.Request, keep time.Duration, value any
 		}
 	}
 	h.Set("Content-Type", "application/json")
-	_, err := w.Write(body)
-	return err
+	h.Set("Vary", "Accept-Encoding")
+	if len(body) < 1024 || !takesGzip(r) {
+		_, err := w.Write(body)
+		return err
+	}
+	h.Set("Content-Encoding", "gzip")
+	h.Set("ETag", "W/"+tag) // the same value, not the same bytes
+	z := gzip.NewWriter(w)
+	if _, err := z.Write(body); err != nil {
+		return err
+	}
+	return z.Close()
 }
 
 // unmarshalNumbers decodes JSON without turning ids into floating-point numbers.

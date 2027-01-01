@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -72,6 +73,17 @@ func (a *Arena) admit(e Entrance, w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Retry-After", "5")
 		http.Error(w, "try again", http.StatusServiceUnavailable)
 		return
+	}
+	if !e.House {
+		// Every connection is logged, so a bot that reconnects in a loop would fill the database.
+		name := strconv.FormatInt(p.id, 10)
+		if a.connects.tooMany(name, now) {
+			a.metrics.refused.WithLabelValues("reconnects").Inc()
+			w.Header().Set("Retry-After", "60")
+			http.Error(w, "this bot connects too often", http.StatusTooManyRequests)
+			return
+		}
+		a.connects.note(name, now)
 	}
 	if reason := a.reserve(ip, e.House); reason != "" {
 		w.Header().Set("Retry-After", "30")
@@ -282,46 +294,52 @@ func (s *session) Closed(at time.Time) {
 	})
 }
 
-// badKeys slows down guessing: it counts invalid tokens per address and minute.
-type badKeys struct {
+// perMinute counts what an address or a bot has done in the last minute.
+type perMinute struct {
+	most  int
 	mu    sync.Mutex
 	tries map[string][]time.Time
 }
 
-const maxBadKeys = 10
+const (
+	maxBadKeys  = 10 // invalid tokens of an address: this slows down guessing
+	maxConnects = 30 // connections of a bot
+)
 
-func newBadKeys() *badKeys { return &badKeys{tries: map[string][]time.Time{}} }
+func newPerMinute(most int) *perMinute {
+	return &perMinute{most: most, tries: map[string][]time.Time{}}
+}
 
-func (k *badKeys) recent(ip string, now time.Time) int {
-	times := k.tries[ip]
+func (k *perMinute) recent(who string, now time.Time) int {
+	times := k.tries[who]
 	for len(times) > 0 && now.Sub(times[0]) > time.Minute {
 		times = times[1:]
 	}
 	if len(times) == 0 {
-		delete(k.tries, ip)
+		delete(k.tries, who)
 	} else {
-		k.tries[ip] = times
+		k.tries[who] = times
 	}
 	return len(times)
 }
 
-func (k *badKeys) tooMany(ip string, now time.Time) bool {
+func (k *perMinute) tooMany(who string, now time.Time) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	return k.recent(ip, now) >= maxBadKeys
+	return k.recent(who, now) >= k.most
 }
 
-func (k *badKeys) note(ip string, now time.Time) {
+func (k *perMinute) note(who string, now time.Time) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.recent(ip, now)
-	k.tries[ip] = append(k.tries[ip], now)
+	k.recent(who, now)
+	k.tries[who] = append(k.tries[who], now)
 }
 
-func (k *badKeys) forget(now time.Time) {
+func (k *perMinute) forget(now time.Time) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	for ip := range k.tries {
-		k.recent(ip, now)
+	for who := range k.tries {
+		k.recent(who, now)
 	}
 }

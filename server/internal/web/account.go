@@ -359,6 +359,15 @@ func enqueue(batch *pgx.Batch, kind, key string) {
 	batch.Queue(`INSERT INTO jobs (kind, key) VALUES ($1, $2) ON CONFLICT (kind, key) DO UPDATE SET requested_at = now()`, kind, key)
 }
 
+// relistSoon has a ladder's standings made again because its owner changed a bot, but not within ten
+// minutes of the last run: a run is work for the whole ladder, and anybody can ask for one this way.
+func relistSoon(batch *pgx.Batch, ladder string) {
+	batch.Queue(`
+		INSERT INTO jobs (kind, key, run_at)
+		SELECT 'official', $1, greatest(now(), max(as_of) + interval '10 minutes') FROM rating_runs WHERE ladder_id = $1
+		ON CONFLICT DO NOTHING`, ladder)
+}
+
 // order asks the arena for something about a bot.
 func order(batch *pgx.Batch, kind string, bot, by int64) {
 	batch.Queue(`INSERT INTO arena_commands (kind, payload, issued_by) VALUES ($1, jsonb_build_object('bot_id', $2::bigint), $3)`, kind, bot, by)
@@ -432,7 +441,7 @@ func (s *Server) updateBot(r *http.Request, q *query, v *visitor) (any, error) {
 				return refuse(http.StatusConflict, "not_active", "Only an active bot can be paused.")
 			}
 			batch.Queue(`UPDATE bots SET status = $2::bot_status WHERE id = $1`, id, next)
-			enqueue(batch, "official", ladder)
+			relistSoon(batch, ladder)
 		}
 		order(batch, "refresh_bot", id, v.id)
 		return tx.SendBatch(ctx, batch).Close()
@@ -478,7 +487,7 @@ func (s *Server) retireBot(r *http.Request, q *query, v *visitor) (any, error) {
 		}
 		batch := &pgx.Batch{}
 		order(batch, "refresh_bot", id, v.id) // a game in progress goes on to its end
-		enqueue(batch, "official", ladder)
+		relistSoon(batch, ladder)
 		return tx.SendBatch(ctx, batch).Close()
 	})
 }
