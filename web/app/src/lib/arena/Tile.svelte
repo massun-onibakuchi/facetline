@@ -35,9 +35,9 @@
 	<span class="top" aria-hidden="true">
 		<span class="state">
 			{#if live}<i class="dot"></i>{:else}<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
-			{live ? text.now.live : text.now.finished}
+			<span class="word">{live ? text.now.live : text.now.finished}</span>
 		</span>
-		<span class="id">{text.now.table} {id}</span>
+		<span class="id"><span class="word">{`${text.now.table} `}</span>{id}</span>
 		<span class="meta caption">{#if live}{text.now.turn(game.turn)}{:else if game.finished_at}<When at={game.finished_at} as="ago" />{/if}</span>
 		<svg class="go" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
 			<circle cx="14" cy="14" r="12.5" />
@@ -86,5 +86,24 @@
 	.delta, .out { flex: none; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--color-background); font: var(--font-data); font-size: 14px }
 	.out { color: var(--color-secondary) }
 	.points { font: var(--font-score); text-align: right; font-size: 22px }
-	@media (max-width: 767px) { .tile { padding: 12px } .id { font-size: 16px } .top { gap: 8px } }
+	/* The container is whatever holds the tile, so its own width decides: first the heading loses its words, then the rows shrink. */
+	@container (max-width: 399px) {
+		.word { display: none }
+		.state { padding-right: 0; border-right: 0 }
+	}
+	@container (max-width: 299px) {
+		.tile { gap: 2px; padding: 8px }
+		.go, .delta { display: none }
+		.top { gap: 4px; min-height: 20px }
+		.id { font-size: 14px }
+		.meta { overflow: hidden; text-overflow: ellipsis; font-size: 13px }
+		.sub { font: var(--font-caption) }
+		.rows { gap: 3px; padding-top: 6px }
+		li { grid-template-columns: 12px minmax(0, 1fr) 22px; column-gap: 4px; min-height: 24px; padding-left: 2px }
+		.rank { font-size: 13px }
+		.track { height: 24px }
+		.who { gap: 4px; padding: 0 6px; font-size: 13px }
+		.out { padding: 0 4px; font-size: 12px }
+		.points { font-size: 17px }
+	}
 </style>

@@ -74,8 +74,10 @@
 	.search .input { padding-left: 40px }
 	@media (max-width: 1199px) { .search { flex-basis: 300px } }
 	@media (max-width: 767px) {
-		.bar { gap: 6px 12px; padding-block: 10px }
-		h1 { flex: 1 0 100% }
+		.bar { justify-content: space-between; gap: 6px 4px }
+		.bar :global(.switch) { gap: 0 }
+		.bar :global(.switch a) { min-width: 38px; padding-inline: 6px }
+		h1 { position: absolute; clip-path: inset(50%) }
 		.rule { display: none }
 		.search { flex: 1 0 100%; margin-left: 0 }
 	}

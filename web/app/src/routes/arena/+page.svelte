@@ -155,8 +155,9 @@
 	.stream b { color: var(--color-text); font-weight: 600 }
 	.stream .button { min-height: 36px }
 	.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px }
-	.grid > li { min-width: 0 }
+	.grid > li { min-width: 0; container-type: inline-size }
 	.more { display: grid; justify-items: center; gap: 8px; margin-top: 24px }
 	@media (max-width: 1199px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-	@media (max-width: 767px) { .grid { grid-template-columns: minmax(0, 1fr); gap: 12px } .stream { min-height: 40px } }
+	@media (max-width: 767px) { .grid { gap: 8px } .stream { min-height: 40px } }
+	@media (max-width: 339px) { .grid { grid-template-columns: minmax(0, 1fr) } }
 </style>

@@ -36,6 +36,7 @@
 	.live { display: inline-flex; align-items: center; gap: 6px; color: var(--color-primary); white-space: nowrap; font-variant-numeric: tabular-nums }
 	.secondary { white-space: nowrap; font-variant-numeric: tabular-nums }
 	@media (max-width: 767px) {
-		li { flex-direction: column; gap: 0; padding: 6px 4px; font-size: 15px; line-height: 1.35 }
+		li { display: grid; grid-template-columns: auto auto; gap: 0 6px; min-height: 0; padding: 5px 0; font: var(--font-caption) }
+		b { grid-row: span 2; font-size: 16px }
 	}
 </style>
