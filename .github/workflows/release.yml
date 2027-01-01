@@ -1,5 +1,5 @@
-# A tag v1.2.3 makes images, programs for people who write bots, the Python package and the web app from
-# one commit. Nothing reaches the arena's host by itself: an operator sets FACETLINE_VERSION there.
+# A tag v1.2.3 publishes what people who write bots install: the Python package and the facetline program.
+# The arena and the site have no version of their own; deploy.yml brings them to a commit.
 name: release
 on:
   push:
@@ -13,41 +13,17 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0}
       - run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "The tag is not on main."; exit 1; }
           [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           grep -Fqx "version = \"${GITHUB_REF_NAME#v}\"" sdk/python/pyproject.toml || { echo "sdk/python/pyproject.toml has another version."; exit 1; }
+      # A version on PyPI cannot be taken back, and the package connects to this arena by default.
+      - run: curl --fail --silent --show-error --retry 3 --output /dev/null https://facetline.dev/v1/status
 
   sdk:
     needs: ready
     uses: ./.github/workflows/sdk.yml
-
-  images:
-    needs: [ready, sdk]
-    runs-on: ubuntu-24.04
-    permissions: {contents: read, packages: write}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/facetline/Dockerfile
-          platforms: linux/amd64,linux/arm64
-          build-args: VERSION=${{ github.ref_name }}
-          tags: ghcr.io/${{ github.repository_owner }}/facetline:${{ github.ref_name }}
-          push: true
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: deploy/postgres
-          platforms: linux/amd64,linux/arm64
-          tags: ghcr.io/${{ github.repository_owner }}/facetline-postgres:19-${{ github.ref_name }}
-          push: true
 
   programs:
     needs: [ready, sdk]
@@ -79,43 +55,3 @@ jobs:
         working-directory: sdk/python
       - run: uv publish --check-url https://pypi.org/simple dist/*
         working-directory: sdk/python
-
-  web:
-    needs: [ready, sdk]
-    runs-on: ubuntu-24.04
-    environment: production
-    env:
-      FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
-      WORKER_CPU_MS: ${{ vars.WORKER_CPU_MS }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
-      - name: Check paid production Worker target and CPU budget
-        run: |
-          test "$FACETLINE_DOMAIN" = facetline.dev
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          test "$WORKER_CPU_MS" = 50
-      - name: Require a direct API route before publishing the catch-all Worker
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        shell: bash
-        run: |
-          api=https://api.cloudflare.com/client/v4/zones
-          get() {
-            curl --fail --silent --show-error --max-time 15 \
-              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api$1"
-          }
-          zone=$(get "?name=$FACETLINE_DOMAIN&account.id=$CLOUDFLARE_ACCOUNT_ID" |
-            jq -er 'select(.success and (.result | length == 1)) | .result[0].id')
-          get "/$zone/workers/routes" |
-            jq -e --arg route "$FACETLINE_DOMAIN/v1/*" \
-              '.success and any(.result[]; .pattern == $route and .script == null)' ||
-            { echo "Expected $FACETLINE_DOMAIN/v1/* with no Worker assigned"; exit 1; }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @facetline/app build
-        env:
-          DATA_URL: https://data.${{ vars.FACETLINE_DOMAIN }}
-      - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --tag "$GITHUB_REF_NAME"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

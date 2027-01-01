@@ -1,23 +1,25 @@
 # Brings staging to a commit that passed ci on main, when somebody asks for it: the host first, then the Worker,
-# then a practice game. The host is billed while it runs, so it runs for this job only. Each commit has one image,
-# built once and named after the commit. A commit that came through has the status "staging".
+# then a practice game. Staging's host is billed while it runs, so it runs for this job only. Each commit has one
+# image, built once and named after the commit. A commit that came through has the status "staging", and only such
+# a commit can be sent on to production.
 name: deploy
 on:
   workflow_dispatch:
     inputs:
+      environment: {type: choice, options: [staging, production], default: staging}
       commit: {description: "Full SHA of a commit of main; empty for the newest", type: string, required: false}
 permissions:
   contents: read
-# One at a time from the choice of the commit on. Of those that wait, the newest stays.
+# One at a time per environment, from the choice of the commit on. Of those that wait, the newest stays.
 concurrency:
-  group: deploy
+  group: deploy-${{ inputs.environment }}
   cancel-in-progress: false
 
 jobs:
   target:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: {contents: read, actions: read}
+    permissions: {contents: read, actions: read, statuses: read}
     outputs:
       commit: ${{ steps.target.outputs.commit }}
       postgres: ${{ steps.target.outputs.postgres }}
@@ -27,12 +29,17 @@ jobs:
       - id: target
         env:
           GH_TOKEN: ${{ github.token }}
+          ENVIRONMENT: ${{ inputs.environment }}
           COMMIT: ${{ inputs.commit || github.sha }}
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full SHA: $COMMIT"; exit 1; }
           git merge-base --is-ancestor "$COMMIT" origin/main || { echo "$COMMIT is not on main."; exit 1; }
           passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$COMMIT" --status success --json databaseId --jq length)
           [ "$passed" -gt 0 ] || { echo "ci has not passed on main for $COMMIT."; exit 1; }
+          if [ "$ENVIRONMENT" = production ]; then
+            staging=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/status" --jq '.statuses[] | select(.context == "staging") | .state')
+            [ "$staging" = success ] || { echo "$COMMIT has not come through staging."; exit 1; }
+          fi
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
           # PostgreSQL restarts only when its image changes, so its name follows its directory.
           echo "postgres=19-$(git rev-parse "$COMMIT:deploy/postgres")" >> "$GITHUB_OUTPUT"
@@ -79,13 +86,14 @@ jobs:
           cache-from: type=gha,scope=postgres
           push: true
 
-  staging:
+  deploy:
     needs: [target, images]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    environment: {name: staging, url: "https://${{ vars.FACETLINE_DOMAIN }}"}
+    environment: {name: "${{ inputs.environment }}", url: "https://${{ vars.FACETLINE_DOMAIN }}"}
     permissions: {contents: read, id-token: write, statuses: write}
     env:
+      ENVIRONMENT: ${{ inputs.environment }}
       COMMIT: ${{ needs.target.outputs.commit }}
       FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
       DATA_URL: ${{ vars.DATA_URL }}
@@ -95,15 +103,38 @@ jobs:
       - name: Check the settings of the environment
         env:
           AWS_ROLE: ${{ vars.AWS_ROLE }}
-          HAS_CLOUDFLARE_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN != '' }}
-          HAS_BOT_TOKEN: ${{ secrets.SMOKE_BOT_TOKEN != '' }}
+          HAS_CLOUDFLARE_TOKEN: ${{ secrets[inputs.environment == 'production' && 'CLOUDFLARE_API_TOKEN' || 'STAGING_CLOUDFLARE_API_TOKEN'] != '' }}
+          HAS_BOT_TOKEN: ${{ secrets[inputs.environment == 'production' && 'BOT_TOKEN' || 'STAGING_BOT_TOKEN'] != '' }}
         run: |
-          test "$FACETLINE_DOMAIN" = staging.facetline.dev
-          test "$DATA_URL" = https://staging-data.facetline.dev
+          case "$ENVIRONMENT" in
+            staging) domain=staging.facetline.dev data=https://staging-data.facetline.dev ;;
+            production) domain=facetline.dev data=https://data.facetline.dev ;;
+          esac
+          test "$FACETLINE_DOMAIN" = "$domain"
+          test "$DATA_URL" = "$data"
+          [ "$ENVIRONMENT" = staging ] || [ "$WORKER_CPU_MS" = 50 ] || { echo 'WORKER_CPU_MS has to be 50'; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$AWS_ROLE" || { echo 'Missing AWS_ROLE: deploy/aws/access.yaml makes it'; exit 1; }
-          test "$HAS_CLOUDFLARE_TOKEN" = true || { echo 'Missing STAGING_CLOUDFLARE_API_TOKEN'; exit 1; }
-          test "$HAS_BOT_TOKEN" = true || { echo 'Missing SMOKE_BOT_TOKEN: the token of a bot on this arena'; exit 1; }
+          test "$HAS_CLOUDFLARE_TOKEN" = true || { echo 'Missing the Cloudflare token'; exit 1; }
+          test "$HAS_BOT_TOKEN" = true || { echo 'Missing the token of a bot on this arena'; exit 1; }
+      # Without it the Worker, which takes every path, would take the API's too.
+      - name: Require a direct API route before publishing the catch-all Worker
+        if: inputs.environment == 'production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          api=https://api.cloudflare.com/client/v4/zones
+          get() {
+            curl --fail --silent --show-error --max-time 15 \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api$1"
+          }
+          zone=$(get "?name=$FACETLINE_DOMAIN&account.id=$CLOUDFLARE_ACCOUNT_ID" |
+            jq -er 'select(.success and (.result | length == 1)) | .result[0].id')
+          get "/$zone/workers/routes" |
+            jq -e --arg route "$FACETLINE_DOMAIN/v1/*" \
+              '.success and any(.result[]; .pattern == $route and .script == null)' ||
+            { echo "Expected $FACETLINE_DOMAIN/v1/* with no Worker assigned"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {ref: "${{ env.COMMIT }}", persist-credentials: false}
       - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
@@ -117,11 +148,12 @@ jobs:
         with:
           role-to-assume: ${{ vars.AWS_ROLE }}
           aws-region: ap-northeast-1
+      # Staging's host is stopped while nobody needs it. Production's role may not start one.
       - name: Find the host, and start it if it is stopped
         id: host
         run: |
           hosts=$(aws ec2 describe-instances --output text --query 'Reservations[].Instances[].[InstanceId,State.Name]' \
-            --filters Name=tag:Project,Values=facetline Name=tag:Environment,Values=staging \
+            --filters Name=tag:Project,Values=facetline Name=tag:Environment,Values="$ENVIRONMENT" \
               Name=instance-state-name,Values=pending,running,stopping,stopped)
           [ "$(grep -c . <<< "$hosts")" = 1 ] || { echo "Expected one host, found: $hosts"; exit 1; }
           read -r id state <<< "$hosts"
@@ -142,16 +174,16 @@ jobs:
       # A session does not pass on the exit status. The last line of update.sh says that it came to the end.
       - name: Update the host
         run: |
-          aws ssm start-session --target "${{ steps.host.outputs.id }}" --document-name facetline-staging-update --parameters "commit=$COMMIT" | tee "$RUNNER_TEMP/update.log"
+          aws ssm start-session --target "${{ steps.host.outputs.id }}" --document-name "facetline-$ENVIRONMENT-update" --parameters "commit=$COMMIT" | tee "$RUNNER_TEMP/update.log"
           tr -d '\r' < "$RUNNER_TEMP/update.log" | grep -qx "deployed $COMMIT"
       - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --tag "${COMMIT:0:12}"
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets[inputs.environment == 'production' && 'CLOUDFLARE_API_TOKEN' || 'STAGING_CLOUDFLARE_API_TOKEN'] }}
       - run: uv run tools/smoke.py "$FACETLINE_DOMAIN" "$COMMIT"
         timeout-minutes: 10
         env:
-          FACETLINE_TOKEN: ${{ secrets.SMOKE_BOT_TOKEN }}
-      - run: gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f state=success -f context=staging -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
+          FACETLINE_TOKEN: ${{ secrets[inputs.environment == 'production' && 'BOT_TOKEN' || 'STAGING_BOT_TOKEN'] }}
+      - run: gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f state=success -f context="$ENVIRONMENT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
         env: {GH_TOKEN: "${{ github.token }}"}
       - name: Stop the host again
         if: always() && steps.host.outputs.started == 'true'
