@@ -9,15 +9,6 @@ import (
 	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
-// Facts is what the arena adds to a record, as far as a replay needs it.
-type Facts struct {
-	GameID int64  `json:"game_id"`
-	Mode   string `json:"mode"`
-	Seats  []struct {
-		Bot int64 `json:"bot"`
-	} `json:"seats"`
-}
-
 // Messages returns what one seat was told about its game, a message per line: game_start, the request
 // of each of its decisions, and eliminated or game_end. A bot that reads lines cannot tell them from a
 // game that is being played. Names are not on record.

@@ -41,6 +41,32 @@ type visitor struct {
 	write   bool // an API token that may change things
 }
 
+type permission uint8
+
+const (
+	accountRead permission = iota + 1
+	accountWrite
+	browserSession
+	staffSession
+	adminSession
+)
+
+func (v *visitor) allows(required permission) bool {
+	switch required {
+	case accountRead:
+		return true
+	case accountWrite:
+		return v.session || v.write
+	case browserSession:
+		return v.session
+	case staffSession:
+		return v.session && (v.role == "staff" || v.role == "admin")
+	case adminSession:
+		return v.session && v.role == "admin"
+	}
+	return false
+}
+
 var (
 	errSignIn    = refuse(http.StatusUnauthorized, "signed_out", "Sign in first.")
 	errForbidden = refuse(http.StatusForbidden, "forbidden", "This is not for you.")
@@ -61,11 +87,10 @@ func hashed(token string) []byte {
 func (s *Server) identify(r *http.Request) (*visitor, error) {
 	v := &visitor{}
 	if token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
-		var id int64
 		err := s.db.QueryRow(r.Context(), `
 			UPDATE api_tokens t SET last_used_at = now() FROM accounts a
 			WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > now() AND a.id = t.account_id AND a.deleted_at IS NULL
-			RETURNING t.id, a.id, a.role::text, t.access = 'write'`, hashed(token)).Scan(&id, &v.id, &v.role, &v.write)
+			RETURNING a.id, a.role::text, t.access = 'write'`, hashed(token)).Scan(&v.id, &v.role, &v.write)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, refuse(http.StatusUnauthorized, "bad_token", "The API token is unknown, revoked or expired.")
 		}
@@ -85,7 +110,7 @@ func (s *Server) identify(r *http.Request) (*visitor, error) {
 	if err != nil {
 		return nil, err
 	}
-	if changes(r) && (r.Header.Get("X-Facetline-CSRF") != "1" || r.Header.Get("Origin") != s.origin()) {
+	if changes(r) && (r.Header.Get("X-Facetline-CSRF") != "1" || r.Header.Get("Origin") != s.PublicURL) {
 		return nil, refuse(http.StatusForbidden, "cross_site", "The request did not come from Facetline's own pages.")
 	}
 	return v, nil
@@ -93,10 +118,8 @@ func (s *Server) identify(r *http.Request) (*visitor, error) {
 
 func changes(r *http.Request) bool { return r.Method != http.MethodGet && r.Method != http.MethodHead }
 
-func (s *Server) origin() string { return s.PublicURL }
-
 // personal registers an operation that acts for an account. Its answer belongs to nobody else.
-func (s *Server) personal(pattern, operation string, allowed func(*visitor) bool, f func(r *http.Request, q *query, v *visitor) (any, error)) {
+func (s *Server) personal(pattern, operation string, required permission, f func(r *http.Request, q *query, v *visitor) (any, error)) {
 	s.handle(pattern, operation, func(w http.ResponseWriter, r *http.Request) error {
 		w.Header().Set("Cache-Control", "private, no-store")
 		ctx, cancel := context.WithTimeout(r.Context(), requestPatience)
@@ -110,7 +133,7 @@ func (s *Server) personal(pattern, operation string, allowed func(*visitor) bool
 		if err != nil {
 			return err
 		}
-		if !allowed(v) {
+		if !v.allows(required) {
 			return errForbidden
 		}
 		limiter, most := s.accounts, 120
@@ -121,6 +144,11 @@ func (s *Server) personal(pattern, operation string, allowed func(*visitor) bool
 		tell(w, most, left, reset)
 		if left < 0 {
 			return refusal(reset)
+		}
+		if s.Access != nil && (required == staffSession || required == adminSession) {
+			if err := s.Access.check(r.Context(), r.Header.Get("Cf-Access-Jwt-Assertion"), time.Now()); err != nil {
+				return err
+			}
 		}
 		value, err := f(r, s.query(r), v)
 		if err != nil {

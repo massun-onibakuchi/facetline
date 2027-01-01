@@ -47,6 +47,17 @@ const (
 	Anchor               // the fixed policy that defines the origin
 )
 
+// ClassOf gives the ladder's anchor priority over its membership in the house.
+func ClassOf(house, anchor bool) Class {
+	if anchor {
+		return Anchor
+	}
+	if house {
+		return House
+	}
+	return General
+}
+
 // Quick is a quick rating after its last game.
 type Quick struct {
 	Mu, Sigma float64
@@ -146,18 +157,27 @@ func (c *QuickConstants) After(seats []Seat, placements []uint8, at time.Time) [
 	return after
 }
 
-// FirstPlace returns the chance of each strength to finish first.
-func FirstPlace(strengths []float64) []float64 {
-	chances := make([]float64, len(strengths))
-	total := 0.0
-	for i, s := range strengths {
-		chances[i] = math.Exp((s - Origin) / Scale)
-		total += chances[i]
+// WinnersChance is the pre-game probability of the winning seat finishing first.
+// A shared first place has no single winner and therefore no upset probability.
+func WinnersChance(seats []Seat, placements []uint8) *float64 {
+	winner := -1
+	for i, place := range placements {
+		if place == 1 {
+			if winner >= 0 {
+				return nil
+			}
+			winner = i
+		}
 	}
-	for i := range chances {
-		chances[i] /= total
+	var won, total float64
+	for i, seat := range seats {
+		power := math.Exp((seat.Before.Mu - Origin) / Scale)
+		total += power
+		if i == winner {
+			won = power
+		}
 	}
-	return chances
+	return new(won / total)
 }
 
 // Ahead returns the chance that a strength finishes ahead of another at the same table.

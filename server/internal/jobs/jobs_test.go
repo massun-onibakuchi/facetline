@@ -141,9 +141,9 @@ func (o *office) play(mode string, at time.Time, winner int, bots ...int64) (id 
 			id, seat, bot, mode, at, r.Placements[seat], r.Prestige[seat], r.Purchased[seat], order, reason, decision)
 	}
 	record := ref.Record()
-	reports := zip([]byte(`{"format":"facetline-reports-v1","game_id":` + strconv.FormatInt(id, 10) +
+	reports := objects.Compress([]byte(`{"format":"facetline-reports-v1","game_id":` + strconv.FormatInt(id, 10) +
 		`,"reports":[{"decision":0,"seat":0,"report":{"note":"rude","nodes":3}},{"decision":1,"seat":1,"report":{"note":"kind"}}]}`))
-	o.exec(`INSERT INTO record_spool (game_id, record, arena_facts, reports) VALUES ($1, $2, jsonb_build_object('game_id', $1::bigint), $3)`, id, zip(record.AppendJSON(nil, nil)), reports)
+	o.exec(`INSERT INTO record_spool (game_id, record, arena_facts, reports) VALUES ($1, $2, jsonb_build_object('game_id', $1::bigint), $3)`, id, objects.Compress(record.AppendJSON(nil, nil)), reports)
 	o.exec(`INSERT INTO jobs (kind, key) VALUES ('publish', $1)`, strconv.FormatInt(id, 10))
 	return id
 }
@@ -180,7 +180,7 @@ func TestPublish(t *testing.T) {
 	secret := o.play("practice", time.Now(), -1, a, b, c)
 	o.work("publish")
 
-	text, err := unzip(o.public.files[objects.RecordKey(id)])
+	text, err := objects.Decompress(o.public.files[objects.RecordKey(id)])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestPublish(t *testing.T) {
 
 	o.exec(`INSERT INTO jobs (kind, key, payload) VALUES ('redact', 'x', jsonb_build_object('game_id', $1::bigint, 'seat', 0))`, id)
 	o.work("redact")
-	text, _ = unzip(o.public.files[objects.ReportsKey(id)])
+	text, _ = objects.Decompress(o.public.files[objects.ReportsKey(id)])
 	if bytes.Contains(text, []byte("rude")) || !bytes.Contains(text, []byte("kind")) || !bytes.Contains(text, []byte(`"nodes":3`)) {
 		t.Errorf("after the redaction: %s", text)
 	}

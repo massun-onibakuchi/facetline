@@ -21,6 +21,23 @@ import (
 	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
 
+func TestPublishedReportSeat(t *testing.T) {
+	rng := rand.New(rand.NewPCG(1, 2))
+	ref, err := engine.NewReferee(engine.RulesetFor(2), engine.TimeControl{InitialMS: 1000}, engine.Shuffle(2, rng), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref.Forfeit(0, engine.Disconnect, 0)
+	record := ref.Record()
+	text := record.AppendJSON(nil, []byte(`{"game_id":7,"seq":1,"seats":[{"bot":1},{"bot":2}]}`))
+	if _, err := Read(text, []byte(`{"reports":[{"seat":1,"decision":0,"report":{"nodes":10}}]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(text, []byte(`{"reports":[{"seat":2,"decision":0,"report":{"nodes":10}}]}`)); err == nil {
+		t.Fatal("accepted a report that would index past the game's seats during import")
+	}
+}
+
 // hall is an arena under test, which can be stopped and started again at the same addresses.
 type hall struct {
 	t       *testing.T

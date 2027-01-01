@@ -22,34 +22,30 @@ import (
 )
 
 func (s *Server) accountRoutes() {
-	read := func(*visitor) bool { return true }
-	write := func(v *visitor) bool { return v.session || v.write }
-	session := func(v *visitor) bool { return v.session }
-
 	s.handle("GET /v1/auth/github", "startSignIn", s.startSignIn)
 	s.handle("GET /v1/auth/github/callback", "finishSignIn", s.finishSignIn)
-	s.personal("DELETE /v1/auth/session", "signOut", session, s.signOut)
-	s.personal("GET /v1/me", "getMe", read, s.getMe)
-	s.personal("DELETE /v1/me", "deleteMe", session, s.deleteMe)
-	s.personal("GET /v1/me/tokens", "listApiTokens", session, s.listAPITokens)
-	s.personal("POST /v1/me/tokens", "createApiToken", session, s.createAPIToken)
-	s.personal("DELETE /v1/me/tokens/{token_id}", "revokeApiToken", session, s.revokeAPIToken)
-	s.personal("GET /v1/me/bots", "listMyBots", read, s.listMyBots)
-	s.personal("POST /v1/me/bots", "createBot", write, s.createBot)
-	s.personal("PATCH /v1/me/bots/{bot_id}", "updateBot", write, s.updateBot)
-	s.personal("POST /v1/me/bots/{bot_id}/token", "rotateBotToken", write, s.rotateBotToken)
-	s.personal("PUT /v1/me/bots/{bot_id}/retirement", "retireBot", session, s.retireBot)
-	s.personal("GET /v1/me/bots/{bot_id}/conduct", "getBotConduct", read, s.getBotConduct)
-	s.personal("GET /v1/me/bots/{bot_id}/practice-games", "listPracticeGames", read, s.listPracticeGames)
-	s.personal("GET /v1/me/games/{game_id}", "getMyPracticeGame", read, s.getMyPracticeGame)
-	s.personal("GET /v1/me/games/{game_id}/files/{file}", "getMyPracticeGameFile", read, s.getMyPracticeGameFile)
-	s.personal("GET /v1/me/notifications", "listNotifications", read, s.listNotifications)
-	s.personal("PUT /v1/me/notifications/read", "markNotificationsRead", write, s.markNotificationsRead)
-	s.personal("GET /v1/me/webhooks", "listWebhooks", read, s.listWebhooks)
-	s.personal("POST /v1/me/webhooks", "createWebhook", write, s.createWebhook)
-	s.personal("DELETE /v1/me/webhooks/{webhook_id}", "deleteWebhook", write, s.deleteWebhook)
-	s.personal("PUT /v1/me/sanctions/{sanction_id}/appeal", "appealSanction", session, s.appealSanction)
-	s.personal("POST /v1/me/reports", "createReport", session, s.createReport)
+	s.personal("DELETE /v1/auth/session", "signOut", browserSession, s.signOut)
+	s.personal("GET /v1/me", "getMe", accountRead, s.getMe)
+	s.personal("DELETE /v1/me", "deleteMe", browserSession, s.deleteMe)
+	s.personal("GET /v1/me/tokens", "listApiTokens", browserSession, s.listAPITokens)
+	s.personal("POST /v1/me/tokens", "createApiToken", browserSession, s.createAPIToken)
+	s.personal("DELETE /v1/me/tokens/{token_id}", "revokeApiToken", browserSession, s.revokeAPIToken)
+	s.personal("GET /v1/me/bots", "listMyBots", accountRead, s.listMyBots)
+	s.personal("POST /v1/me/bots", "createBot", accountWrite, s.createBot)
+	s.personal("PATCH /v1/me/bots/{bot_id}", "updateBot", accountWrite, s.updateBot)
+	s.personal("POST /v1/me/bots/{bot_id}/token", "rotateBotToken", accountWrite, s.rotateBotToken)
+	s.personal("PUT /v1/me/bots/{bot_id}/retirement", "retireBot", browserSession, s.retireBot)
+	s.personal("GET /v1/me/bots/{bot_id}/conduct", "getBotConduct", accountRead, s.getBotConduct)
+	s.personal("GET /v1/me/bots/{bot_id}/practice-games", "listPracticeGames", accountRead, s.listPracticeGames)
+	s.personal("GET /v1/me/games/{game_id}", "getMyPracticeGame", accountRead, s.getMyPracticeGame)
+	s.personal("GET /v1/me/games/{game_id}/files/{file}", "getMyPracticeGameFile", accountRead, s.getMyPracticeGameFile)
+	s.personal("GET /v1/me/notifications", "listNotifications", accountRead, s.listNotifications)
+	s.personal("PUT /v1/me/notifications/read", "markNotificationsRead", accountWrite, s.markNotificationsRead)
+	s.personal("GET /v1/me/webhooks", "listWebhooks", accountRead, s.listWebhooks)
+	s.personal("POST /v1/me/webhooks", "createWebhook", accountWrite, s.createWebhook)
+	s.personal("DELETE /v1/me/webhooks/{webhook_id}", "deleteWebhook", accountWrite, s.deleteWebhook)
+	s.personal("PUT /v1/me/sanctions/{sanction_id}/appeal", "appealSanction", browserSession, s.appealSanction)
+	s.personal("POST /v1/me/reports", "createReport", browserSession, s.createReport)
 }
 
 func (s *Server) getMe(r *http.Request, q *query, v *visitor) (any, error) {
@@ -213,12 +209,15 @@ type myBot struct {
 
 const renameEvery = 30 * 24 * time.Hour
 
+// queueAfterSQL is when a bot b's active penalties let it queue again.
+const queueAfterSQL = `(SELECT max(until) FROM bot_penalties WHERE bot_id = b.id AND until > now())`
+
 // mine reads one of the account's bots.
 func (s *Server) mine(ctx context.Context, v *visitor, id int64) (*myBot, error) {
 	b := &myBot{}
 	var renamed *time.Time
 	err := s.db.QueryRow(ctx, `
-		SELECT (SELECT max(until) FROM bot_penalties WHERE bot_id = b.id AND until > now()), b.token_issued_at, b.renamed_at, b.validated_at
+		SELECT `+queueAfterSQL+`, b.token_issued_at, b.renamed_at, b.validated_at
 		FROM bots b WHERE b.id = $1 AND b.account_id = $2`, id, v.id).Scan(&b.QueueAfter, &b.TokenIssuedAt, &renamed, &b.ValidatedAt)
 	if err != nil {
 		return nil, err
@@ -498,8 +497,11 @@ func (s *Server) getBotConduct(r *http.Request, q *query, v *visitor) (any, erro
 	if err = errors.Join(err, q.done()); err != nil {
 		return nil, err
 	}
-	b, err := s.mine(ctx, v, id)
-	if err != nil {
+	var status string
+	var queueAfter *time.Time
+	if err := s.db.QueryRow(ctx, `
+		SELECT `+botStatusSQL+`, `+queueAfterSQL+` FROM bots b JOIN accounts a ON a.id = b.account_id
+		WHERE b.id = $1 AND b.account_id = $2`, id, v.id).Scan(&status, &queueAfter); err != nil {
 		return nil, err
 	}
 	type elimination struct {
@@ -533,7 +535,7 @@ func (s *Server) getBotConduct(r *http.Request, q *query, v *visitor) (any, erro
 		return nil, err
 	}
 	return map[string]any{
-		"status": b.Status, "queue_after": b.QueueAfter, "eliminations": append([]elimination{}, eliminations...), "penalties": append([]penalty{}, penalties...),
+		"status": status, "queue_after": queueAfter, "eliminations": append([]elimination{}, eliminations...), "penalties": append([]penalty{}, penalties...),
 	}, nil
 }
 
@@ -686,8 +688,10 @@ func (s *Server) createWebhook(r *http.Request, q *query, v *visitor) (any, erro
 		return nil, err
 	}
 	const most = 3
-	var id int64
-	// Without the right to read secrets nothing is returned but the id.
+	w := struct {
+		webhook
+		Secret string `json:"secret"`
+	}{Secret: secret}
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if err := lock(ctx, tx, v.id); err != nil {
 			return err
@@ -699,18 +703,16 @@ func (s *Server) createWebhook(r *http.Request, q *query, v *visitor) (any, erro
 		if count >= most {
 			return refuse(http.StatusConflict, "webhook_limit_reached", "An account has at most 3 webhooks. Remove one first.")
 		}
-		return tx.QueryRow(ctx, `INSERT INTO webhooks (account_id, url, secret_ciphertext, kinds) VALUES ($1, $2, $3, $4) RETURNING id`,
-			v.id, wanted.URL, sealed, slices.Compact(slices.Sorted(slices.Values(wanted.Kinds)))).Scan(&id)
+		return tx.QueryRow(ctx, `
+			INSERT INTO webhooks (account_id, url, secret_ciphertext, kinds) VALUES ($1, $2, $3, $4)
+			RETURNING id, url, kinds, created_at, disabled_at`,
+			v.id, wanted.URL, sealed, slices.Compact(slices.Sorted(slices.Values(wanted.Kinds)))).
+			Scan(&w.ID, &w.URL, &w.Kinds, &w.CreatedAt, &w.DisabledAt)
 	})
 	if err != nil {
 		return nil, err
 	}
-	w := struct {
-		webhook
-		Secret string `json:"secret"`
-	}{Secret: secret}
-	err = s.db.QueryRow(ctx, `SELECT id, url, kinds, created_at, disabled_at FROM webhooks WHERE id = $1`, id).Scan(&w.ID, &w.URL, &w.Kinds, &w.CreatedAt, &w.DisabledAt)
-	return answer{http.StatusCreated, w}, err
+	return answer{http.StatusCreated, w}, nil
 }
 
 func (s *Server) deleteWebhook(r *http.Request, q *query, v *visitor) (any, error) {

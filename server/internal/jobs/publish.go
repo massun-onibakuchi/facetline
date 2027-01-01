@@ -1,14 +1,11 @@
 package jobs
 
 import (
-	"bytes"
-	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strconv"
 	"time"
 
@@ -26,22 +23,6 @@ var (
 	forHours = objects.File{Type: "application/json", Encoding: "gzip", Cache: "public, max-age=3600, s-maxage=86400"}
 	private  = objects.File{Type: "application/json", Encoding: "gzip", Cache: "private, max-age=300"}
 )
-
-func zip(text []byte) []byte {
-	var b bytes.Buffer
-	z, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
-	z.Write(text)
-	z.Close()
-	return b.Bytes()
-}
-
-func unzip(data []byte) ([]byte, error) {
-	z, err := gzip.NewReader(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	return io.ReadAll(z)
-}
 
 // publish turns what the arena left of a finished game into its public files. It replays the record
 // first: a record that does not lead to the result the arena stored is not published.
@@ -66,7 +47,7 @@ func (w *Worker) publish(ctx context.Context, j *job) error {
 	if err != nil {
 		return err
 	}
-	text, err := unzip(kept)
+	text, err := objects.Decompress(kept)
 	if err != nil {
 		return err
 	}
@@ -95,10 +76,10 @@ func (w *Worker) publish(ctx context.Context, j *job) error {
 	if mode == "practice" {
 		store, prefix, kind, kindReports = w.Private, objects.Practice, private, private
 	}
-	if err := store.Put(ctx, prefix+objects.RecordKey(id), zip(published), kind); err != nil {
+	if err := store.Put(ctx, prefix+objects.RecordKey(id), objects.Compress(published), kind); err != nil {
 		return err
 	}
-	if err := store.Put(ctx, prefix+objects.ReplayKey(id), zip(bundle), kind); err != nil {
+	if err := store.Put(ctx, prefix+objects.ReplayKey(id), objects.Compress(bundle), kind); err != nil {
 		return err
 	}
 	if reports != nil {
@@ -141,7 +122,7 @@ func (w *Worker) publish(ctx context.Context, j *job) error {
 
 // PublishCatalog writes the card catalog that records refer to.
 func (w *Worker) PublishCatalog(ctx context.Context) error {
-	return w.Public.Put(ctx, objects.CatalogKey(engine.CatalogSHA256), zip(engine.CatalogJSON()), forever)
+	return w.Public.Put(ctx, objects.CatalogKey(engine.CatalogSHA256), objects.Compress(engine.CatalogJSON()), forever)
 }
 
 // redact rewrites a reports file without the notes of one seat, on the order of staff, and removes the
@@ -161,19 +142,11 @@ func (w *Worker) redact(ctx context.Context, j *job) error {
 	if err != nil {
 		return err
 	}
-	text, err := unzip(data)
+	text, err := objects.Decompress(data)
 	if err != nil {
 		return err
 	}
-	var file struct {
-		Format  string `json:"format"`
-		GameID  int64  `json:"game_id"`
-		Reports []struct {
-			Decision uint32                     `json:"decision"`
-			Seat     uint8                      `json:"seat"`
-			Report   map[string]json.RawMessage `json:"report"`
-		} `json:"reports"`
-	}
+	var file replay.Reports[map[string]json.RawMessage]
 	if err := json.Unmarshal(text, &file); err != nil {
 		return err
 	}
@@ -185,7 +158,7 @@ func (w *Worker) redact(ctx context.Context, j *job) error {
 	if text, err = json.Marshal(file); err != nil {
 		return err
 	}
-	if err := w.Public.Put(ctx, objects.ReportsKey(order.GameID), zip(text), forHours); err != nil {
+	if err := w.Public.Put(ctx, objects.ReportsKey(order.GameID), objects.Compress(text), forHours); err != nil {
 		return err
 	}
 	if w.Purge != nil {

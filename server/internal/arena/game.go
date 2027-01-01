@@ -14,7 +14,9 @@ import (
 
 	"github.com/massun-onibakuchi/facetline/engine"
 	"github.com/massun-onibakuchi/facetline/server/internal/feed"
+	"github.com/massun-onibakuchi/facetline/server/internal/objects"
 	"github.com/massun-onibakuchi/facetline/server/internal/replay"
+	"github.com/massun-onibakuchi/facetline/server/internal/standin"
 	"github.com/massun-onibakuchi/facetline/server/internal/table"
 )
 
@@ -31,7 +33,7 @@ type game struct {
 	changed   time.Time // when the last change happened
 	costs     []penalty // of the change that is being made
 	penalties []penalty
-	reports   []report
+	reports   []replay.Report[json.RawMessage]
 	refused   []int
 	dropped   map[uint8]time.Time
 }
@@ -44,10 +46,6 @@ func (g *game) seatsOf(bot int64) []uint8 {
 		}
 	}
 	return seats
-}
-
-func standin(legal func(n int) int) func([]engine.Move) engine.Move {
-	return func(moves []engine.Move) engine.Move { return moves[legal(len(moves))] }
 }
 
 // launch opens a game for bots whose places have been taken from the queue. On failure they get them
@@ -70,7 +68,7 @@ func (a *Arena) launch(l *ladder, mode string, bots []*bot) {
 		a.mu.Unlock()
 		o.Band = int(math.Floor(mean/200)) * 200
 		g := &game{arena: a, ladder: l, opening: o, refused: make([]int, len(bots)), dropped: map[uint8]time.Time{}}
-		ref, err := engine.NewReferee(l.rules, l.control, setup, standin(rng.IntN))
+		ref, err := engine.NewReferee(l.rules, l.control, setup, standin.Player(rng))
 		if err == nil {
 			opened, cancel := context.WithTimeout(ctx, 5*time.Second)
 			err = a.store.openGame(opened, o)
@@ -185,7 +183,7 @@ func (a *Arena) takeUp(ctx context.Context, s *saved) error {
 	if l == nil {
 		return fmt.Errorf("%w: there is no ladder %s", errLost, s.opening.Ladder)
 	}
-	ref, err := engine.Restore(s.record, standin(secret().IntN), nil)
+	ref, err := engine.Restore(s.record, standin.Player(secret()), nil)
 	if err != nil {
 		return fmt.Errorf("%w: %w", errLost, err)
 	}
@@ -285,7 +283,7 @@ func (g *game) Changed(_ *table.Table, c *table.Change) {
 	e := entry{Decisions: c.Decisions, Eliminations: c.Eliminations, Penalties: costs, At: c.At}
 	g.penalties, g.costs, g.changed = append(g.penalties, costs...), nil, c.At
 	for _, r := range c.Reports {
-		e.Reports = append(e.Reports, report{r.Decision, r.Seat, json.RawMessage(r.JSON)})
+		e.Reports = append(e.Reports, replay.Report[json.RawMessage]{Decision: r.Decision, Seat: r.Seat, Report: r.JSON})
 	}
 	g.reports = append(g.reports, e.Reports...)
 	if c.Violation >= 0 {
@@ -338,7 +336,7 @@ func (g *game) Stopped(_ *table.Table, spentMS uint32) {
 // Finished implements table.Host: it stores the result and then lets everybody go.
 func (g *game) Finished(t *table.Table) {
 	a, ref := g.arena, t.Referee()
-	o := g.outcome(ref)
+	o := g.outcome(ref, replay.ReportsJSON(g.opening.GameID, g.reports))
 	a.later(func(ctx context.Context) {
 		started := time.Now()
 		var seats []settled
@@ -421,14 +419,14 @@ func (a *Arena) dismiss(g *game, o *outcome, seats []settled) {
 }
 
 // outcome gathers what the database gets to know about the finished game.
-func (g *game) outcome(ref *engine.Referee) *outcome {
+func (g *game) outcome(ref *engine.Referee, reports []byte) *outcome {
 	record := ref.Record()
 	o := &outcome{
-		opening: g.opening, finishedAt: g.changed.UTC().Truncate(time.Microsecond), record: zip(record.AppendJSON(nil, nil)),
+		opening: g.opening, finishedAt: g.changed.UTC().Truncate(time.Microsecond), record: objects.Compress(record.AppendJSON(nil, nil)),
 		result: ref.Result(), decisions: ref.Decisions(), turns: ref.Turns(), seats: make([]seatOutcome, len(g.opening.Seats)), penalties: g.penalties,
 	}
-	if text := reportsJSON(g.opening.GameID, g.reports); text != nil {
-		o.reports = zip(text)
+	if reports != nil {
+		o.reports = objects.Compress(reports)
 	}
 	for _, r := range g.reports {
 		o.seats[r.Seat].reports++

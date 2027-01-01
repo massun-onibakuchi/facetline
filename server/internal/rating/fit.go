@@ -49,12 +49,16 @@ func newSolver(f *fit) *solver {
 	}
 }
 
-// slope computes, at strengths x, the gradient of the log posterior and the diagonal of its negated
-// second derivative. weights count each game that many times; nil is once each.
-func (s *solver) slope(x []float64, weights []uint8) {
+func (s *solver) loadPower(x []float64) {
 	for i, v := range x {
 		s.power[i] = math.Exp(v)
 	}
+}
+
+// slope computes, at strengths x, the gradient of the log posterior and the diagonal of its negated
+// second derivative. weights count each game that many times; nil is once each.
+func (s *solver) slope(x []float64, weights []uint8) {
+	s.loadPower(x)
 	clear(s.gradient)
 	clear(s.diagonal)
 	for g := range s.games {
@@ -204,7 +208,9 @@ type coarse struct {
 func (c *coarse) row(i int) []float64 { return c.l[i*(i+1)/2:][:i+1] }
 
 // newCoarse computes and factors the matrix at strengths x.
-func newCoarse(f *fit, x []float64) *coarse {
+func (s *solver) newCoarse(x []float64) *coarse {
+	f := s.fit
+	s.loadPower(x)
 	c := &coarse{n: f.bots, l: make([]float64, f.bots*(f.bots+1)/2)}
 	add := func(a, b int32, v float64) {
 		if a >= b {
@@ -218,7 +224,7 @@ func newCoarse(f *fit, x []float64) *coarse {
 		var power [4]float64
 		var below [5]float64
 		for i := n - 1; i >= 0; i-- {
-			power[i] = math.Exp(x[seats[i]])
+			power[i] = s.power[seats[i]]
 			below[i] = below[i+1] + power[i]
 		}
 		for b := range n - 1 {
@@ -242,7 +248,7 @@ func newCoarse(f *fit, x []float64) *coarse {
 	for i := 1; i < f.n; i++ {
 		add(f.bot[i], f.bot[i], f.rest[i])
 	}
-	scaled := make([]float64, c.n)
+	scaled := s.moved
 	for i := range c.n {
 		row := c.row(i)
 		for j := range i {

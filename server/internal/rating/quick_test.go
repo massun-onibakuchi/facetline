@@ -38,6 +38,16 @@ func TestQuickTwoSeats(t *testing.T) {
 	}
 }
 
+func TestWinnersChance(t *testing.T) {
+	seats := []Seat{{Before: Quick{Mu: 1500}}, {Before: Quick{Mu: 1900}}, {Before: Quick{Mu: 1500}}}
+	if p := WinnersChance(seats, []uint8{2, 1, 2}); p == nil || !near(*p, 10.0/12) {
+		t.Error("the 400-point favorite should have ten times the chance of either rival")
+	}
+	if WinnersChance(seats, []uint8{1, 1, 3}) != nil {
+		t.Error("a shared win cannot be an upset")
+	}
+}
+
 func TestQuickFixedPoliciesAndIdleTime(t *testing.T) {
 	c := DefaultQuick
 	seats := []Seat{

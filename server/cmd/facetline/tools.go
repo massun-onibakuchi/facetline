@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -11,7 +12,6 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/massun-onibakuchi/facetline/engine"
 	"github.com/massun-onibakuchi/facetline/server/internal/replay"
@@ -68,12 +68,7 @@ played: FACETLINE_LINES=1 python bot.py < messages.jsonl prints the moves it wou
 	if err != nil {
 		return err
 	}
-	var facts struct {
-		Arena struct {
-			replay.Facts
-			StartedAt time.Time `json:"started_at"`
-		} `json:"arena"`
-	}
+	var facts struct{ Arena replay.Facts }
 	if err := json.Unmarshal(text, &facts); err != nil {
 		return err
 	}
@@ -81,7 +76,7 @@ played: FACETLINE_LINES=1 python bot.py < messages.jsonl prints the moves it wou
 		if rules, ok := engine.LookupRuleset(record.Ruleset); ok && *seat >= rules.Seats {
 			return fmt.Errorf("the game had no seat %d", *seat)
 		}
-		messages, err := replay.Messages(record, facts.Arena.Facts, uint8(*seat))
+		messages, err := replay.Messages(record, facts.Arena, uint8(*seat))
 		if err == nil {
 			_, err = os.Stdout.Write(messages)
 		}
@@ -137,9 +132,10 @@ func fetch(ctx context.Context, from string) ([]byte, error) {
 	if err != nil || len(text) < 2 || text[0] != 0x1f || text[1] != 0x8b {
 		return text, err
 	}
-	z, err := gzip.NewReader(strings.NewReader(string(text)))
+	z, err := gzip.NewReader(bytes.NewReader(text))
 	if err != nil {
 		return nil, err
 	}
+	defer z.Close()
 	return io.ReadAll(io.LimitReader(z, limit))
 }

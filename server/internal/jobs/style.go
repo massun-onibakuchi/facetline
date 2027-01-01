@@ -4,10 +4,8 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"math"
 	"slices"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -41,13 +39,8 @@ type feature struct {
 
 // style describes how each bot of a ladder plays, compared with the others, and who plays most alike.
 func (w *Worker) style(ctx context.Context, j *job) error {
-	var run int64
-	var from, to time.Time
-	err := w.db.QueryRow(ctx, `SELECT r.id, r.window_start, r.as_of FROM ladders l JOIN rating_runs r ON r.id = l.current_run_id WHERE l.id = $1`, j.key).Scan(&run, &from, &to)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+	run, err := w.currentRunWindow(ctx, j.key)
+	if err != nil || run.id == 0 {
 		return err
 	}
 	sql := `SELECT s.bot_id, count(*), sum(f.own_turns)`
@@ -57,7 +50,7 @@ func (w *Worker) style(ctx context.Context, j *job) error {
 	rows, err := w.db.Query(ctx, sql+`
 		FROM games g JOIN game_seats s ON s.game_id = g.id JOIN game_seat_facts f ON f.game_id = s.game_id AND f.seat = s.seat
 		WHERE g.ladder_id = $1 AND g.mode IN ('ranked', 'calibration') AND g.void_kind IS NULL AND g.finished_at >= $2 AND g.finished_at < $3
-		GROUP BY s.bot_id HAVING count(*) >= $4 ORDER BY s.bot_id`, j.key, from, to, styleGames)
+		GROUP BY s.bot_id HAVING count(*) >= $4 ORDER BY s.bot_id`, j.key, run.start, run.asOf, styleGames)
 	if err != nil {
 		return err
 	}
@@ -133,7 +126,7 @@ func (w *Worker) style(ctx context.Context, j *job) error {
 			alike = append(alike, o.bot)
 		}
 		batch.Queue(`INSERT INTO bot_style_profiles (bot_id, run_id, games, turns, features, neighbours) VALUES ($1, $2, $3, $4, $5, $6)`,
-			p.bot, run, p.games, p.turns, text, alike)
+			p.bot, run.id, p.games, p.turns, text, alike)
 	}
 	return pgx.BeginFunc(ctx, w.db, func(tx pgx.Tx) error { return tx.SendBatch(ctx, batch).Close() })
 }

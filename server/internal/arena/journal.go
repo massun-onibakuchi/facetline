@@ -1,7 +1,6 @@
 package arena
 
 import (
-	"bytes"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/massun-onibakuchi/facetline/engine"
 	"github.com/massun-onibakuchi/facetline/server/internal/conduct"
+	"github.com/massun-onibakuchi/facetline/server/internal/replay"
 	"github.com/massun-onibakuchi/facetline/server/internal/table"
 )
 
@@ -57,25 +57,19 @@ type sitter struct {
 
 // entry is a further line.
 type entry struct {
-	Decisions    []engine.Decision    `json:"decisions,omitempty"`
-	Eliminations []engine.Elimination `json:"eliminations,omitempty"`
-	Penalties    []penalty            `json:"penalties,omitempty"`
-	Reports      []report             `json:"reports,omitempty"`
-	Violation    *int                 `json:"violation,omitempty"` // seat
-	SpentMS      *uint32              `json:"spent_ms,omitempty"`  // on the open decision when the arena stopped
-	At           time.Time            `json:"at"`
+	Decisions    []engine.Decision                `json:"decisions,omitempty"`
+	Eliminations []engine.Elimination             `json:"eliminations,omitempty"`
+	Penalties    []penalty                        `json:"penalties,omitempty"`
+	Reports      []replay.Report[json.RawMessage] `json:"reports,omitempty"`
+	Violation    *int                             `json:"violation,omitempty"` // seat
+	SpentMS      *uint32                          `json:"spent_ms,omitempty"`  // on the open decision when the arena stopped
+	At           time.Time                        `json:"at"`
 }
 
 // penalty is what an elimination cost a bot.
 type penalty struct {
 	Bot int64 `json:"bot"`
 	conduct.Penalty
-}
-
-type report struct {
-	Decision uint32          `json:"decision"`
-	Seat     uint8           `json:"seat"`
-	Report   json.RawMessage `json:"report"`
 }
 
 func (o *opening) file(dir string) string {
@@ -147,7 +141,7 @@ type saved struct {
 	opening     opening
 	record      engine.Record
 	penalties   []penalty
-	reports     []report
+	reports     []replay.Report[json.RawMessage]
 	violations  []int
 	reportBytes []int
 	spentMS     uint32
@@ -248,19 +242,4 @@ func readJournal(path string) (*saved, error) {
 	}
 	s.journal = &journal{path: path, file: file}
 	return s, nil
-}
-
-// reportsJSON is the GameReports file of api/openapi.yaml, or nil without reports.
-func reportsJSON(gameID int64, reports []report) []byte {
-	if len(reports) == 0 {
-		return nil
-	}
-	var b bytes.Buffer
-	fmt.Fprintf(&b, `{"format":"facetline-reports-v1","game_id":%d,"reports":`, gameID)
-	if err := json.NewEncoder(&b).Encode(reports); err != nil {
-		panic("arena: " + err.Error()) // the reports were checked when they came in
-	}
-	b.Truncate(b.Len() - 1)
-	b.WriteByte('}')
-	return b.Bytes()
 }

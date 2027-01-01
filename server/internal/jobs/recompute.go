@@ -152,10 +152,10 @@ func rate(ctx context.Context, tx pgx.Tx, ladder string, next int64, limit int, 
 	rows, err := tx.Query(ctx, `
 		SELECT g.seq, g.quick_excluded, g.finished_at, array_agg(s.bot_id ORDER BY s.seat), array_agg(s.placement ORDER BY s.seat),
 			array_agg(s.elimination_order > 0 ORDER BY s.seat),
-			array_agg(CASE WHEN l.anchor_bot_id = b.id THEN $4::smallint WHEN b.kind = 'house' THEN $5::smallint ELSE $6::smallint END ORDER BY s.seat)
+			array_agg(b.kind = 'house' ORDER BY s.seat), l.anchor_bot_id
 		FROM (SELECT * FROM games WHERE ladder_id = $1 AND seq >= $2 ORDER BY seq LIMIT $3) g JOIN game_seats s ON s.game_id = g.id
 			JOIN bots b ON b.id = s.bot_id JOIN ladders l ON l.id = b.ladder_id
-		GROUP BY g.id, g.seq, g.quick_excluded, g.finished_at ORDER BY g.seq`, ladder, next, limit, int16(rating.Anchor), int16(rating.House), int16(rating.General))
+		GROUP BY g.id, g.seq, g.quick_excluded, g.finished_at, l.anchor_bot_id ORDER BY g.seq`, ladder, next, limit)
 	if err != nil {
 		return next, 0, err
 	}
@@ -166,9 +166,10 @@ func rate(ctx context.Context, tx pgx.Tx, ladder string, next int64, limit int, 
 	var ids []int64
 	var places []int16
 	var out []bool
-	var classes []int16
+	var house []bool
+	var anchor *int64
 	var fresh [][]any
-	_, err = pgx.ForEachRow(rows, []any{&seq, &excluded, &ended, &ids, &places, &out, &classes}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&seq, &excluded, &ended, &ids, &places, &out, &house, &anchor}, func() error {
 		games++
 		next = seq + 1
 		if excluded {
@@ -177,7 +178,7 @@ func rate(ctx context.Context, tx pgx.Tx, ladder string, next int64, limit int, 
 		constants := quick.At(ended)
 		seats, placements := make([]rating.Seat, len(ids)), make([]uint8, len(ids))
 		for i, id := range ids {
-			class := rating.Class(classes[i])
+			class := rating.ClassOf(house[i], anchor != nil && id == *anchor)
 			s := at[id]
 			if s == nil { // registered since the job began
 				s = &standing{}

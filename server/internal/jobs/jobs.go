@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -74,7 +75,15 @@ type schedule struct {
 
 func (s schedule) name() string { return s.kind + ":" + s.key }
 
-var periodic = map[string]bool{"official": true, "archive": true, "conduct": true, "expire": true}
+var (
+	globalSchedules = []schedule{{"conduct", "", 24 * time.Hour}, {"expire", "", 24 * time.Hour}}
+	ladderSchedules = []schedule{{"official", "", time.Hour}, {"archive", "", time.Hour}}
+)
+
+func periodic(kind string) bool {
+	matches := func(s schedule) bool { return s.kind == kind }
+	return slices.ContainsFunc(globalSchedules, matches) || slices.ContainsFunc(ladderSchedules, matches)
+}
 
 // schedules lists the periodic jobs. Detection and style follow each official estimate.
 func (w *Worker) schedules(ctx context.Context) ([]schedule, error) {
@@ -86,9 +95,12 @@ func (w *Worker) schedules(ctx context.Context) ([]schedule, error) {
 	if err != nil {
 		return nil, err
 	}
-	all := []schedule{{"conduct", "", 24 * time.Hour}, {"expire", "", 24 * time.Hour}}
+	all := append(make([]schedule, 0, len(globalSchedules)+len(ladders)*len(ladderSchedules)), globalSchedules...)
 	for _, l := range ladders {
-		all = append(all, schedule{"official", l, time.Hour}, schedule{"archive", l, time.Hour})
+		for _, s := range ladderSchedules {
+			s.key = l
+			all = append(all, s)
+		}
 	}
 	return all, nil
 }
@@ -195,11 +207,13 @@ func (w *Worker) work(ctx context.Context, kinds map[string]func(context.Context
 	}
 }
 
+const dueJob = `started_at IS NULL AND run_at <= now()`
+
 func (w *Worker) claim(ctx context.Context, kinds []string) (*job, error) {
 	var j job
 	err := w.db.QueryRow(ctx, `
 		UPDATE jobs SET started_at = now(), attempts = attempts + 1
-		WHERE id = (SELECT id FROM jobs WHERE started_at IS NULL AND run_at <= now() AND kind = ANY($1)
+		WHERE id = (SELECT id FROM jobs WHERE `+dueJob+` AND kind = ANY($1)
 			ORDER BY run_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
 		RETURNING id, kind, key, payload, requested_at, started_at, attempts`, kinds).
 		Scan(&j.id, &j.kind, &j.key, &j.payload, &j.requested, &j.started, &j.attempts)
@@ -233,7 +247,7 @@ func (w *Worker) do(ctx context.Context, j *job, f func(context.Context, *job) e
 		w.done.WithLabelValues(j.kind, "ok").Inc()
 		settle = func(ctx context.Context) error {
 			return pgx.BeginFunc(ctx, w.db, func(tx pgx.Tx) error {
-				if periodic[j.kind] {
+				if periodic(j.kind) {
 					_, err := tx.Exec(ctx, `
 						INSERT INTO schedules (name, succeeded_at) VALUES ($1, $2)
 						ON CONFLICT (name) DO UPDATE SET succeeded_at = excluded.succeeded_at`, schedule{kind: j.kind, key: j.key}.name(), started)

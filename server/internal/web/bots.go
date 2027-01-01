@@ -49,7 +49,7 @@ type (
 
 const sanctionSQL = `
 	SELECT s.id, s.level::text, c.category, s.starts_at, s.ends_at,
-		s.level <> 'warning' AND s.revoked_at IS NULL AND s.starts_at <= now() AND (s.ends_at IS NULL OR s.ends_at > now()), s.public_note
+		` + sanctionInForce + `, s.public_note
 	FROM sanctions s JOIN cases c ON c.id = s.case_id `
 
 // profile reads the headline of a bot's page.
@@ -79,15 +79,13 @@ func (s *Server) profile(ctx context.Context, id int64) (*botProfile, error) {
 	var may, anchor bool
 	var v volume
 	err = s.db.QueryRow(ctx, `
-		SELECT `+refSQL+`, b.description, b.url, CASE WHEN b.status <> 'retired' AND banned.yes THEN 'suspended' ELSE b.status::text END, b.created_at,
+		SELECT `+refSQL+`, b.description, b.url, `+botStatusSQL+`, b.created_at,
 			q.mu, q.sigma, q.last_game_at, coalesce(q.games, 0) + late.games, coalesce(q.eliminations, 0) + late.eliminations,
 			`+eligible+`, l.anchor_bot_id IS NOT DISTINCT FROM b.id, o.rating, o.ci_low, o.ci_high, o.rank, o.rank_low, o.rank_high, coalesce(o.listing::text, ''),
 			(SELECT count(*) FROM official_ratings x JOIN bots b ON b.id = x.bot_id JOIN accounts a ON a.id = b.account_id
 			 WHERE x.run_id = $1 AND x.listing = 'listed' AND `+eligible+`),`+volumeSQL+`
 		FROM bots b JOIN accounts a ON a.id = b.account_id JOIN ladders l ON l.id = b.ladder_id LEFT JOIN quick_ratings q ON q.bot_id = b.id
 		LEFT JOIN official_ratings o ON o.run_id = $1 AND o.bot_id = b.id
-		CROSS JOIN LATERAL (SELECT EXISTS (SELECT FROM sanctions s WHERE s.account_id = a.id AND s.level <> 'warning' AND s.revoked_at IS NULL
-			AND s.starts_at <= now() AND (s.ends_at IS NULL OR s.ends_at > now())) AS yes) banned
 		-- The quick rating's counts miss what was decided after a result was final: they hold the games
 		-- voided since, and lack those whose void was taken back since.
 		CROSS JOIN LATERAL (SELECT coalesce(sum(x.sign), 0) AS games, coalesce(sum(x.sign) FILTER (WHERE x.out), 0) AS eliminations FROM (
@@ -101,13 +99,7 @@ func (s *Server) profile(ctx context.Context, id int64) (*botProfile, error) {
 	if err != nil {
 		return nil, err
 	}
-	class := rating.General
-	if p.Bot.Kind == "house" {
-		class = rating.House
-	}
-	if anchor {
-		class = rating.Anchor
-	}
+	class := rating.ClassOf(p.Bot.Kind == "house", anchor)
 	quick = settings.Quick.Start(class)
 	if mu != nil {
 		quick = rating.Quick{Mu: *mu, Sigma: *sigma, LastGame: *last}

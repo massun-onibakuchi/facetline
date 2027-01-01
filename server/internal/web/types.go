@@ -130,15 +130,26 @@ func (b *botRef) ref() []any {
 	return []any{&b.ID, &b.Name, &b.Ladder, &b.Kind, &b.Owner.ID, &b.Owner.Login, &b.Owner.AvatarURL, &b.Owner.Staff}
 }
 
+// sanctionInForce, of a sanction s, excludes warnings and sanctions that aren't in effect right now.
+const sanctionInForce = `s.level <> 'warning' AND s.revoked_at IS NULL AND s.starts_at <= now() AND (s.ends_at IS NULL OR s.ends_at > now())`
+
+const accountSuspended = `EXISTS (SELECT FROM sanctions s WHERE s.account_id = a.id AND ` + sanctionInForce + `)`
+
+// botStatusSQL is the visible status of bot b of account a.
+const botStatusSQL = `CASE WHEN b.status <> 'retired' AND ` + accountSuspended + ` THEN 'suspended' ELSE b.status::text END`
+
 // eligible is the condition that a bot b of account a may be ranked right now. A run is up to an hour
 // old; whoever has lost the right since is left out at once.
-const eligible = ` (b.status = 'active' AND a.deleted_at IS NULL AND NOT EXISTS (
-	SELECT FROM sanctions s WHERE s.account_id = a.id AND s.level <> 'warning' AND s.revoked_at IS NULL
-		AND s.starts_at <= now() AND (s.ends_at IS NULL OR s.ends_at > now()))) `
+const eligible = ` (b.status = 'active' AND a.deleted_at IS NULL AND NOT ` + accountSuspended + `) `
+
+const refsSQL = `SELECT` + refSQL + `FROM bots b JOIN accounts a ON a.id = b.account_id WHERE b.id = ANY($1)`
 
 // refs reads bots by id.
 func (s *Server) refs(ctx context.Context, ids []int64) (map[int64]botRef, error) {
-	rows, err := s.db.Query(ctx, `SELECT`+refSQL+`FROM bots b JOIN accounts a ON a.id = b.account_id WHERE b.id = ANY($1)`, ids)
+	return scanRefs(s.db.Query(ctx, refsSQL, ids))
+}
+
+func scanRefs(rows pgx.Rows, err error) (map[int64]botRef, error) {
 	if err != nil {
 		return nil, err
 	}

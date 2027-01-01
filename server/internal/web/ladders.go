@@ -131,9 +131,12 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 	if err := q.done(); err != nil {
 		return nil, err
 	}
-	run, err := s.currentRun(ctx, ladder)
+	var run *ratingRun
+	var err error
 	if follows {
 		run, err = s.run(ctx, after.Run)
+	} else {
+		run, err = s.currentRun(ctx, ladder)
 	}
 	if err != nil {
 		return nil, err
@@ -349,11 +352,7 @@ func (s *Server) getHouseStandings(r *http.Request, q *query) (any, error) {
 	var mu, sigma, rated, low, high *float64
 	var asOf *time.Time
 	if _, err := pgx.ForEachRow(rows, append(x.Bot.ref(), &x.Policy, &x.Anchor, &mu, &sigma, &rated, &low, &high, &asOf), func() error {
-		class := rating.House
-		if x.Anchor {
-			class = rating.Anchor
-		}
-		quick := settings.Quick.Start(class)
+		quick := settings.Quick.Start(rating.ClassOf(true, x.Anchor))
 		if mu != nil {
 			quick.Mu, quick.Sigma = *mu, *sigma
 		}

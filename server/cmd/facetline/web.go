@@ -21,11 +21,10 @@ import (
 func runWeb(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("web", flag.ContinueOnError)
 	listen := f.String("listen", ":8080", "address for requests, behind Cloudflare")
-	metricsListen := f.String("metrics-listen", ":9100", "address of the metrics")
+	var publicURL string
+	metricsListen, dataURL := serverFlags(f, &publicURL)
 	proxied := f.Bool("proxied", false, "the client's address is in CF-Connecting-IP")
 	feedURL := f.String("arena-live-url", "http://localhost:7001", "the arena's address for the public events")
-	publicURL := f.String("public-url", "http://localhost:5173", "where the web app and the API are")
-	dataURL := f.String("data-url", "http://localhost:7070/facetline-public", "where the published files are")
 	region := f.String("region", "local", "where the arena runs, for people who host bots")
 	open := f.Bool("no-edge-sign-in", false, "let staff in without a token of Cloudflare Access; for development")
 	gitHubURL := f.String("github-url", "https://github.com", "where people sign in")
@@ -65,7 +64,7 @@ func runWeb(ctx context.Context, args []string) error {
 	defer db.Close()
 	registry := newRegistry()
 	s := web.New(web.Config{
-		DB: db, FeedURL: *feedURL, PublicURL: *publicURL, DataURL: *dataURL, Region: *region, Build: buildVersion(),
+		DB: db, FeedURL: *feedURL, PublicURL: publicURL, DataURL: *dataURL, Region: *region, Build: buildVersion(),
 		Private: private, Proxied: *proxied, SessionKey: keys["SESSION_KEY"], AccountKey: keys["ACCOUNT_HMAC_KEY"], WebhookLock: lock, Access: access,
 		GitHub:   web.GitHub{ClientID: env["GITHUB_CLIENT_ID"], ClientSecret: env["GITHUB_CLIENT_SECRET"], SiteURL: *gitHubURL, APIURL: *gitHubAPIURL},
 		Registry: registry,
@@ -76,8 +75,7 @@ func runWeb(ctx context.Context, args []string) error {
 
 func runJobs(ctx context.Context, args []string) error {
 	f := flag.NewFlagSet("jobs", flag.ContinueOnError)
-	metricsListen := f.String("metrics-listen", ":9100", "address of the metrics")
-	dataURL := f.String("data-url", "http://localhost:7070/facetline-public", "where the published files are")
+	metricsListen, dataURL := serverFlags(f, nil)
 	workers := f.Int("workers", 2, "cores that rating runs may use")
 	if err := parse(f, args); err != nil {
 		return err
