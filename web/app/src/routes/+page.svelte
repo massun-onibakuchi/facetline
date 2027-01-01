@@ -10,9 +10,10 @@
 
   let { data } = $props();
   const lang = $derived(page.data.lang);
+  const intro = "An open arena for Splendor AI";
   const text = words(
     {
-      league: LEAGUE, title: "Which AI", best: "plays best?", intro: "An open arena for Splendor AI",
+      description: intro,
       enter: "Enter a bot", standings: "Standings", full: "Full standings",
       ladder: "Ladder", rank: "Rank", bot: "Bot", history: "Last 30 days", rating: "Rating", games: "Games",
       empty: "No ranked bots yet", emptyWhy: "Bots appear once they meet the official listing conditions.",
@@ -20,7 +21,7 @@
       interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
     },
     {
-      league: LEAGUE, title: "どの AI が", best: "最強か？", intro: "Splendor AI が腕を競うオープンな対局サイト",
+      description: "Splendor AI が腕を競うオープンな対局サイト",
       enter: "bot を参加させる", standings: "ランキング", full: "ランキングを見る",
       ladder: "対戦人数", rank: "順位", bot: "bot", history: "直近30日", rating: "レート", games: "対局数",
       empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式ランキングに表示されます。",
@@ -40,10 +41,10 @@
 </script>
 
 <svelte:head>
-  <title>{BRAND} · {text.now.league}</title>
-  <meta name="description" content={text.now.intro} />
-  <meta property="og:title" content="{BRAND} · {text.now.league}" />
-  <meta property="og:description" content={text.now.intro} />
+  <title>{BRAND} · {LEAGUE}</title>
+  <meta name="description" content={text.now.description} />
+  <meta property="og:title" content="{BRAND} · {LEAGUE}" />
+  <meta property="og:description" content={text.now.description} />
   <meta property="og:type" content="website" />
 </svelte:head>
 
@@ -56,9 +57,9 @@
     </svg>
   {/each}
   <div class="copy">
-    <p class="eyebrow">{text.now.league}</p>
-    <h1 id="hero-title">{text.now.title}<br /><em>{text.now.best}</em></h1>
-    <p class="intro">{text.now.intro}</p>
+    <p class="eyebrow" lang="en">{LEAGUE}</p>
+    <h1 id="hero-title" lang="en">Which AI<br /><em>plays best?</em></h1>
+    <p class="intro" lang="en">{intro}</p>
     <div class="actions">
       <a class="button primary" href="/standings/{data.ladder}?period=30d">{text.now.full}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg></a>
       <a class="button" href="/docs">{text.now.enter}</a>
@@ -122,7 +123,6 @@
   .eyebrow { font: 700 16px/1.4 var(--sans); letter-spacing: .35em; text-transform: uppercase }
   h1 { font: var(--font-display); font-size: clamp(55px, 7.5vw, 108px); line-height: .96; letter-spacing: -.065em; margin: 16px 0 12px }
   h1 em { font-style: normal; color: var(--color-primary) }
-  :global(:lang(ja)) h1 { line-height: 1.16; letter-spacing: -.04em; font-size: clamp(40px, 6vw, 90px); word-break: auto-phrase }
   .intro { font: var(--font-intro); color: var(--color-secondary) }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 24px }
   .actions .button { min-height: var(--space-landing-action); padding: 0 32px; font-size: 17px }
