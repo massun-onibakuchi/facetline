@@ -93,5 +93,5 @@
 </Section>
 
 <Section id="contact" title="12. Contact">
-	<p>Questions and legal notices go to <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> on X.</p>
+	<p>For questions, feature requests and bug reports, use <a class="link" href="{SOURCE}/discussions" rel="noopener">GitHub Discussions</a>. X: <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a></p>
 </Section>
