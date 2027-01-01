@@ -108,6 +108,10 @@ jobs:
   engine:
     needs: changes
     if: needs.changes.outputs.runtime == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        first: [1, 501]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -127,13 +131,14 @@ jobs:
       - if: steps.wheel.outputs.cache-hit != 'true'
         run: uv build --python 3.12 --wheel --out-dir /tmp/wheels extern/splendor-game
       - run: uv venv --python 3.12 && uv pip install /tmp/wheels/*.whl
-      # Split the same seeds across four cores, keeping the generator and replay failures fatal.
-      - name: Compare all 3,000 seeds with splendor-game
+      # Each runner covers 500 consecutive seeds for each of 2, 3 and 4 seats.
+      - name: Compare 1,500 seeds with splendor-game
         shell: bash
         run: |
           go test -c -o /tmp/engine.test ./engine
-          seq 1 250 1000 | xargs -P 4 -n 1 bash -c '
-            .venv/bin/python tools/oracle_games.py 250 "$1" > "/tmp/oracle-$1.jsonl" &&
+          first=${{ matrix.first }}
+          seq "$first" 125 "$((first + 499))" | xargs -P 4 -n 1 bash -c '
+            .venv/bin/python tools/oracle_games.py 125 "$1" > "/tmp/oracle-$1.jsonl" &&
             FACETLINE_ORACLE_GAMES="/tmp/oracle-$1.jsonl" /tmp/engine.test -test.run Oracle -test.v
           ' oracle
 
@@ -182,12 +187,20 @@ jobs:
             arena.cache-to=type=gha,scope=arena,mode=min
             postgres.cache-from=type=gha,scope=postgres
             postgres.cache-to=type=gha,scope=postgres,mode=min
+
+  monitoring:
+    needs: changes
+    if: needs.changes.outputs.runtime == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker run --rm --volume "$PWD/deploy:/deploy:ro" --entrypoint promtool prom/prometheus:v3.9.1 check rules /deploy/alerts.yaml
       - run: docker run --rm --volume "$PWD/deploy:/deploy:ro" grafana/alloy:v1.13.1 validate /deploy/monitor.alloy
 
   # The one check that main requires. Jobs can be added, renamed and split without touching the ruleset.
   ci-ok:
-    needs: [changes, contracts, server, policy, engine, web, sdk, images]
+    needs: [changes, contracts, server, policy, engine, web, sdk, images, monitoring]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
