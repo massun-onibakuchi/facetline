@@ -11,6 +11,7 @@ import (
 	"io"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -167,9 +168,21 @@ func (s *search) one(ctx context.Context, id int64) error {
 	return nil
 }
 
+// tries is how often a file is asked for. An import makes thousands of requests, among which an object
+// store may well fail a few.
+const tries = 5
+
 // fetch returns a file's text, or nil if there is none.
 func fetch(ctx context.Context, from Store, key string) ([]byte, error) {
 	data, err := from.Get(ctx, key)
+	for i := 1; i < tries && err != nil && !errors.Is(err, objects.ErrNotFound); i++ {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(100 * time.Millisecond << i):
+		}
+		data, err = from.Get(ctx, key)
+	}
 	if errors.Is(err, objects.ErrNotFound) {
 		return nil, nil
 	}
