@@ -11,13 +11,13 @@
 
 	const text = words(
 		{
-			caption: "Finished games, newest first", game: "Game", finished: "Finished", players: "Players", ended: "Ended by", replay: "Replay", open: "Open the replay of game",
+			caption: "Finished games, newest first", game: "Game", finished: "Finished", players: "Players", ended: "Ended by", open: "Open the replay of game",
 			place: (n: number) => `Place ${n}`, shared: "shared place", out: "Out", house: "House bot", points: "points", turns: (n: number) => `${n} turns`,
 			target_score: "Target score", turn_cap: "Turn limit", arena_end: "Arena ended",
 			upset: (p: string) => `Upset · winner had ${p}`, comeback: (n: number) => `Comeback · ${n} behind`,
 		},
 		{
-			caption: "終局した対局（新しい順）", game: "対局", finished: "終局", players: "対局者", ended: "終局の理由", replay: "リプレイ", open: "リプレイを開く:対局",
+			caption: "終局した対局（新しい順）", game: "対局", finished: "終局", players: "対局者", ended: "終局の理由", open: "リプレイを開く:対局",
 			place: (n: number) => `${n}位`, shared: "同順位", out: "脱落", house: "ハウス bot", points: "点", turns: (n: number) => `${n}ターン`,
 			target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "運営側で対局を終了",
 			upset: (p: string) => `番狂わせ・勝者の予測 ${p}`, comeback: (n: number) => `逆転・${n}点差から`,
@@ -31,7 +31,6 @@
 	}
 </script>
 
-<div class="scroll">
 	<table class="table">
 		<caption class="sr">{text.now.caption}</caption>
 		<thead>
@@ -40,15 +39,16 @@
 				<th scope="col">{text.now.finished}</th>
 				<th scope="col">{text.now.players}</th>
 				<th scope="col">{text.now.ended}</th>
-				<th scope="col"><span class="sr">{text.now.replay}</span></th>
 			</tr>
 		</thead>
 		<tbody>
 			{#each games as game (game.id)}
 				<tr>
 					<th scope="row" class="first">
-						<a class="link id" href="/games/{game.id}">#{String(game.id).padStart(4, "0")}</a>
-						<span class="badge">{game.ladder.toUpperCase()}</span>
+						<a class="id" href="/games/{game.id}">
+							<span class="link"><span class="sr">{text.now.open} </span>#{String(game.id).padStart(4, "0")}</span>
+							<span class="badge">{game.ladder.toUpperCase()}</span>
+						</a>
 					</th>
 					<td class="when secondary">{#if game.finished_at}<When at={game.finished_at} />{/if}</td>
 					<td>
@@ -76,29 +76,38 @@
 						{/each}
 						</div>
 					</td>
-					<td class="go"><a class="button" href="/games/{game.id}" aria-label="{text.now.open} {game.id}">{text.now.replay}</a></td>
 				</tr>
 			{/each}
 		</tbody>
 	</table>
-</div>
 
 <style>
-	.table { min-width: 760px }
 	.table th, .table td { vertical-align: top; padding-block: 12px }
 	.table td { height: auto }
 	tbody th { font: var(--font-data); text-align: left }
-	.first { position: sticky; left: 0; background: var(--color-background); z-index: 1; white-space: nowrap; width: 1% }
-	tbody tr:hover .first { background: var(--color-hover) }
-	.id { display: block; font-weight: 600; margin-bottom: 4px }
+	.first { width: 1% }
+	.id { display: grid; justify-items: start; align-items: center; gap: 4px; min-height: 44px; font-weight: 600 }
 	.when { white-space: nowrap }
-	.seats { display: grid; gap: 6px }
+	.seats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 260px }
 	.seats li { display: flex; align-items: center; gap: 8px; min-height: 28px; min-width: 0 }
 	.place { width: 26px; flex: none; color: var(--color-secondary); text-align: center }
-	.seats .clip { max-width: 240px }
+	.seats .clip { flex: 1; max-width: 240px }
 	.pts { min-width: 28px; font-weight: 700 }
 	.delta { font-size: 14px; min-width: 36px }
 	.end { display: grid; gap: 4px; justify-items: start; align-content: start }
 	.mark { color: var(--color-text); background: var(--color-selected) }
-	.go { text-align: right; width: 1%; white-space: nowrap }
+	@media (max-width: 899px) {
+		.table, tbody { display: block }
+		thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+		tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; padding-bottom: 10px; border-top: 1px solid var(--color-divider) }
+		.table th, .table td { padding: 0; border: 0; min-width: 0 }
+		.first { width: auto }
+		.id, .end { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px }
+		.when { align-self: center; text-align: right; white-space: normal; font: var(--font-caption) }
+		td:not(.when) { grid-column: 1 / -1 }
+		.seats { gap: 2px; min-width: 0 }
+		.seats li { gap: 6px; min-height: 32px }
+		.seats .clip { max-width: none }
+		.end { font: var(--font-caption) }
+	}
 </style>
