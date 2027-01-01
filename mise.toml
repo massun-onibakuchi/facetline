@@ -42,7 +42,7 @@ run = [
 
 [tasks."check:boundaries"]
 description = "Check domain isolation, server process dependencies and web module cycles"
-run = "node tools/check_boundaries.mjs"
+run = ["node tools/check_boundaries.mjs", "node --test tools/boundaries.test.mjs"]
 
 [tasks."check:go"]
 description = "Format and vet the Go code"

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, relative, resolve, sep } from "node:path";
-import { uiFiles } from "./design_files.mjs";
+import { uiModules } from "./design_files.mjs";
 
 // Use the compilers already installed for these workspaces, not regexes over source text.
 const { parse } = createRequire(import.meta.resolve("../web/app/package.json"))("svelte/compiler");
@@ -66,8 +66,7 @@ function unit(file) {
 }
 
 const edges = new Map();
-for (const file of uiFiles(process.cwd())) {
-  if (!/\.(ts|js|svelte)$/.test(file) || /\.(test|d)\.ts$/.test(file)) continue;
+for (const file of uiModules(process.cwd())) {
   const from = unit(file);
   if (!edges.has(from)) edges.set(from, new Set());
   for (const spec of imports(file)) {
@@ -86,7 +85,12 @@ for (const file of uiFiles(process.cwd())) {
 const done = new Set();
 function visit(name, stack) {
   if (done.has(name)) return;
-  if (stack.includes(name)) throw new Error(`Web dependency cycle: ${[...stack, name].join(" -> ")}`);
+  const start = stack.indexOf(name);
+  if (start !== -1) {
+    console.error(`Web dependency cycle: ${[...stack.slice(start), name].join(" -> ")}`);
+    process.exitCode = 1;
+    return;
+  }
   stack.push(name);
   for (const next of edges.get(name) ?? []) visit(next, stack);
   stack.pop();

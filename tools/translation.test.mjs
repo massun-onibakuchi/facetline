@@ -4,34 +4,15 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { pathToFileURL } from "node:url";
+import { hookFixture } from "./hook_fixture.mjs";
 import { translationGate } from "../.agents/hooks/translation.mjs";
 
 for (const host of ["omp", "pi"]) {
   test(`${host} reviews new translation pattern matches once per session`, async t => {
-    const root = mkdtempSync(join(tmpdir(), "facetline-translation-"));
-    t.after(() => rmSync(root, { recursive: true, force: true }));
-    execFileSync("git", ["init", "-q"], { cwd: root });
-    mkdirSync(join(root, "web/app/src/routes"), { recursive: true });
-    mkdirSync(join(root, "web/packages"));
-    for (const path of ["DESIGN.md", "web/app/design.ts", "web/app/vite.config.ts", "tools/check_design.mjs"]) {
-      mkdirSync(join(root, path, ".."), { recursive: true });
-      writeFileSync(join(root, path), "");
-    }
-    for (const file of ["TRANSLATION.json", "tools/design_files.mjs", "tools/check_skill_links.py", ".agents/hooks/check-gate.mjs",
-      ".agents/hooks/design.mjs", ".agents/hooks/skill-links.mjs", ".agents/hooks/translation.mjs",
-      `.${host}/extensions/repo-hooks.ts`]) cpSync(file, join(root, file));
-    writeFileSync(join(root, ".gitignore"), ".dev/\n");
+    let id = "first";
+    const { root, input, stop, reload } = await hookFixture(t, host, () => id);
     const file = join(root, "web/app/src/labels.ts");
     writeFileSync(file, 'export const words = ["Ranking", "順位表"];');
-    const extension = await import(pathToFileURL(join(root, `.${host}/extensions/repo-hooks.ts`)));
-    const handlers = {};
-    const reload = () => extension.default({ on: (name, fn) => { handlers[name] = fn; } });
-    reload();
-    let id = "first";
-    const ctx = { sessionManager: { getSessionId: () => id } };
-    const input = (source = "interactive") => handlers.input({ source }, ctx);
-    const stop = event => (handlers.session_stop ?? handlers.agent_before_settle)(event, ctx);
     const event = { outcome: "completed", entries: [] };
 
     input();
