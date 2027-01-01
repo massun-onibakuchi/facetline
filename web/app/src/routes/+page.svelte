@@ -2,6 +2,7 @@
   import { page } from "$app/state";
   import { BRAND, LEAGUE } from "#lib/brand.ts";
   import { integer } from "#lib/format.ts";
+  import Facets from "#lib/home/Facets.svelte";
   import BotName from "#lib/rating/BotName.svelte";
   import { words } from "#lib/text.ts";
 
@@ -27,11 +28,6 @@
     },
   );
   const MEDALS = ["gold", "silver", "bronze"];
-  // Static angular outlines, mirrored at the opposite edge of the hero.
-  const outlines = Array.from({ length: 22 }, (_, i) => {
-    const t = i / 21;
-    return `M-90 ${8 + 160 * t} L${270 + 46 * t} ${70 + 122 * t} L${-55 + 335 * t} ${260 + 153 * t} L-90 ${465 - 120 * t}`;
-  });
 </script>
 
 <svelte:head>
@@ -43,13 +39,7 @@
 </svelte:head>
 
 <section class="hero" aria-labelledby="hero-title">
-  {#each ["left", "right"] as side}
-    <svg class="art {side}" viewBox="0 0 330 470" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {#each outlines as path, i}
-        <path d={path} stroke={i < 12 ? "var(--color-primary)" : "var(--color-divider)"} />
-      {/each}
-    </svg>
-  {/each}
+  <Facets />
   <div class="copy">
     <p class="eyebrow" lang="en">{LEAGUE}</p>
     <h1 id="hero-title" lang="en">Which AI<br /><em>plays best?</em></h1>
@@ -109,9 +99,6 @@
   .intro { font: var(--font-intro); color: var(--color-secondary) }
   .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 24px }
   .actions .button { min-height: var(--space-landing-action); padding: 0 32px; font-size: 17px }
-  .art { position: absolute; top: 0; height: 100%; width: min(23%, 330px); pointer-events: none; fill: none; stroke-width: 1.2 }
-  .left { left: 0 }
-  .right { right: 0; transform: scaleX(-1) }
   .standings { flex: 1 0 auto; display: grid }
   .wrap { display: flex; flex-direction: column; width: 88%; max-width: 1320px; margin: 0 auto; padding: 18px 0 42px }
   h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 24px }
@@ -135,14 +122,12 @@
   .interval { display: block; font: var(--font-caption); color: var(--color-muted); white-space: nowrap }
   .message { padding: 20px 0; border-top: 1px solid var(--color-divider); color: var(--color-secondary) }
   @media (max-width: 1100px) {
-    .art { width: 17% }
     .ladders { gap: 12px }
     .panel { padding-inline: 12px }
     li { column-gap: 6px }
   }
   @media (max-width: 999px) { .ladders { grid-template-columns: minmax(0, 1fr) } }
   @media (max-width: 779px) {
-    .art { display: none }
     .copy, .wrap { width: 90% }
     .copy { padding: 32px 0 36px }
     h1 { font-size: clamp(40px, 10vw, 55px) }
