@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -324,6 +325,19 @@ func TestLifeOfABot(t *testing.T) {
 	}
 	if none := town.get("/v1/ladders/{ladder}/standings", "/v1/ladders/3p/standings?q=nobody"); none["ranked"] != 1.0 || none["total"] != 0.0 {
 		t.Errorf("a search without a match says %v", none)
+	}
+	// House bots join the history only when asked to, and after every ranked bot.
+	drawn := func(path string) (kinds []string) {
+		for _, line := range town.get("/v1/ladders/{ladder}/rating-history", path)["series"].([]any) {
+			kinds = append(kinds, line.(map[string]any)["bot"].(map[string]any)["kind"].(string))
+		}
+		return kinds
+	}
+	if kinds := drawn("/v1/ladders/3p/rating-history"); !slices.Equal(kinds, []string{"user"}) {
+		t.Errorf("the history draws %v", kinds)
+	}
+	if kinds := drawn("/v1/ladders/3p/rating-history?fill=house"); len(kinds) < 2 || kinds[0] != "user" || slices.Contains(kinds[1:], "user") {
+		t.Errorf("the filled history draws %v", kinds)
 	}
 	// In Santiago the clocks go forward at midnight: that day begins at one o'clock.
 	days := town.get("/v1/bots/{bot_id}/activity", fmt.Sprintf("/v1/bots/%d/activity?period=1y&tz=America/Santiago", botID))

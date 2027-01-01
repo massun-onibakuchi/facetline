@@ -150,11 +150,13 @@ paths:
       summary: Official rating snapshots over time for up to eight bots.
       description: |
         Draws stored snapshots. The period selects a time range and recomputes nothing. Without
-        `bot`, the top eight listed bots. Points are hourly for `7d`. Longer periods have the last
+        `bot`, the top eight listed bots, and with `fill` the strongest house bots after them while
+        fewer than eight are listed. Points are hourly for `7d`. Longer periods have the last
         estimate of every six hours for the last 30 days, and of each UTC day before that.
       parameters:
         - {$ref: '#/components/parameters/Ladder'}
         - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 8, items: {type: integer}}}
+        - {name: fill, in: query, description: Who takes the places that listed bots leave; has no effect with `bot`, schema: {enum: [house]}}
         - {$ref: '#/components/parameters/Period'}
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/RatingHistory'}}}}
@@ -1654,7 +1656,8 @@ components:
 
     HouseRow:
       type: object
-      required: [bot, policy, anchor, official, quick]
+      description: The counts are those of the run, as in a StandingRow, and zero or empty until one includes the bot.
+      required: [bot, policy, anchor, official, quick, games, placement_credits, eliminations, last_played_at, house_games, general_games, general_owners]
       properties:
         bot: {$ref: '#/components/schemas/BotRef'}
         policy: {type: string}
@@ -1663,6 +1666,13 @@ components:
           description: Null until a run includes the bot.
           oneOf: [{$ref: '#/components/schemas/Official'}, {type: 'null'}]
         quick: {$ref: '#/components/schemas/Quick'}
+        games: {type: integer}
+        placement_credits: {type: array, items: {type: number}}
+        eliminations: {type: integer}
+        last_played_at: {type: [string, 'null'], format: date-time}
+        house_games: {type: integer}
+        general_games: {type: integer}
+        general_owners: {type: integer}
 
     RatingPoint:
       type: object
