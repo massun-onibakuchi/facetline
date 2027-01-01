@@ -60,6 +60,11 @@
         { "text": "対戦人数", "when": "choosing between 2P, 3P and 4P" }
       ],
       "note": "Choose a more specific natural expression when the context calls for it."
+    },
+    {
+      "match": "段目",
+      "suggestions": [{ "text": "Tier 1", "when": "the tier of a development card, its deck or its market row" }],
+      "note": "Keep Tier in English with an Arabic numeral, never 段. 段階 for the steps of a penalty is unrelated."
     }
   ],
   "copy_rules": [

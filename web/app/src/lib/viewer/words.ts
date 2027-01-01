@@ -69,7 +69,7 @@ export const text = words(
     eliminated: (r: EliminationReason) => `脱落: ${({ timeout: "時間切れ", disconnect: "切断", violation: "不正な手", disqualified: "失格" })[r]}`,
     place: (n: number) => `${n}位`, ratingChange: "速報レートの増減",
     boardLabel: "対局の盤面", boardHelp: "← → で1手、スペースで再生、Home と End で最初と最後へ",
-    inspect: "詳細", close: "閉じる", cost: "コスト", requires: "必要", tier: (n: number) => `段${n}`, bonus: "ボーナス", inBank: (n: number) => `銀行に${n}個`, deck: "山札",
+    inspect: "詳細", close: "閉じる", cost: "コスト", requires: "必要", tier: (n: number) => `Tier ${n}`, bonus: "ボーナス", inBank: (n: number) => `銀行に${n}個`, deck: "山札",
     cardTitle: (id: number) => `カード ${id}`, nobleTitle: (id: number) => `貴族 ${id}`, stackTitle: "宝石",
     transport: "再生", first: "最初の局面", previous: "1手戻る", play: "再生", pause: "一時停止", next: "1手進む", last: "最後の局面",
     back: "戻る", forward: "進む", follow: "ライブ", following: "最新の手を追っています", position: "対局内の位置",
@@ -111,9 +111,9 @@ export function gemList(lang: Lang, gems: readonly number[]): string {
 
 export function cardWords(lang: Lang, catalog: Catalog | null, id: number | null, tier: number): string {
   const card = id === null ? undefined : catalog?.cards.find((c) => c.id === id);
-  if (!card) return lang === "ja" ? `段${tier}のカード` : `a tier ${tier} card`;
+  if (!card) return lang === "ja" ? `Tier ${tier}のカード` : `a tier ${tier} card`;
   const bonus = names(lang)[COLORS.indexOf(card.bonus)]!;
-  return lang === "ja" ? `段${card.tier}の${bonus}カード（${card.prestige}点）` : `a tier ${card.tier} ${bonus} card (${card.prestige} ${card.prestige === 1 ? "point" : "points"})`;
+  return lang === "ja" ? `Tier ${card.tier}の${bonus}カード（${card.prestige}点）` : `a tier ${card.tier} ${bonus} card (${card.prestige} ${card.prestige === 1 ? "point" : "points"})`;
 }
 
 /** What a step did, as one sentence about the seat that acted. */
@@ -126,7 +126,7 @@ export function summary(lang: Lang, s: Summary, catalog: Catalog | null): string
       return gave.some(Boolean) ? `${out}${en ? `, returned ${gemList(lang, gave)}` : `、${gemList(lang, gave)}を返却`}` : out;
     }
     case "reserve": {
-      const what = s.source === "deck" ? (s.card === null ? (en ? `an unseen tier ${s.tier} card` : `段${s.tier}の山札の1枚`) : cardWords(lang, catalog, s.card, s.tier)) : cardWords(lang, catalog, s.card, s.tier);
+      const what = s.source === "deck" ? (s.card === null ? (en ? `an unseen tier ${s.tier} card` : `Tier ${s.tier}の山札の1枚`) : cardWords(lang, catalog, s.card, s.tier)) : cardWords(lang, catalog, s.card, s.tier);
       return en ? `Reserved ${what}${s.gold ? ", took gold" : ""}` : `${what}を予約${s.gold ? "、金を取得" : ""}`;
     }
     case "buy": {
