@@ -31,7 +31,6 @@
 	}
 </script>
 
-<div class="scroll">
 	<table class="table">
 		<caption class="sr">{text.now.caption}</caption>
 		<thead>
@@ -81,37 +80,34 @@
 			{/each}
 		</tbody>
 	</table>
-</div>
 
 <style>
-	.table { min-width: 640px }
 	.table th, .table td { vertical-align: top; padding-block: 12px }
 	.table td { height: auto }
 	tbody th { font: var(--font-data); text-align: left }
-	.first { position: sticky; left: 0; background: var(--color-background); z-index: 1; white-space: nowrap; width: 1% }
-	tbody tr:hover .first { background: var(--color-hover) }
-	.id { display: grid; gap: 4px; justify-items: start; align-items: center; min-height: 44px; font-weight: 600 }
+	.first { width: 1% }
+	.id { display: grid; justify-items: start; align-items: center; gap: 4px; min-height: 44px; font-weight: 600 }
 	.when { white-space: nowrap }
-	.seats { display: grid; gap: 6px }
+	.seats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 260px }
 	.seats li { display: flex; align-items: center; gap: 8px; min-height: 28px; min-width: 0 }
 	.place { width: 26px; flex: none; color: var(--color-secondary); text-align: center }
-	.seats .clip { max-width: 240px }
+	.seats .clip { flex: 1; max-width: 240px }
 	.pts { min-width: 28px; font-weight: 700 }
 	.delta { font-size: 14px; min-width: 36px }
 	.end { display: grid; gap: 4px; justify-items: start; align-content: start }
 	.mark { color: var(--color-text); background: var(--color-selected) }
-	@media (max-width: 767px) {
-		.table, tbody { display: block; min-width: 0 }
+	@media (max-width: 899px) {
+		.table, tbody { display: block }
 		thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 		tbody tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 8px; padding-bottom: 10px; border-top: 1px solid var(--color-divider) }
 		.table th, .table td { padding: 0; border: 0; min-width: 0 }
-		.first { position: static; width: auto; background: transparent }
+		.first { width: auto }
 		.id, .end { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px }
-		.when { align-self: center; text-align: right; white-space: normal }
+		.when { align-self: center; text-align: right; white-space: normal; font: var(--font-caption) }
 		td:not(.when) { grid-column: 1 / -1 }
-		.seats { gap: 2px; grid-template-columns: minmax(0, 1fr) }
+		.seats { gap: 2px; min-width: 0 }
 		.seats li { gap: 6px; min-height: 32px }
-		.seats .clip { flex: 1; max-width: none }
+		.seats .clip { max-width: none }
 		.end { font: var(--font-caption) }
 	}
 </style>

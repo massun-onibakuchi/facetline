@@ -115,15 +115,15 @@
 <div class="page">
 	<header>
 		<h1>{text.now.h1}</h1>
+		<div class="ladder">
+			<Switch label={text.now.ladder} options={ladders} value={search.ladder ?? ""} href={(l) => without({ ladder: l || null })} />
+		</div>
 		<button class="button" type="button" aria-expanded={expanded} aria-controls="replay-filters" onclick={() => expanded = !expanded}>
 			{text.now.filters}
 			<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
 		</button>
 	</header>
 
-	<div class="ladder">
-		<Switch label={text.now.ladder} options={ladders} value={search.ladder ?? ""} href={(l) => without({ ladder: l || null })} />
-	</div>
 	<section id="replay-filters" class="panel filters" aria-label={text.now.filters} hidden={!expanded}>
 		<div class="who"><Picker ladder={search.ladder} pick={picked} /></div>
 		<label class="field">
@@ -140,7 +140,7 @@
 				{#each ENDS as end (end)}<option value={end}>{text.now[end]}</option>{/each}
 			</select>
 		</label>
-		<label class="field">
+		<label class="field place">
 			<span>{text.now.place}</span>
 			<select class="input" value={String(search.place ?? "")} disabled={!named(search)} aria-describedby="place-why" onchange={(e) => go({ place: ([1, 2, 3, 4] as const).find((p) => String(p) === e.currentTarget.value) ?? null })}>
 				<option value="">{text.now.any}</option>
@@ -191,19 +191,17 @@
 </div>
 
 <style>
-	header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px }
+	header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px }
+	h1 { margin-right: auto }
 	[aria-expanded="true"] svg { transform: rotate(180deg) }
-	.ladder { width: fit-content }
-	.filters { margin-top: 8px }
-	.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: end; margin-bottom: 16px }
+	.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: end; margin-bottom: 12px }
 	.filters > :global(*) { min-width: 0 }
 	.filters :global(.field) { grid-template-columns: minmax(0, 1fr) }
 	.filters :global(.input) { min-width: 0 }
-	.who { grid-column: auto }
 	.note { grid-column: 1 / -1 }
 	select.input { appearance: none; padding-right: 36px; background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23C0C3CC' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center }
 	select.input:disabled { opacity: .5 }
-	.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; min-height: 32px }
+	.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px }
 	.chips:empty { display: none }
 	.chips, .chips li { min-width: 0; max-width: 100% }
 	.chips { display: flex; flex-wrap: wrap; gap: 8px }
@@ -214,16 +212,14 @@
 	.summary .button { min-height: 36px }
 	.more { display: grid; justify-items: center; gap: 8px; margin: 24px 0 }
 	:global(.archives) { margin-top: 32px }
-	@media (max-width: 1199px) {
-		.filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-		.who { grid-column: 1 / -1 }
-	}
 	@media (max-width: 767px) {
 		.page { padding-top: 8px }
-		.ladder { width: 100% }
+		.ladder { order: 1; width: 100% }
 		.ladder :global(a) { flex: 1; min-width: 0; padding-inline: 4px }
-		.filters { padding: 12px; gap: 12px }
-		.filters :global(.input) { width: 100% }
+		.filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; gap: 12px }
+		.who, .place { grid-column: 1 / -1 }
 	}
-	@media (max-width: 479px) { .filters { grid-template-columns: minmax(0, 1fr) } }
+	@media (max-width: 359px) {
+		.filters { grid-template-columns: minmax(0, 1fr) }
+	}
 </style>
