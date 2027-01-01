@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -73,5 +74,33 @@ func TestAccess(t *testing.T) {
 		if access.check(t.Context(), bad, now) == nil {
 			t.Errorf("%s was let through", name)
 		}
+	}
+}
+
+func TestSignInReplayBudget(t *testing.T) {
+	var exchanges atomic.Int32
+	github := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		exchanges.Add(1)
+		fmt.Fprint(w, `{"error":"bad_verification_code"}`)
+	}))
+	defer github.Close()
+	s := &Server{Config: Config{GitHub: GitHub{SiteURL: github.URL}}, signIns: newLimiter(10 * time.Minute)}
+	state := s.seal(signIn{State: "test", Until: time.Now().Add(time.Minute)})
+	callback := func(address string) error {
+		r := httptest.NewRequest("GET", "/v1/auth/github/callback?state=test&code=used", nil)
+		r.RemoteAddr = address
+		r.AddCookie(cookie(signInCookie, state, signInLasts))
+		return s.finishSignIn(httptest.NewRecorder(), r)
+	}
+	for range 30 {
+		callback("192.0.2.1:1234")
+	}
+	err := callback("192.0.2.1:5678")
+	if p, ok := err.(*problem); !ok || p.Retry <= 0 || exchanges.Load() != 30 {
+		t.Fatalf("replayed callback: %v, %d exchanges", err, exchanges.Load())
+	}
+	callback("192.0.2.2:1234")
+	if exchanges.Load() != 31 {
+		t.Fatal("another caller was blocked")
 	}
 }
