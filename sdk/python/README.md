@@ -36,9 +36,9 @@ bot would make in it now.
 `decide` を書くだけで、接続、対局の申し込み、再接続はパッケージが引き受けます。Python 3.10 以上、依存は一つ、MIT ライセンスです。
 
 1. `pip install facetline` を実行し、リリースのページから `facetline` 本体を取得します。
-2. 手元で試します。ルール、時計、プロトコルはアリーナと同じです。
+2. 手元で試します。ルール、持ち時間、プロトコルは Facetline と同じです。
    `facetline local -bot 'mine=python anything.py' -policy greedy-v1 -games 100`
-3. アリーナにサインインして bot を登録し、トークンを環境変数 `FACETLINE_TOKEN` に入れます。
+3. Facetline にサインインして bot を登録し、トークンを環境変数 `FACETLINE_TOKEN` に設定します。
 4. `python anything.py` で参加します。新しい bot はまず練習対局を 1 局行い、手を拒否されずに終えれば、そのままランク戦に進みます。
 
 `request.observation` が局面、`request.legal` がすべての合法手、`request.time_left()` が残り秒数です。`report` で思考の内容を

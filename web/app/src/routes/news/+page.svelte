@@ -19,7 +19,7 @@
 			announced: "Announced", note: "Note", settingsNone: "No settings are published.",
 		},
 		{
-			title: `お知らせ · ${BRAND}`, about: `${BRAND} アリーナのお知らせ、メンテナンス、ルール変更、障害情報と、現在の競技設定およびその履歴。`, h1: "お知らせ",
+			title: `お知らせ · ${BRAND}`, about: `${BRAND} のお知らせ、メンテナンス、ルール変更、障害情報、現在の競技設定とその変更履歴`, h1: "お知らせ",
 			news: "ニュース", maintenance: "メンテナンス", rules: "ルール", incident: "障害", published: "公開", effective: "適用開始",
 			none: "お知らせはまだありません", noneWhy: "ニュース、メンテナンス、ルール変更がここに表示されます。", more: "さらに読み込む", again: "もう一度試す", failed: "続きのお知らせを読み込めませんでした。", loaded: (n: number) => `${n} 件のお知らせを追加しました`,
 			settings: "競技設定", settingsAbout: "現在有効な値です。変更は適用前にここで告知され、以前の値も残ります。",

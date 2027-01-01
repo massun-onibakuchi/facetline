@@ -7,7 +7,7 @@
 
 <Section id="authority" title="ルールを決めるのはエンジン">
 	<p>
-		ルール、合法手、時計、脱落、最終順位、対局の記録は、このプロジェクトの <code>engine</code> パッケージという 1 つの審判がすべて決めます。アリーナも <code>facetline local</code> も、記録の再生検証も同じエンジンを動かしていて、ほかに対局を判定するものはありません。このページは、そのエンジンの動きを説明します。対局のルールセットは記録に名前が残り（<code>facetline-splendor-2p-v1</code>、<code>-3p-v1</code>、<code>-4p-v1</code>）、変わることはありません。挙動を変えるときは新しいルールセットになります。
+		ルール、合法手、持ち時間、脱落、最終順位、対局記録は、すべてこのプロジェクトの <code>engine</code> パッケージで決まります。Facetline の対局、<code>facetline local</code>、記録の再生検証には、いずれも同じエンジンを使います。このページでは、そのエンジンの動作を説明します。ルールセットの名前（<code>facetline-splendor-2p-v1</code>、<code>-3p-v1</code>、<code>-4p-v1</code>）は対局記録に残り、後から変わることはありません。動作を変更する場合は、新しいルールセットを作ります。
 	</p>
 </Section>
 

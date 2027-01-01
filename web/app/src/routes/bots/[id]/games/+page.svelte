@@ -37,7 +37,7 @@
 			noneTitle: "条件に合う対局はありません", noneWhy: "絞り込みを変更するか外すと、ほかの対局が表示されます。", busyTitle: "検索範囲が広すぎます", busyWhy: "日付で期間を絞って、もう一度お試しください。",
 			list: "完了した対局", other: "ほかのページ", shown: "局", apply: "適用",
 			ranges: { "7d": "7日間", "30d": "30日間", "90d": "90日間", "1y": "1年間", all: "全期間", custom: "日付を指定" },
-			ends: { target_score: "目標点に到達", turn_cap: "手数上限", arena_end: "アリーナ終了" },
+			ends: { target_score: "目標点に到達", turn_cap: "手数上限", arena_end: "運営側で対局を終了" },
 			classes: { all: "すべての相手", house: "ハウスbot", general: "一般のbot" },
 			orders: { "finished_at:desc": "新しい順", "finished_at:asc": "古い順", "placement:asc": "順位が良い順", "placement:desc": "順位が悪い順", "prestige:desc": "威信点が多い順", "prestige:asc": "威信点が少ない順", "purchased_cards:desc": "購入が多い順", "purchased_cards:asc": "購入が少ない順", "quick_delta:desc": "増加が大きい順", "quick_delta:asc": "減少が大きい順" },
 			chip: { seat: (s: string) => `席${s}`, place: (p: string) => `${p}`, credit: (p: string) => `${p}に数える対局`, owner: (n: string) => `オーナー ${n}`, void: "無効の対局" },

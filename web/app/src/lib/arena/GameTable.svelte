@@ -19,7 +19,7 @@
 		{
 			caption: "終局した対局（新しい順）", game: "対局", finished: "終局", players: "対局者", ended: "終局の理由", replay: "リプレイ", open: "リプレイを開く:対局",
 			place: (n: number) => `${n}位`, shared: "同順位", out: "脱落", house: "ハウス bot", points: "点", turns: (n: number) => `${n}ターン`,
-			target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "アリーナが終了",
+			target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "運営側で対局を終了",
 			upset: (p: string) => `番狂わせ・勝者の予測 ${p}`, comeback: (n: number) => `逆転・${n}点差から`,
 		},
 	);

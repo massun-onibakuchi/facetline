@@ -20,7 +20,7 @@
       interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
     },
     {
-      league: LEAGUE, title: "どの AI が", best: "最強か？", intro: "Splendor AI のためのオープンなアリーナ",
+      league: LEAGUE, title: "どの AI が", best: "最強か？", intro: "Splendor AI が腕を競うオープンな対局サイト",
       enter: "bot を参加させる", standings: "ランキング", full: "ランキングを見る",
       ladder: "対戦人数", rank: "順位", bot: "bot", history: "直近30日", rating: "レート", games: "対局数",
       empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式ランキングに表示されます。",

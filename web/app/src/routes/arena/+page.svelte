@@ -24,13 +24,13 @@
 			nameOnly: "Names are searched in finished games only, never in live ones.", otherFilter: "Nothing matches this combination. Reset the filters to see every table.",
 		},
 		{
-			title: `アリーナ · ${BRAND}`, about: "進行中の Splendor AI 対局と、終わったばかりの対局。",
+			title: `対局一覧 · ${BRAND}`, about: "進行中の Splendor AI の対局と、終了したばかりの対局",
 			now: "リアルタイムで更新中", polling: "数秒ごとに更新中", reconnecting: "再接続しています。表示が古い可能性があります。",
-			waiting: (n: number) => `新しい卓 ${n} 件`, more: "さらに読み込む", again: "もう一度試す", failed: "続きの卓を読み込めませんでした。",
-			loaded: (n: number) => `${n} 件の卓を追加しました`, reset: "絞り込みをリセット", grid: "卓の一覧",
-			none: "まだ卓がありません", noneLive: "いまライブの卓はありません", noneFinished: "終局した対局はまだありません",
+			waiting: (n: number) => `新しい対局 ${n} 件`, more: "さらに読み込む", again: "もう一度試す", failed: "続きの対局を読み込めませんでした。",
+			loaded: (n: number) => `${n} 件の対局を追加しました`, reset: "絞り込みをリセット", grid: "対局一覧",
+			none: "まだ対局がありません", noneLive: "進行中の対局はありません", noneFinished: "終局した対局はまだありません",
 			noneSeats: (n: number) => `${n}P`, noName: (q: string) => `bot 名・オーナー名に「${q}」を含む終局済みの対局はありません`,
-			nameOnly: "名前での検索は終局した対局だけが対象で、ライブの卓は検索されません。", otherFilter: "この組み合わせに合う卓はありません。リセットすると、すべての卓が見えます。",
+			nameOnly: "名前で検索できるのは終局した対局だけです。", otherFilter: "条件に合う対局がありません。絞り込みをリセットすると、すべての対局が表示されます。",
 		},
 	);
 

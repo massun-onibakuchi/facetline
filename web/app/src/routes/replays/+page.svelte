@@ -31,9 +31,9 @@
 		},
 		{
 			title: `リプレイ · ${BRAND}`, about: "終局した Splendor AI の対局を、部門、bot・オーナー、日付、終局の理由、順位で絞り込み、リプレイで開けます。",
-			h1: "リプレイ", intro: "終局したランク戦を新しい順に並べています。進行中の対局は名前がまだ出ないため、アリーナに表示されます。",
+			h1: "リプレイ", intro: "終局したランク戦を新しい順に表示します。進行中の対局は、参加者の名前を伏せて対局一覧に表示します。",
 			filters: "絞り込み", ladder: "部門", all: "すべて", highlight: "注目局", end: "終局の理由", place: "bot・オーナーの順位", from: "開始日", to: "終了日",
-			any: "指定なし", upset: "番狂わせ", comeback: "逆転", target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "アリーナが終了",
+			any: "指定なし", upset: "番狂わせ", comeback: "逆転", target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "運営側で対局を終了",
 			placeN: (n: number) => `${n}位`, placeNeeds: "先に bot かオーナーを選んでください。", utc: "日付は UTC です。",
 			chips: "適用中の絞り込み", remove: (what: string) => `絞り込みを外す:${what}`, reset: "リセット",
 			chipLadder: (l: string) => `部門 ${l}`, chipBot: (n: string) => `bot ${n}`, chipOwner: (n: string) => `オーナー ${n}`, chipName: (n: string) => `名前「${n}」`,

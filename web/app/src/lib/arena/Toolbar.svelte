@@ -13,7 +13,7 @@
 			search: "Search finished games by name",
 		},
 		{
-			title: "アリーナ", status: "状態", seats: "卓の人数", all: "すべて", live: "ライブ", finished: "終局",
+			title: "対局一覧", status: "状態", seats: "卓の人数", all: "すべて", live: "進行中", finished: "終局",
 			search: "終局した対局を名前で検索",
 		},
 	);

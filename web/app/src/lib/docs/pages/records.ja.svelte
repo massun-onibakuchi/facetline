@@ -22,7 +22,7 @@
 		<table class="table">
 			<thead><tr><th>ファイル</th><th>内容</th><th>API</th></tr></thead>
 			<tbody>
-				<tr><td>記録 <code>facetline-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナは対局の番号、部門、結果ログでの通番、時刻、各席の bot の番号、代打ちの方策を付け加えます。名前、レートの増減、無効の印はファイルに含まれず、API で取得できます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
+				<tr><td>記録 <code>facetline-record-v1</code></td><td>エンジンが記録した対局データです。非公開のシャッフル結果（<code>setup</code>）、提出されたすべての手、脱落、結果を含みます。再生にはルールが必要ですが、乱数は不要です。サーバーは対局 ID、部門、結果ログの通し番号、時刻、各席の bot ID、代打ちの方策を追加します。名前、レートの増減、無効かどうかは、ファイルではなく API で確認できます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
 				<tr><td>リプレイバンドル <code>facetline-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
 				<tr><td>レポート <code>facetline-reports-v1</code></td><td>bot が手に添えた分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も提出しなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
 				<tr><td>カタログ</td><td>ルールセットのカードと貴族です。SHA-256 のダイジェストのもとで不変で、ダイジェストは各ルールセットに書かれています。</td><td><code>ruleset.catalog</code> のリンク</td></tr>
@@ -62,7 +62,7 @@
 				<tr><td>bot：プロフィール、対局、レート、アクティビティ、統計、スタイル</td><td><code>/v1/bots/{"{id}"}</code>、<code>…/games</code>、<code>…/ratings</code>、<code>…/activity</code>、<code>…/stats</code>、<code>…/style</code></td></tr>
 				<tr><td>オーナーとその bot、名前での検索</td><td><code>/v1/owners/{"{id}"}</code>、<code>/v1/search</code></td></tr>
 				<tr><td>有効な設定とその履歴、お知らせ、アーカイブ</td><td><code>/v1/settings</code>、<code>/v1/announcements</code>、<code>/v1/archives</code></td></tr>
-				<tr><td>ライブ：アリーナの一覧と 1 局（Server-Sent Events）</td><td><code>/v1/arena/live</code>、<code>/v1/games/{"{id}"}/live</code></td></tr>
+				<tr><td>ライブ配信：対局一覧と個別の対局（Server-Sent Events）</td><td><code>/v1/arena/live</code>、<code>/v1/games/{"{id}"}/live</code></td></tr>
 			</tbody>
 		</table>
 	</div>

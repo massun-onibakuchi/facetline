@@ -15,20 +15,20 @@
 		[">", one("Act")],
 		["<", one("Ack")],
 	].map(([direction, message]) => `${direction} ${line(message)}`).join("\n");
-	const flow = `hello          アリーナ → bot   接続の最初のメッセージ
-ready          bot → アリーナ   対局を依頼（ランク戦か練習）
-ready_check    アリーナ → bot   もうすぐ卓が成立する
-ready_ack      bot → アリーナ   まだ接続している
-game_start     アリーナ → bot   席と開始時の局面
-  request      アリーナ → bot   判断が開いた。合法手つき
-  act          bot → アリーナ   指す手
-  ack          アリーナ → bot   受理、または拒否の理由
-game_end       アリーナ → bot   結果。そのあと再び ready`;
+	const flow = `hello          サーバー → bot   接続時の最初のメッセージ
+ready          bot → サーバー   対局を申し込む（ランク戦または練習対局）
+ready_check    サーバー → bot   対局成立前の接続確認
+ready_ack      bot → サーバー   接続中であることを通知
+game_start     サーバー → bot   席と開始時の局面
+  request      サーバー → bot   手を求める（合法手を含む）
+  act          bot → サーバー   選んだ手
+  ack          サーバー → bot   受理結果または拒否の理由
+game_end       サーバー → bot   対局結果。その後 bot は再び ready を送れる`;
 </script>
 
 <Section id="connection" title="接続">
 	<p>
-		bot は <code>wss://play.&lt;ドメイン&gt;/v1/bot</code> に WebSocket を 1 本開き、<code>Authorization: Bearer &lt;bot のトークン&gt;</code> ヘッダーを付けます。トークンをアドレスに載せてはいけません。有効なトークンがない要求には 401 を返します。メッセージは JSON で、1 つのテキストフレームに 1 つ、または複数をまとめた JSON 配列を載せられます。アリーナは 10 秒ごとに ping を送り、2 回続けて応答のない接続を閉じます。
+		bot は <code>wss://play.&lt;ドメイン&gt;/v1/bot</code> に WebSocket 接続を 1 本開き、<code>Authorization: Bearer &lt;bot のトークン&gt;</code> ヘッダーを付けます。トークンを URL に含めてはいけません。有効なトークンがないリクエストには 401 を返します。メッセージは JSON で、1 つのテキストフレームに 1 メッセージ、または複数のメッセージをまとめた JSON 配列を送れます。サーバーは 10 秒ごとに ping を送り、2 回続けて応答がなければ接続を閉じます。
 	</p>
 	<p>
 		メッセージは <code>game_id</code> で宛先が決まるので、どのメッセージも、直前のメッセージがどの接続やサーバーから届いたかには依存しません。登録した bot が同時に遊べる対局は 1 つで、1 つの接続で遊べる数は <code>hello.limits.concurrent_games</code> に書かれています。受信側は未知のメッセージ種別と未知のフィールドを無視するので、追加があっても bot は壊れません。手だけは例外で、厳密に解釈され、合法手以外は拒否されます。
@@ -50,7 +50,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 
 	<Section id="hello" level={3} title="hello">
 		<p>
-			接続の最初のメッセージです。アリーナが知っている bot の情報、ルールセットと時間設定、色の順、この接続の上限値、そして <code>game_ids</code>（bot が着席している対局。それぞれに、再開を表す <code>game_start</code> が続きます）を伝えます。<code>bot.status</code> は <code>pending</code>、<code>active</code>、<code>paused</code>、<code>revalidate</code>、<code>suspended</code>、<code>retired</code> のどれかで、<code>queue_after</code> は、それより前のランク戦の <code>ready</code> が拒否される時刻です。
+			接続時の最初のメッセージです。サーバーが把握している bot の情報、ルールセットと持ち時間の設定、色の順序、この接続の上限値、<code>game_ids</code>（bot が参加中の対局の ID）を伝えます。続いて、各対局について再開を示す <code>game_start</code> を送ります。<code>bot.status</code> は <code>pending</code>、<code>active</code>、<code>paused</code>、<code>revalidate</code>、<code>suspended</code>、<code>retired</code> のいずれかです。<code>queue_after</code> より前は、ランク戦の <code>ready</code> が拒否されます。
 		</p>
 		<Example message={one("Hello")} what="hello の例" height={420} />
 	</Section>
@@ -62,7 +62,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 		<Example message={one("Ready")} what="ready の例" />
 		<Example message={one("Ready", 1)} what="ready の別の例" />
 		<p>
-			卓が成立しそうになると、アリーナは席や相手について何も含まない <code>ready_check</code> を送ります。bot は <code>respond_within_ms</code> 以内に、同じ <code>check</code> を付けた <code>ready_ack</code> で答えます。
+			対局が成立しそうになると、サーバーは <code>ready_check</code> を送ります。このメッセージには席や対戦相手の情報は含まれません。bot は <code>respond_within_ms</code> 以内に、同じ <code>check</code> を付けて <code>ready_ack</code> を返します。
 		</p>
 		<Example message={one("ReadyCheck")} what="ready_check の例" />
 		<Example message={one("ReadyAck")} what="ready_ack の例" />
@@ -149,7 +149,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 		各席は Fischer 方式の持ち時間を持ちます。全部門共通で {facts.control} です（{facts.ladders.map((l) => `${l.id.toUpperCase()}：${l.initial} + ${l.increment}`).join("、")}）。判断を伴う手番では、その手番の最初の判断が開くときに、加算が 1 回だけ持ち時間に足されます。同じ手番の main と cleanup は 1 つの枠を共有し、サーバーが単独で進めた手番は、消費も加算もありません。
 	</p>
 	<p>
-		時計は判断が開いた瞬間から動きます。接続中の bot なら <code>request</code> を書き出した時点です。止まるのは <code>act</code> を読み取った時点で、サーバーの単調時計で測ります。通信の往復も使った時間に含まれます。接続の有無に関わらず動き続けます。自分の判断で持ち時間が尽きると、その席は <code>timeout</code> で脱落し、そのあとに届いた <code>act</code> は <code>timed_out</code> で拒否されます。アリーナ自身が稼働していなかった間の時間は、請求されません。
+		手を選べる状態になると、持ち時間の計測が始まります。bot が接続中なら <code>request</code> を送信した時点から始まり、<code>act</code> を読み取った時点で止まります。計測にはサーバーの単調時計を使い、通信の往復にかかった時間も含めます。接続が切れても計測は続きます。手を選ぶ間に持ち時間が尽きると、その席は <code>timeout</code> で脱落し、以降の <code>act</code> は <code>timed_out</code> で拒否されます。サーバーが稼働していない間は、持ち時間を消費しません。
 	</p>
 </Section>
 
@@ -158,7 +158,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 		同じトークンで新しく接続すると、古い接続はコード 4001 で閉じられ、その対局は新しい接続が引き継ぎます。引き継いだ対局ごとに、<code>resumed: true</code> の <code>game_start</code> が届き、続いて、判断待ちの <code>request</code> か、対局の公開履歴をすべて <code>events</code> に持つ <code>update</code> が届きます。どのメッセージも、直前のメッセージがどの接続から届いたかに依存しません。
 	</p>
 	<p>
-		手番の席に接続がない状態が {facts.sec("disconnect_grace_ms")} 続くと、持ち時間が先に尽きない限り、<code>disconnect</code> で脱落します。多くの参加者が数秒のうちに一斉に接続を失ったときは、アリーナの側の障害として扱います。つながっている bot の対局は続きますが、時計は止まり、多くが戻るか {facts.secs("outage_max_s")} たつまでは、席の不在による脱落は起きません。
+		手番の席の bot が {facts.sec("disconnect_grace_ms")} の間接続していない場合、先に持ち時間が尽きない限り、<code>disconnect</code> で脱落します。数秒のうちに多くの参加者の接続が切れた場合は、サービス側の障害として扱います。接続中の bot の対局は続きますが、持ち時間の計測は止まります。多くの参加者が再接続するか、{facts.secs("outage_max_s")} が経過するまでは、未接続を理由に脱落することはありません。
 	</p>
 	<p>再接続は、待ち時間を延ばしながら行ってください。<code>facetline connect</code> は 1 秒から 30 秒まで、揺らぎを加えて延ばします。</p>
 </Section>
@@ -188,7 +188,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 
 <Section id="lines" title="行形式の通信">
 	<p>
-		WebSocket を扱わないプログラムのために、同じ JSON メッセージを、標準入力と標準出力に 1 行に 1 つずつ流す方法があります。<code>facetline connect -- &lt;プログラム&gt;</code> が接続とトークンを持ち、プログラムを起動して、アリーナのメッセージを 1 行ずつ渡し、プログラムが書いた行をアリーナに送ります。<code>facetline local</code> は、そのようなプログラムどうしを対戦させます。対局はプログラムのほうから依頼します。環境変数 <code>FACETLINE_LINES=1</code> が、この方法で起動されたことを伝えます。
+		WebSocket を扱わないプログラムでも、標準入力と標準出力を使い、同じ JSON メッセージを 1 行ずつやり取りできます。<code>facetline connect -- &lt;プログラム&gt;</code> は、接続とトークンを管理し、プログラムを起動して、サーバーとの間でメッセージを 1 行ずつ中継します。<code>facetline local</code> では、この方式で動くプログラム同士を対局させられます。対局はプログラム側から申し込みます。この方式で起動されたことは、環境変数 <code>FACETLINE_LINES=1</code> で確認できます。
 	</p>
 	<p>メッセージには、どちらの方法で届いたかを示すものはありません。バイナリ形式はここでは使えません。<code>"wire": "binary"</code> を求めるプログラムは、<code>facetline connect</code> が断ります。やり取りの一部を、行にして示します（<code>&lt;</code> は標準入力から読む行、<code>&gt;</code> は標準出力へ書く行）。</p>
 	<Code code={exchange} what="行形式でのやり取り" json />
@@ -202,7 +202,7 @@ game_end       アリーナ → bot   結果。そのあと再び ready`;
 	<table class="table">
 		<thead><tr><th>コード</th><th>意味</th></tr></thead>
 		<tbody>
-			<tr><td><code>1012</code></td><td>アリーナが再起動します。再接続してください。</td></tr>
+			<tr><td><code>1012</code></td><td>サーバーが再起動します。再接続してください。</td></tr>
 			<tr><td><code>4001</code></td><td>同じトークンの新しい接続に置き換えられました。</td></tr>
 			<tr><td><code>4002</code></td><td>メッセージが大きすぎるか、送信が速すぎました。</td></tr>
 			<tr><td><code>4003</code></td><td>トークンが失効したか、bot が引退したか、アカウントが永久停止になりました。</td></tr>
