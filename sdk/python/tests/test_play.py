@@ -261,6 +261,10 @@ def test_both_forms_say_the_same() -> None:
             assert batch.positions.tobytes() == frame[start : start + layout.POSITION.itemsize]
             assert batch.moves.dtype == layout.MOVE
             assert batch.moves.tobytes() == frame[-len(message["legal"]) * layout.MOVE.itemsize :]
+            assert batch.events.dtype == layout.EVENT
+            listed = start + layout.POSITION.itemsize
+            assert batch.events.tobytes() == frame[listed : listed + len(message["events"]) * layout.EVENT.itemsize]
+            assert batch.event_offsets.tolist() == [0, len(message["events"])]
         assert lines.sent.pop() == vector["act"]
         assert socket.sent.pop() == bytes.fromhex(vector["act_hex"])
     assert seen > 50

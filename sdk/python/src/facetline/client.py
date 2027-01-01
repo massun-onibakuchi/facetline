@@ -130,7 +130,7 @@ class Session:
         self, bot: Any, link: Link, mode: Literal["ranked", "practice"], games: int | None, at_once: int
     ) -> None:
         self.bot, self.link, self.mode, self.left, self.at_once = bot, link, mode, games, at_once
-        self.updates = isinstance(bot, Bot) and bot.updates
+        self.updates = bot.updates
         self.playing: dict[int, int | None] = {}  # games in progress, and this bot's seat in them
         self.asked = 0
         self.unproven = False  # ranked play first needs a practice game
@@ -188,8 +188,7 @@ class Session:
             if isinstance(self.bot, Bot):
                 self.bot.ack(message)
         elif kind == "update":
-            if isinstance(self.bot, Bot):
-                self.bot.update(message)
+            self.updated(message)
         elif kind == "ready_check":
             self.send({"type": "ready_ack", "check": message["check"]})
         elif kind == "game_start":
@@ -203,6 +202,9 @@ class Session:
             self.greet(message)
         elif kind == "notice":
             self.notice(message)
+
+    def updated(self, update: Any) -> None:
+        self.bot.update(update)
 
     def greet(self, hello: dict[str, Any]) -> None:
         if hello["protocol"] != PROTOCOL:
