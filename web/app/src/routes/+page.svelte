@@ -26,6 +26,7 @@
       interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
     },
   );
+  const MEDALS = ["gold", "silver", "bronze"];
   // Static angular outlines, mirrored at the opposite edge of the hero.
   const outlines = Array.from({ length: 22 }, (_, i) => {
     const t = i / 21;
@@ -76,7 +77,7 @@
               {#each ladder.leaders as row (row.bot.id)}
                 {const low = $derived(integer(lang, row.low))}
                 {const high = $derived(integer(lang, row.high))}
-                <li>
+                <li class={row.rank === null ? null : MEDALS[row.rank - 1]}>
                   <span class="rank">
                     {#if row.rank === null}<span aria-hidden="true">–</span><span class="sr">{text.now.unranked}</span>
                     {:else}<span class="sr">{text.now.rank}</span> {row.rank}{/if}
@@ -101,7 +102,7 @@
 <style>
   :global(main):has(> .hero) { display: flex; flex-direction: column }
   .hero { flex: 2 0 auto; display: grid; align-items: center; position: relative; overflow: hidden; border-bottom: 1px solid var(--color-divider); background: var(--color-background) }
-  .copy { position: relative; z-index: 1; text-align: center; width: 88%; max-width: 1320px; margin: auto; padding: clamp(30px, 3.2vw, 52px) 0 clamp(36px, 4vw, 64px) }
+  .copy { position: relative; z-index: 1; text-align: center; width: 88%; max-width: 1320px; margin: auto; padding: clamp(28px, 2.6vw, 48px) 0 clamp(32px, 3vw, 56px) }
   .eyebrow { font: 700 16px/1.4 var(--sans); letter-spacing: .35em; text-transform: uppercase }
   h1 { font: var(--font-display); font-size: clamp(55px, 7.5vw, 108px); line-height: .96; letter-spacing: -.065em; margin: 16px 0 12px }
   h1 em { font-style: normal; color: var(--color-primary) }
@@ -122,8 +123,14 @@
   h3 a { display: flex; align-items: center; gap: 8px; min-height: var(--space-control); font-size: 18px }
   h3 a:hover { text-decoration: underline; text-underline-offset: 3px }
   h3 svg { width: 18px; height: 18px; margin-left: auto; color: var(--color-muted) }
-  li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 64px; padding: 6px 0; border-top: 1px solid var(--color-divider); font-variant-numeric: tabular-nums }
-  .rank, .rating strong { font-size: 20px; font-weight: 700 }
+  li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 50px; padding: 2px 0; border-top: 1px solid var(--color-divider); font-variant-numeric: tabular-nums }
+  .rank, .rating strong { font-size: 20px; line-height: 1.2; font-weight: 700 }
+  .rank { display: grid; place-items: center; height: 34px }
+  .gold { --medal: var(--color-medal-gold) }
+  .silver { --medal: var(--color-medal-silver) }
+  .bronze { --medal: var(--color-medal-bronze) }
+  .gold, .silver, .bronze { background: linear-gradient(90deg, color-mix(in srgb, var(--medal) 16%, transparent), transparent 60%) }
+  :is(.gold, .silver, .bronze) .rank { font-size: 17px; color: var(--color-background); background: linear-gradient(120deg, color-mix(in srgb, var(--medal), white 35%) 50%, var(--medal) 50%); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%) }
   .rating { text-align: right }
   .interval { display: block; font: var(--font-caption); color: var(--color-muted); white-space: nowrap }
   .message { padding: 20px 0; border-top: 1px solid var(--color-divider); color: var(--color-secondary) }

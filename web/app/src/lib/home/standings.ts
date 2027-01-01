@@ -1,7 +1,7 @@
 import { type BotRef, type Fetch, read } from "@facetline/client";
 
 const LADDERS = [{ id: "2p", seats: 2 }, { id: "3p", seats: 3 }, { id: "4p", seats: 4 }] as const;
-const SHOWN = 3;
+const SHOWN = 5;
 
 /** What the landing page prints of a bot. House bots have no rank. */
 export type Leader = { bot: BotRef; rank: number | null; rating: number; low: number; high: number };
