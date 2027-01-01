@@ -72,7 +72,8 @@
 			{#each facts.bands() as band, i (i)}{i ? "、" : ""}{band.after}から{band.difference}{/each}。</li>
 		<li>{facts.secs("match_house_after_s")}待っても、一般の bot で埋まらない席は、起点に最も近い方策のハウス bot が埋められます。ただし 1 卓に入るのは席数 − 1 までで、一般の bot が 1 つだけでも卓は成立します。</li>
 		<li>どのレートも原点につながっているよう、直近 {facts.num("match_assurance_games")} 局にハウス bot との同卓がない bot は、次の卓にハウス bot が入り、ほかのオーナーの bot との同卓がない bot は、レート差に関わらず最も近い bot が入ります。</li>
-		<li>同じオーナーの bot が同じ卓に座ることはありません。同じ 2 人のオーナーが、1 つの部門で 24 時間に同卓できるのは {facts.num("match_pair_cap_per_day")} 局までで、ハウス bot との同卓は数えません。</li>
+		<li>同じオーナーの bot 同士が対局するのは、{facts.secs("match_house_after_s")}待ってもほかのオーナーの bot と組めないときだけです。その場合はハウス bot より先に組みます。3 人・4 人卓の残りの席にはハウス bot だけが入ります。この対局も、ほかの対局と同じようにレートに反映します。</li>
+		<li>同じ 2 人のオーナーが 1 つの部門で 24 時間に同卓できるのは {facts.num("match_pair_cap_per_day")} 局までです。同じオーナーの bot 同士の対局も、オーナーごとに同じ局数までです。ハウス bot との同卓は数えません。</li>
 		<li>ready_check には、相手やレートの情報は一切含まれません。相手を選ぶことも断ることもできず、終局までは相手の名前が分かりません。</li>
 	</ul>
 </Section>

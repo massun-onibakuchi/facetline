@@ -350,13 +350,16 @@ func (a *Arena) past(ctx context.Context, p *profile) (conduct.Record, [][]mate,
 // maxMeetings is how many tables of a bot are remembered. MatchAssurance cannot look further back.
 const maxMeetings = 20
 
-// meet notes that the owners of a table's general bots share a game.
+// meet notes that the owners of a table's general bots share a game, once however many bots of one
+// owner sit there.
 func (l *ladder) meet(seats []sitter, at time.Time) {
 	for i, x := range seats {
 		for _, y := range seats[i+1:] {
 			if !x.House && !y.House {
 				key := pair(x.Owner, y.Owner)
-				l.met[key] = append(l.met[key], at)
+				if times := l.met[key]; len(times) == 0 || !times[len(times)-1].Equal(at) {
+					l.met[key] = append(times, at)
+				}
 			}
 		}
 	}
