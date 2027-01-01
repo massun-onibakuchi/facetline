@@ -1,4 +1,12 @@
-import { homeStandings } from "#lib/home/standings.ts";
+import { read } from "@facetline/client";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ fetch }) => ({ ladders: await homeStandings(fetch) });
+const LADDERS = [{ id: "2p", seats: 2 }, { id: "3p", seats: 3 }, { id: "4p", seats: 4 }] as const;
+
+/** The leaders of every ladder, cut down to what the page prints. One that cannot be read is null and leaves the others standing. */
+export const load: PageServerLoad = async ({ fetch }) => ({
+  ladders: await Promise.all(LADDERS.map(async ({ id, seats }) => {
+    const standings = await read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder: id }, query: { fill: "house", limit: 5 } }).catch(() => null);
+    return { id, seats, leaders: standings?.rows.map(({ bot, official: { rank, rating, low, high } }) => ({ bot, rank, rating, low, high })) ?? null };
+  })),
+});

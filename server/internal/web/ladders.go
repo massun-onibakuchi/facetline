@@ -118,33 +118,25 @@ func (o *officialRating) official() []any {
 	return []any{&o.Rating, &o.Low, &o.High, &o.Rank, &o.RankLow, &o.RankHigh, &o.Listing, &o.AsOf}
 }
 
-// tally is what a bot did in the window of a run.
-type tally struct {
-	Games            int        `json:"games"`
-	PlacementCredits []float64  `json:"placement_credits"`
-	Eliminations     int        `json:"eliminations"`
-	LastPlayedAt     *time.Time `json:"last_played_at"`
-	HouseGames       int        `json:"house_games"`
-	GeneralGames     int        `json:"general_games"`
-	GeneralOwners    int        `json:"general_owners"`
-}
+// fullRanking is how many ranked bots a ladder needs to do without house bots (PRD [RAT-6]), and the
+// most a chart compares.
+const fullRanking = 8
 
-// tallySQL selects the columns of a tally, of a row o that may be missing. columns scans them.
-const tallySQL = ` coalesce(o.games, 0), coalesce(o.placement_credits::float8[], '{}'), coalesce(o.eliminations, 0), o.last_played_at,
-	coalesce(o.house_games, 0), coalesce(o.general_games, 0), coalesce(o.general_owners, 0) `
-
-func (t *tally) columns() []any {
-	return []any{&t.Games, &t.PlacementCredits, &t.Eliminations, &t.LastPlayedAt, &t.HouseGames, &t.GeneralGames, &t.GeneralOwners}
+// standingSQL is the condition that a row o of a run, of bot b of account a, stands in the official
+// ranking: as a ranked bot or, where the parameter named fill is true, as a house bot without rank.
+func standingSQL(fill string) string {
+	return ` (o.listing = 'listed' AND ` + eligible + ` OR ` + fill + ` AND o.listing = 'house' AND b.status <> 'retired') `
 }
 
 func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 	ctx, ladder := r.Context(), r.PathValue("ladder")
-	search, best, limit := q.text("q", 39), q.flag("top_per_owner"), q.limit()
+	search, best, fill, limit := q.text("q", 39), q.flag("top_per_owner"), q.choice("fill", "", "house"), q.limit()
 	// A page keeps to the run its list began with, so that no row is skipped or seen twice.
 	var after struct {
-		Run  int64 `json:"r"`
-		Rank int   `json:"k"`
-		Bot  int64 `json:"b"`
+		Run    int64   `json:"r"`
+		House  bool    `json:"h"`
+		Rating float64 `json:"m"`
+		Bot    int64   `json:"b"`
 	}
 	follows := q.cursor(&after)
 	if err := q.done(); err != nil {
@@ -161,9 +153,15 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 		return nil, err
 	}
 	type row struct {
-		Bot      botRef         `json:"bot"`
-		Official officialRating `json:"official"`
-		tally
+		Bot              botRef         `json:"bot"`
+		Official         officialRating `json:"official"`
+		Games            int            `json:"games"`
+		PlacementCredits []float64      `json:"placement_credits"`
+		Eliminations     int            `json:"eliminations"`
+		LastPlayedAt     *time.Time     `json:"last_played_at"`
+		HouseGames       int            `json:"house_games"`
+		GeneralGames     int            `json:"general_games"`
+		GeneralOwners    int            `json:"general_owners"`
 	}
 	type domain struct {
 		Min float64 `json:"min"`
@@ -181,26 +179,30 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 	if run == nil {
 		return answer, nil
 	}
+	// Ranks follow the ratings, so one order serves the ranked bots and the house bots after them.
 	rows, err := s.db.Query(ctx, `
-		WITH ranked AS (
+		WITH standing AS (
 			SELECT o.*, b.account_id, b.name_key, a.login_key FROM official_ratings o JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id
-			WHERE o.run_id = $1 AND o.listing = 'listed' AND `+eligible+`),
+			WHERE o.run_id = $1 AND `+standingSQL("$9")+`),
 		wanted AS (
-			SELECT * FROM ranked x WHERE ($2 = '' OR x.name_key LIKE $2 OR x.login_key LIKE $2)
-				AND NOT ($3 AND EXISTS (SELECT FROM ranked y WHERE y.account_id = x.account_id AND (y.rank, y.bot_id) < (x.rank, x.bot_id)))),
+			SELECT * FROM standing x WHERE ($2 = '' OR x.name_key LIKE $2 OR x.login_key LIKE $2)
+				AND (x.rank IS NOT NULL OR (SELECT count(rank) FROM standing) < $10)
+				AND NOT ($3 AND EXISTS (SELECT FROM standing y WHERE y.account_id = x.account_id AND (y.rank, y.bot_id) < (x.rank, x.bot_id)))),
 		page AS (
-			SELECT * FROM wanted WHERE NOT $4 OR (rank, bot_id) > ($5, $6) ORDER BY rank, bot_id LIMIT $7)
-		SELECT (SELECT count(*) FROM ranked), (SELECT count(*) FROM wanted), (SELECT min(ci_low) FROM wanted), (SELECT max(ci_high) FROM wanted),
-			`+refSQL+`,`+officialSQL+`,`+tallySQL+`
-		FROM page o JOIN rating_runs r ON r.id = o.run_id JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id ORDER BY o.rank, o.bot_id`,
-		run.ID, pattern(search), best != nil && *best, follows, after.Rank, after.Bot, limit+1)
+			SELECT * FROM wanted WHERE NOT $4 OR (rank IS NULL, -rating, bot_id) > ($5, $6, $7) ORDER BY rank IS NULL, -rating, bot_id LIMIT $8)
+		SELECT (SELECT count(rank) FROM standing), (SELECT count(*) FROM wanted), (SELECT min(ci_low) FROM wanted), (SELECT max(ci_high) FROM wanted),
+			`+refSQL+`,`+officialSQL+`, o.games, o.placement_credits::float8[], o.eliminations, o.last_played_at, o.house_games, o.general_games, o.general_owners
+		FROM page o JOIN rating_runs r ON r.id = o.run_id JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id
+		ORDER BY o.rank IS NULL, -o.rating, o.bot_id`,
+		run.ID, pattern(search), best != nil && *best, follows, after.House, -after.Rating, after.Bot, limit+1, fill == "house", fullRanking)
 	if err != nil {
 		return nil, err
 	}
 	var x row
 	var d domain
 	into := append([]any{&answer.Ranked, &answer.Total, &d.Min, &d.Max}, x.Bot.ref()...)
-	into = append(append(into, x.Official.official()...), x.columns()...)
+	into = append(append(into, x.Official.official()...),
+		&x.Games, &x.PlacementCredits, &x.Eliminations, &x.LastPlayedAt, &x.HouseGames, &x.GeneralGames, &x.GeneralOwners)
 	if _, err := pgx.ForEachRow(rows, into, func() error {
 		answer.Domain = &d
 		answer.Rows = append(answer.Rows, x)
@@ -217,7 +219,7 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 	if len(answer.Rows) > limit {
 		answer.Rows = answer.Rows[:limit]
 		last := answer.Rows[limit-1]
-		after.Run, after.Rank, after.Bot = run.ID, *last.Official.Rank, last.Bot.ID
+		after.Run, after.House, after.Rating, after.Bot = run.ID, last.Official.Rank == nil, last.Official.Rating, last.Bot.ID
 		answer.Next = q.next(after)
 	}
 	return answer, nil
@@ -350,10 +352,9 @@ func (s *Server) getHouseStandings(r *http.Request, q *query) (any, error) {
 		Anchor   bool            `json:"anchor"`
 		Official *officialRating `json:"official"`
 		Quick    quickRating     `json:"quick"`
-		tally
 	}
 	rows, err := s.db.Query(ctx, `
-		SELECT `+refSQL+`, b.policy_id, l.anchor_bot_id IS NOT DISTINCT FROM b.id, q.mu, q.sigma, o.rating, o.ci_low, o.ci_high, r.as_of,`+tallySQL+`
+		SELECT `+refSQL+`, b.policy_id, l.anchor_bot_id IS NOT DISTINCT FROM b.id, q.mu, q.sigma, o.rating, o.ci_low, o.ci_high, r.as_of
 		FROM bots b JOIN accounts a ON a.id = b.account_id JOIN ladders l ON l.id = b.ladder_id LEFT JOIN quick_ratings q ON q.bot_id = b.id
 		LEFT JOIN official_ratings o ON o.run_id = l.current_run_id AND o.bot_id = b.id LEFT JOIN rating_runs r ON r.id = o.run_id
 		WHERE b.ladder_id = $1 AND b.kind = 'house' AND b.status <> 'retired' ORDER BY coalesce(o.rating, q.mu) DESC NULLS LAST, b.id`, ladder)
@@ -364,8 +365,7 @@ func (s *Server) getHouseStandings(r *http.Request, q *query) (any, error) {
 	var x row
 	var mu, sigma, rated, low, high *float64
 	var asOf *time.Time
-	into := append(append(x.Bot.ref(), &x.Policy, &x.Anchor, &mu, &sigma, &rated, &low, &high, &asOf), x.columns()...)
-	if _, err := pgx.ForEachRow(rows, into, func() error {
+	if _, err := pgx.ForEachRow(rows, append(x.Bot.ref(), &x.Policy, &x.Anchor, &mu, &sigma, &rated, &low, &high, &asOf), func() error {
 		quick := settings.Quick.Start(rating.ClassOf(true, x.Anchor))
 		if mu != nil {
 			quick.Mu, quick.Sigma = *mu, *sigma
@@ -375,7 +375,6 @@ func (s *Server) getHouseStandings(r *http.Request, q *query) (any, error) {
 			x.Official = &officialRating{Rating: *rated, Low: *low, High: *high, Listing: "house", AsOf: *asOf}
 		}
 		all = append(all, x)
-		x.PlacementCredits, x.LastPlayedAt = nil, nil
 		return nil
 	}); err != nil {
 		return nil, err
@@ -413,9 +412,8 @@ func (s *Server) ratingPoints(ctx context.Context, ladder string, bots []int64, 
 }
 
 func (s *Server) getRatingHistory(r *http.Request, q *query) (any, error) {
-	const most = 8
 	ctx, ladder := r.Context(), r.PathValue("ladder")
-	bots, fill := q.ids("bot", most), q.choice("fill", "", "house")
+	bots, fill := q.ids("bot", fullRanking), q.choice("fill", "", "house")
 	period, from := q.period(time.Now())
 	if err := q.done(); err != nil {
 		return nil, err
@@ -425,7 +423,7 @@ func (s *Server) getRatingHistory(r *http.Request, q *query) (any, error) {
 		return nil, err
 	}
 	if len(bots) == 0 && run != nil {
-		if bots, err = s.topBots(ctx, run.ID, most, fill == "house"); err != nil {
+		if bots, err = s.topBots(ctx, run.ID, fullRanking, fill == "house"); err != nil {
 			return nil, err
 		}
 	}
@@ -459,7 +457,7 @@ func (s *Server) getRatingHistory(r *http.Request, q *query) (any, error) {
 func (s *Server) topBots(ctx context.Context, run int64, most int, house bool) ([]int64, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT o.bot_id FROM official_ratings o JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id
-		WHERE o.run_id = $1 AND (o.listing = 'listed' AND `+eligible+` OR $3 AND o.listing = 'house' AND b.status <> 'retired')
+		WHERE o.run_id = $1 AND `+standingSQL("$3")+`
 		ORDER BY o.rank NULLS LAST, o.rating DESC, o.bot_id LIMIT $2`, run, most, house)
 	if err != nil {
 		return nil, err
