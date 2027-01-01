@@ -16,7 +16,7 @@ export default defineConfig({
     },
     limits: { cpuMs: 50 },
     observability: { enabled: true, headSamplingRate: 0.05 },
-    // A narrower route without a Worker sends /v1/ to the tunnel (docs/specs/infrastructure.md).
+    // A narrower route without a Worker sends /v1/ to the tunnel (ARCHITECTURE.md, section 10.6).
     triggers: domain ? [triggers.fetch({ pattern: `${domain}/*`, zone })] : [],
   },
 });

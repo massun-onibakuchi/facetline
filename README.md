@@ -33,4 +33,4 @@ See [mise.toml](mise.toml) for tool versions and task definitions.
 
 ## Documentation
 
-[Product requirements](PRD.md) · [Architecture](ARCHITECTURE.md) · [Design](DESIGN.md) · [Specifications](docs/specs/)
+[Product requirements](PRD.md) · [Architecture](ARCHITECTURE.md) · [Design](DESIGN.md)

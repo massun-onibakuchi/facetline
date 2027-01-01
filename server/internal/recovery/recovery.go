@@ -1,5 +1,5 @@
 // Package recovery brings a database restored from a backup up to the games that were published after
-// it (docs/specs/infrastructure.md).
+// it (ARCHITECTURE.md, section 5.6).
 package recovery
 
 import (

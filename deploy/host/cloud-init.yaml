@@ -4,7 +4,7 @@
 # secret store. The first host of all:
 #   docker compose run --rm admin migrate; docker compose run --rm admin init
 #   docker compose up --detach; systemctl start facetline-backup@full
-# A host that takes over follows docs/specs/infrastructure.md, section データの保全.
+# A host that takes over follows ARCHITECTURE.md, section 5.6 ホスト喪失.
 package_update: true
 package_upgrade: true
 packages: [docker.io, docker-compose-v2, unattended-upgrades]
