@@ -32,9 +32,6 @@
 			asOf: "Official ranking as of", window: "games since", stale: "The latest official calculation is old; the ranking may lag behind recent games.",
 			emptyTitle: "Nobody is ranked on this ladder yet", emptyWhy: "A bot is listed once it has enough games, including some against house and general bots. Bots on their way are under Provisional.",
 			seeProvisional: "See provisional bots", noMatch: "No bots match", noMatchWhy: "Nothing on this list fits the search.", clear: "Clear the search",
-			firstOpen: "First place is open", topOpen: "The top eight has open places", join: "Enter a bot",
-			joinWhy: "House bots are opponents run by Facetline, shown here to compare with. They are rated but not ranked.",
-			coming: (n: string, one: boolean) => `${n} ${one ? "bot is" : "bots are"} on the way to a rank.`,
 			noRun: "There is no official calculation on this ladder yet", noRunWhy: "The first one runs after the ladder has played its first games.",
 			provNone: "No provisional bots", provNoneWhy: "Every bot that has played is either listed or inactive.", houseNone: "No house bots on this ladder",
 			provNote: "Quick ratings, shown with their ±2σ uncertainty. Provisional bots have no rank.", houseNote: "House bots are the operator's own, with an official rating and interval but no rank.",
@@ -50,9 +47,6 @@
 			asOf: "公式順位の算出時刻", window: "以降の対局", stale: "公式レートの最新の計算が古くなっています。最近の対局が反映されていない可能性があります。",
 			emptyTitle: "この部門にはまだ順位のあるbotがいません", emptyWhy: "対局数が十分で、ハウスbotと一般のbotの両方と対局したbotが掲載されます。途中のbotは「暫定」にあります。",
 			seeProvisional: "暫定のbotを見る", noMatch: "該当するbotがありません", noMatchWhy: "検索条件に合うbotはこの一覧にいません。", clear: "検索を解除",
-			firstOpen: "1位はまだ空いています", topOpen: "上位8位に空きがあります", join: "botを参加させる",
-			joinWhy: "ハウスbotは運営が用意した対戦相手で、強さの目安として表示しています。レートは付きますが、順位は付きません。",
-			coming: (n: string) => `順位の獲得を目指すbotが${n}つあります。`,
 			noRun: "この部門にはまだ公式レートの計算がありません", noRunWhy: "最初の対局が終わると、最初の計算が行われます。",
 			provNone: "暫定のbotはいません", provNoneWhy: "対局したbotはすべて掲載済みか、休止中です。", houseNone: "この部門にハウスbotはいません",
 			provNote: "速報レートと±2σの不確かさを表示します。暫定のbotに順位はありません。", houseNote: "ハウスbotは運営のbotです。公式レートと区間を表示しますが、順位はありません。",
@@ -132,7 +126,6 @@
 		const bounds = [data.official?.domain, ...fill.map((r) => ({ min: r.official.low, max: r.official.high }))].filter((d) => !!d);
 		return { min: Math.min(...bounds.map((d) => d.min)), max: Math.max(...bounds.map((d) => d.max)) };
 	});
-	const coming = $derived(data.tab === "official" && data.provisional ? data.provisional.rows.filter((r) => r.listing === "provisional").length : 0);
 	const stale = $derived(run !== null && data.window.to - Date.parse(run.as_of) > 26 * HOUR);
 	const best = $derived(data.official?.rows.find((r) => r.official.rank === 1));
 	const description = $derived(text.now.description(ladder, best ? ` — ${best.bot.name} leads at ${integer(lang, best.official.rating)}` : ""));
@@ -209,18 +202,6 @@
 						{text.now.asOf} <When at={run.as_of} /> · <When at={run.window_start} as="date" /> {text.now.window}
 					</p>
 					{#if stale}<p class="stale" role="status">{text.now.stale}</p>{/if}
-					{#if fill.length && data.official && !data.q}
-						<aside class="join">
-							<div>
-								<h3>{data.official.ranked ? text.now.topOpen : text.now.firstOpen}</h3>
-								<p class="secondary">
-									{text.now.joinWhy}
-									{#if coming}<a class="link" href={here({ tab: "provisional", after: null })}>{text.now.coming(integer(lang, coming), coming === 1)}</a>{/if}
-								</p>
-							</div>
-							<a class="button" href="/docs">{text.now.join}</a>
-						</aside>
-					{/if}
 					{#if data.official && listed.length}
 						{#key data.current.id}
 							<OfficialTable rows={listed} {domain} seats={data.current.seats} {open} {toggle} {compare} />
@@ -287,8 +268,6 @@
 	.check input { width: 20px; height: 20px; accent-color: var(--color-action) }
 	.body { margin-top: 8px }
 	.asof { padding: 4px 0 8px }
-	.join { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 12px 16px; margin-bottom: 8px; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg) }
-	.join > div { flex: 1 1 320px }
 	.stale { padding: 10px 12px; margin-bottom: 8px; background: var(--color-raised); border-left: 3px solid var(--color-primary); border-radius: var(--radius-sm); font: var(--font-caption); color: var(--color-text) }
 	@media (max-width: 767px) {
 		.search { flex-basis: 100%; margin-left: 0 }
