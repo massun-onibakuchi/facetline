@@ -74,11 +74,12 @@ export class GlView {
     this.pose = contractPose(1);
 
     scope.defer(() => { this.dead = true; cancelAnimationFrame(this.raf); this.cancel(); });
-    scope.defer(art.watch(() => this.invalidate()));
+    // Textures are marked dirty individually. An idle board needs just one redraw.
+    scope.defer(art.watch((_, queueEmpty) => { if (queueEmpty) this.invalidate(); }));
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(parent);
     scope.defer(() => ro.disconnect());
-    scope.on(this.canvas, "webglcontextlost", (e: Event) => { e.preventDefault(); this.lostContext = true; cancelAnimationFrame(this.raf); this.raf = 0; hooks.lost(); });
+    scope.on(this.canvas, "webglcontextlost", (e: Event) => { e.preventDefault(); this.lostContext = true; this.shown = false; cancelAnimationFrame(this.raf); this.raf = 0; hooks.lost(); });
     scope.on(this.canvas, "webglcontextrestored", () => { this.lostContext = false; hooks.restored(); this.invalidate(); });
     scope.on(this.canvas, "pointerdown", (e: PointerEvent) => { this.down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
     scope.on(this.canvas, "pointerup", (e: PointerEvent) => {
@@ -138,6 +139,7 @@ export class GlView {
 
   private afterChange(view: TableView): void {
     this.stage.setNobles(this.board.seats + 1);
+    this.stage.renderer.shadowMap.needsUpdate = true;
     const { slots, colors } = changesOf(view.lastStep);
     this.world.marks.setChanged([
       ...slots.map((s): Mark => ({ kind: "card", ...marketPos(s) })),
@@ -148,8 +150,7 @@ export class GlView {
   private resize(): void {
     const w = this.parent.clientWidth, h = this.parent.clientHeight;
     if (!w || !h) return;
-    this.stage.renderer.setPixelRatio(this.pr);
-    this.stage.renderer.setSize(w, h, false);
+    this.stage.renderer.setDrawingBufferSize(w, h, this.pr);
     this.aspect = w / h;
     this.pose = contractPose(this.aspect);
     this.aim(this.stage.camera);
@@ -200,6 +201,7 @@ export class GlView {
     }
     this.world.draw(frame);
     this.fade(now);
+    if (again) this.stage.renderer.shadowMap.needsUpdate = true;
     this.stage.renderer.render(this.stage.scene, this.stage.camera);
     if (!this.shown) { this.shown = true; this.hooks.ready(); }
     this.govern(dt, again);
@@ -228,7 +230,7 @@ export class GlView {
     this.slow = dt > 0.026 ? this.slow + 1 : Math.max(0, this.slow - 1);
     if (this.slow > 24 && this.pr > 1) {
       this.slow = 0; this.pr = Math.max(1, this.pr - 0.25);
-      this.stage.renderer.setPixelRatio(this.pr); this.stage.renderer.setSize(this.parent.clientWidth, this.parent.clientHeight, false);
+      this.stage.renderer.setDrawingBufferSize(this.parent.clientWidth, this.parent.clientHeight, this.pr);
       this.stage.setShadowSize(1024);
     }
   }

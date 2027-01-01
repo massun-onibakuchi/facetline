@@ -12,5 +12,6 @@ export function drawStill(host: HTMLElement, catalog: Catalog, locale: Locale, v
   const board = new DomBoard(host, catalog, art, palette, locale, scope, { activate() {}, focus() {} });
   board.setVisual(true);
   board.update(view);
+  art.start();
   return () => scope.dispose();
 }

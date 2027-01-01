@@ -61,6 +61,7 @@ export function createStage(canvas: HTMLCanvasElement, p: Palette, weak: boolean
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = PCFShadowMap;
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -82,7 +83,8 @@ export function createStage(canvas: HTMLCanvasElement, p: Palette, weak: boolean
   scene.add(key, key.target);
   scene.add(new HemisphereLight("#dce4ff", "#2c2428", 0.7), new AmbientLight("#ffffff", 0.12));
 
-  const feltTex = new CanvasTexture(feltCanvas(p, 3));
+  // The first observation supplies the slot count before the first draw.
+  const feltTex = new CanvasTexture();
   feltTex.colorSpace = SRGBColorSpace; feltTex.anisotropy = maxAniso;
   const felt = new Mesh(new PlaneGeometry(FELT.hw * 2, FELT.z1 - FELT.z0), new MeshLambertMaterial({ map: feltTex }));
   felt.rotation.x = -Math.PI / 2; felt.position.z = (FELT.z0 + FELT.z1) / 2; felt.receiveShadow = true;
@@ -105,7 +107,7 @@ export function createStage(canvas: HTMLCanvasElement, p: Palette, weak: boolean
   floor.position.set(0, -APRON_H - APRON_GAP - 0.001, zc); contact.position.set(0, -APRON_H - APRON_GAP, zc + 0.02);
   scene.add(felt, rim, apron, floor, contact);
 
-  let nobles = 3;
+  let nobles = 0;
   return {
     renderer, scene, camera, world, fog, maxAniso,
     setNobles(n) {
@@ -113,7 +115,11 @@ export function createStage(canvas: HTMLCanvasElement, p: Palette, weak: boolean
       nobles = n;
       feltTex.image = feltCanvas(p, n); feltTex.needsUpdate = true;
     },
-    setShadowSize(px) { key.shadow.mapSize.set(px, px); key.shadow.map?.dispose(); key.shadow.map = null; },
+    setShadowSize(px) {
+      if (key.shadow.mapSize.x === px) return;
+      key.shadow.mapSize.set(px, px); key.shadow.map?.dispose(); key.shadow.map = null;
+      renderer.shadowMap.needsUpdate = true;
+    },
     dispose() {
       // Losing the context first frees everything the GPU holds at once; disposing afterwards only drops the JS side.
       renderer.forceContextLoss();
