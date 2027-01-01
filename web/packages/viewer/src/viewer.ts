@@ -82,9 +82,9 @@ export class Viewer {
   #mode: ViewerState["mode"];
   #link: Link = "live";
   #replay: Replay | null = null;
-  #frames = new Map<number, Frame>();
+  #frames: Map<number, Frame> | null = null;
   #known: number[] = [];
-  #rows: Row[] = [];
+  #rows: readonly Row[] = [];
   #at = 0;
   #following = true;
   #playing = false;
@@ -102,7 +102,7 @@ export class Viewer {
     this.#mode = "live";
     this.watcher = {
       snapshot: (s) => this.#snapshot(s), step: (s) => this.#step(s), clocks: (c) => this.#clocks(c),
-      finish: (g) => this.#finish(g), link: (l) => { this.#link = l; this.#publish(); },
+      finish: (g) => this.#finish(g), link: (l) => { if (l !== this.#link) { this.#link = l; this.#publish(); } },
     };
     if (replay) this.#open(replay, query);
     else if (game.status !== "live") this.#mode = "ended";
@@ -116,12 +116,11 @@ export class Viewer {
     return () => this.#listeners.delete(listener);
   }
 
-  /** The replay of the game that was live: the cursor stays where it is, or at the end for a reader who followed. */
-  adopt(replay: Replay): void {
+  /** The replay of the game that was live: a linked cursor takes precedence over the reader's current position. */
+  adopt(replay: Replay, query?: Query): void {
     const keep = this.#following ? replay.length : Math.min(this.#at, replay.length);
-    this.#open(replay);
-    this.#at = keep;
-    this.#following = false;
+    this.#open(replay, query);
+    if (!query || (query.decision === null && query.rev === null && !query.end)) this.#at = keep;
     this.#arrive("show");
     this.#publish();
   }
@@ -136,18 +135,23 @@ export class Viewer {
 
   /** One step forward or back, for a reader who asked for it: forward moves the pieces. */
   step(delta: 1 | -1): void {
+    const playing = this.#playing;
     this.#pause();
-    const to = delta > 0 ? this.#known.find((rev) => rev > this.#at) : this.#known.findLast((rev) => rev < this.#at);
-    if (to === undefined) return;
+    const next = this.#at + delta;
+    const to = this.#replay
+      ? (next >= 0 && next <= this.#replay.length ? next : undefined)
+      : delta > 0 ? this.#known.find((rev) => rev > this.#at) : this.#known.findLast((rev) => rev < this.#at);
+    if (to === undefined) { if (playing) this.#publish(); return; }
     this.#go(to, delta > 0 && to === this.#at + 1 && this.#stepOf(to) ? "play" : "show");
   }
 
   first(): void { this.seek(this.#known[0] ?? 0); }
-  last(): void { this.seek(this.#known.at(-1) ?? 0); }
+  last(): void { this.seek(this.#last()); }
 
   play(): void {
     if (this.#mode !== "replay" || this.#playing) return;
-    const last = this.#known.at(-1) ?? 0;
+    const last = this.#last();
+    if (!last) return;
     if (this.#at >= last) this.#go(0, "show");
     this.#playing = true;
     this.#tick();
@@ -165,8 +169,7 @@ export class Viewer {
 
   /** The view of a seat or of everything is for finished games only. */
   setView(view: Perspective): void {
-    if (this.#mode === "live" || (typeof view === "number" && view >= this.#seats())) view = "public";
-    this.#view = view;
+    this.#view = this.#perspective(view);
     this.#publish();
   }
 
@@ -177,17 +180,23 @@ export class Viewer {
 
   /** Follows a query: a link, or the back button. */
   apply(query: Query): void {
-    this.setView(query.view);
-    this.setFocus(query.focus);
+    this.#view = this.#perspective(query.view);
+    this.#focus = this.#valid(query.focus);
     if (this.#mode === "replay") this.seek(cursorOf(this.#rows, query));
+    else this.#publish();
   }
 
   /** The query that brings a reader back to this position and view. */
   query(): string { return this.#mode === "replay" ? queryOf(this.#rows, this.#at, this.#view, this.#focus) : ""; }
 
-  destroy(): void { this.#stop?.(); this.#listeners.clear(); }
+  destroy(): void { this.#pause(); this.#listeners.clear(); }
 
   #seats(): number { return this.#replay?.seats ?? this.#game.seats; }
+  #last(): number { return this.#replay?.length ?? this.#known.at(-1) ?? 0; }
+
+  #perspective(view: Perspective): Perspective {
+    return this.#mode === "live" || (typeof view === "number" && view >= this.#seats()) ? "public" : view;
+  }
 
   /** In a game of two, one bot's forecasts of both seats are the same line twice, so that focus is for larger games. */
   #valid(focus: Focus | null): Focus | null {
@@ -196,25 +205,27 @@ export class Viewer {
   }
 
   #open(replay: Replay, query?: Query): void {
+    this.#pause();
     this.#mode = "replay";
     this.#replay = replay;
-    this.#frames.clear();
-    this.#rows = [...replay.rows];
-    this.#known = Array.from({ length: replay.length + 1 }, (_, i) => i);
+    this.#frames = null;
+    this.#rows = replay.rows;
+    this.#known.length = 0;
     this.#at = 0;
     this.#following = false;
     this.#anchor = null;
     if (query) {
-      this.#view = typeof query.view === "number" && query.view >= replay.seats ? "public" : query.view;
+      this.#view = this.#perspective(query.view);
       this.#focus = this.#valid(query.focus);
       this.#at = cursorOf(this.#rows, query);
     }
   }
 
-  #positionOf(at: number): PublicPosition | null { return this.#replay ? this.#replay.position(at) : (this.#frames.get(at)?.position ?? null); }
-  #stepOf(rev: number): Step | undefined { return this.#replay ? this.#replay.step(rev - 1) : this.#frames.get(rev)?.step; }
+  #positionOf(at: number): PublicPosition | null { return this.#replay ? this.#replay.position(at) : (this.#frames?.get(at)?.position ?? null); }
+  #stepOf(rev: number): Step | undefined { return this.#replay ? this.#replay.step(rev - 1) : this.#frames?.get(rev)?.step; }
 
   #nearest(at: number): number {
+    if (this.#replay) return at >= 0 ? Math.min(Math.round(at), this.#replay.length) : 0;
     if (!this.#known.length) return this.#at;
     let best = this.#known[0]!;
     for (const rev of this.#known) if (Math.abs(rev - at) <= Math.abs(best - at)) best = rev;
@@ -224,7 +235,7 @@ export class Viewer {
   #arrive(how: Arrival["how"], step?: Step): void { this.#arrival = step ? { id: this.#arrival.id + 1, how, step } : { id: this.#arrival.id + 1, how }; }
 
   #go(at: number, how: Arrival["how"]): void {
-    if (at === this.#at && this.#positionOf(at)) { this.#publish(); return; }
+    if (at === this.#at && this.#state.position) { this.#publish(); return; }
     this.#at = at;
     this.#following = this.#mode !== "replay" && at === this.#known.at(-1);
     this.#arrive(how, how === "play" ? this.#stepOf(at) : undefined);
@@ -239,7 +250,7 @@ export class Viewer {
     const cancel = this.env.after(PACE / this.#speed, () => {
       const advance = (): void => {
         if (!current) return;
-        const last = this.#known.at(-1) ?? 0;
+        const last = this.#last();
         this.#at = Math.min(this.#at + 1, last);
         this.#arrive("play", this.#stepOf(this.#at));
         if (this.#at >= last) this.#pause(); else this.#tick();
@@ -252,8 +263,8 @@ export class Viewer {
   }
 
   #remember(rev: number, frame: Frame): void {
-    this.#frames.set(rev, frame);
-    if (!this.#known.includes(rev)) this.#known = [...this.#known, rev].sort((a, b) => a - b);
+    (this.#frames ??= new Map()).set(rev, frame);
+    this.#known.push(rev);
     this.#anchor = anchor(frame.position.clocks, this.env.now(), this.env.wall());
   }
 
@@ -261,7 +272,7 @@ export class Viewer {
     if (this.#mode === "replay") return;
     const newest = this.#known.at(-1) ?? -1;
     if (s.rev < newest) return;
-    this.#game = s.game;
+    if (this.#mode === "live") this.#game = s.game;
     this.#rows = group(s.history);
     if (s.rev === newest) { this.#clocks(s.clocks); return; }
     this.#remember(s.rev, { position: s });
@@ -270,8 +281,9 @@ export class Viewer {
   }
 
   #step(step: Step): void {
-    if (this.#mode === "replay" || step.rev <= (this.#known.at(-1) ?? -1)) return;
-    const gap = step.rev !== (this.#known.at(-1) ?? -2) + 1;
+    const newest = this.#known.at(-1);
+    if (this.#mode !== "live" || step.rev <= (newest ?? -1)) return;
+    const gap = step.rev !== (newest ?? -2) + 1;
     this.#remember(step.rev, { position: step, step });
     this.#rows = [...this.#rows, rowOf(step)];
     if (this.#following) { this.#at = step.rev; this.#arrive(gap ? "show" : "play", gap ? undefined : step); }
@@ -280,7 +292,7 @@ export class Viewer {
 
   #clocks(clocks: Clocks): void {
     const newest = this.#known.at(-1);
-    const frame = newest === undefined ? undefined : this.#frames.get(newest);
+    const frame = newest === undefined ? undefined : this.#frames?.get(newest);
     if (!frame) return;
     frame.position = { ...frame.position, clocks };
     this.#anchor = anchor(clocks, this.env.now(), this.env.wall());
@@ -297,13 +309,13 @@ export class Viewer {
 
   #publish(): void {
     const position = this.#positionOf(this.#at);
-    const newest = this.#at === (this.#known.at(-1) ?? -1);
     const replay = this.#replay;
+    const newest = this.#at === (replay?.length ?? this.#known.at(-1));
     const live = this.#mode !== "replay";
     this.#state = {
       mode: this.#mode, link: this.#link, game: this.#game, seats: this.#seats(),
       published: replay !== null || ("published" in this.#game && this.#game.published),
-      at: this.#at, first: this.#known[0] ?? 0, last: this.#known.at(-1) ?? 0,
+      at: this.#at, first: this.#known[0] ?? 0, last: this.#last(),
       following: live && this.#following, playing: this.#playing, speed: this.#speed, view: this.#view, focus: this.#focus,
       position, previous: (this.#at > 0 ? this.#stepOf(this.#at) : undefined) ?? null,
       marked: this.#rows[this.#at] ?? null, rows: this.#rows,

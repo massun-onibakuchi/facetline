@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Step } from "@facetline/client";
+import { parseQuery } from "./query.ts";
 import { makeReplay } from "./replay.ts";
 import { detail, fixture, fold, game, manual, snapshotAt, synthetic } from "./testing.ts";
 import { PACE, Viewer, bankOf } from "./viewer.ts";
@@ -102,6 +103,16 @@ test("a seek during playback applies at once, pauses, and no stale tick follows"
   assert.equal(v.state.at, 20);
   assert.ok(v.state.arrival.id > id);
   assert.equal(v.state.arrival.how, "show");
+});
+
+test("stepping back at the start cancels playback without moving the cursor", () => {
+  const env = manual();
+  const v = new Viewer({ game: game(4, "finished"), replay: makeReplay(bundle), env });
+  v.play();
+  v.step(-1);
+  assert.equal(v.state.playing, false);
+  env.fire();
+  assert.equal(v.state.at, 0);
 });
 
 test("buttons step with motion forward and without it back; play at the end starts over", () => {
@@ -262,18 +273,37 @@ test("the end of a live game keeps the last position until the replay is publish
   assert.equal(v.state.playing, true);
 });
 
-test("a reader who had gone back keeps their step across the hand-over, and a snapshot after the end is ignored", () => {
+test("a late snapshot does not replace the ended game's named details", () => {
+  const { real, v } = live();
+  const done = detail(2, true);
+  v.watcher.finish(done);
+  v.watcher.snapshot(snapshotAt(real, 30));
+  assert.equal(v.state.game, done);
+  assert.equal(v.state.at, 30);
+});
+
+test("a reader who had gone back keeps their step across the hand-over", () => {
   const { real, v } = live();
   v.watcher.snapshot(snapshotAt(real, 20));
   for (let i = 20; i < 30; i++) v.watcher.step(real.steps[i]!);
   v.seek(22);
   v.watcher.finish(detail(2, true));
   v.watcher.snapshot(snapshotAt(real, 30));
-  v.adopt(makeReplay(real));
+  v.adopt(makeReplay(real), parseQuery("?view=seat2"));
   assert.equal(v.state.at, 22);
   assert.equal(v.state.position, real.steps[21]);
+  assert.equal(v.state.view, 1);
   v.watcher.step(real.steps[30] as Step);
   assert.equal(v.state.at, 22);
+});
+
+test("a linked replay position takes precedence over the live cursor on hand-over", () => {
+  const { real, v } = live();
+  v.watcher.snapshot(snapshotAt(real, 30));
+  v.watcher.finish(detail(2, true));
+  v.adopt(makeReplay(real), parseQuery("?s=11&view=all"));
+  assert.deepEqual([v.state.at, v.state.view], [10, "all"]);
+  assert.equal(v.state.position, real.steps[9]);
 });
 
 test("the view of a seat or of everything is for finished games only and shows the cards that seat reserved unseen", () => {
