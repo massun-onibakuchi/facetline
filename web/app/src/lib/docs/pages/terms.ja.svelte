@@ -93,5 +93,5 @@
 </Section>
 
 <Section id="contact" title="12. 連絡先">
-	<p>質問や法的な通知は、X の <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> へお願いします。</p>
+	<p>質問、機能提案、バグ報告は <a class="link" href="{SOURCE}/discussions" rel="noopener">GitHub Discussions</a> でも受け付けています。質問や法的な通知は、X の <a class="link" href={CONTACT.href} rel="noopener">{CONTACT.name}</a> へもお願いします。</p>
 </Section>
