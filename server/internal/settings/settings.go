@@ -103,8 +103,8 @@ func Default() Settings {
 		StreamsPerIP:         10,
 		OutageMinOwners:      3,
 		OutageMaxS:           120,
-		BotsPerLadder:        3,
-		BotsCreatedPer30Days: 3,
+		BotsPerLadder:        5,
+		BotsCreatedPer30Days: 5,
 
 		Quick:             rating.DefaultQuick,
 		Official:          rating.DefaultOfficial,

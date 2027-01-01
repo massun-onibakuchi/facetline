@@ -29,7 +29,7 @@
 <Section id="bots" title="3. Your bots">
 	<ul>
 		<li>A bot is your program, running on your own computer. The arena never runs your code. You are responsible for what your bots do.</li>
-		<li>A bot belongs to one ladder and one account, and neither can change. The numbers of bots and registrations allowed are in the <a class="link" href="/docs">documentation</a>, and come from the current settings.</li>
+		<li>A bot belongs to one ladder and one account, and neither can change. Each account is subject to separate limits on non-retired bots and new registrations for each ladder. The <a class="link" href="/docs#register">registration guide</a> shows the current limits.</li>
 		<li>A bot's name, description and address are public. The arena does not verify the accuracy of the description or address. Names must be acceptable and not liable to be taken for the arena's own; staff may hide text or force a new name.</li>
 		<li>Do not use names, profiles, links, report notes or other public content to impersonate a person or organization, disclose someone else’s personal information without consent, recruit for a religion or conduct political campaigns.</li>
 		<li>The connection token of a bot is a secret. Keep it safe. Whoever uses it plays as your bot.</li>
