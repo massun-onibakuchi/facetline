@@ -150,7 +150,7 @@ class Session:
                 self.again = None
             # Whatever has arrived is read before anything is thought about, so that a batch is as large
             # as it can be and a ready check is answered in time.
-            requests: list[Any] = []
+            requests: dict[int, Any] = {}
             over = False
             while frame is not None:
                 self.read(frame, requests)
@@ -161,30 +161,26 @@ class Session:
                 except EOFError:
                     frame, over = None, True
             if requests:
-                self.answer(requests)
+                self.flush(requests)
             if over:
                 raise EOFError
             if self.again is None:
                 self.ask()
 
-    def read(self, frame: str | bytes, requests: list[Any]) -> None:
+    def read(self, frame: str | bytes, requests: dict[int, Any]) -> None:
         messages = json.loads(frame)
         for message in messages if isinstance(messages, list) else [messages]:
             self.handle(message, requests)
 
-    def handle(self, message: dict[str, Any], requests: list[Any]) -> None:
+    def handle(self, message: dict[str, Any], requests: dict[int, Any]) -> None:
         kind = message["type"]
-        if any(isinstance(r, Request) and r.game_id == message.get("game_id") for r in requests):
-            # The game goes on before it was answered: this is a record, or the answer comes too late. Either
-            # way the bot gets to see one thing after the other.
-            self.answer(requests)
-            requests.clear()
+        if message.get("game_id") in requests:
+            self.flush(requests)
         if kind == "request":
-            requests.append(
-                Request(
-                    message["game_id"], message["decision"], message["kind"], message["observation"], message.get("legal", []),
-                    message["events"], message["clocks_ms"], message["time_left_ms"],
-                )
+            game = message["game_id"]
+            requests[game] = Request(
+                game, message["decision"], message["kind"], message["observation"], message.get("legal", []),
+                message["events"], message["clocks_ms"], message["time_left_ms"],
             )  # fmt: skip
         elif kind == "ack":
             if not message["accepted"]:
@@ -192,7 +188,8 @@ class Session:
             if isinstance(self.bot, Bot):
                 self.bot.ack(message)
         elif kind == "update":
-            self.bot.update(message)
+            if isinstance(self.bot, Bot):
+                self.bot.update(message)
         elif kind == "ready_check":
             self.send({"type": "ready_ack", "check": message["check"]})
         elif kind == "game_start":
@@ -285,8 +282,13 @@ class Session:
         if otherwise > 0:
             self.again = time.monotonic() + otherwise
 
-    def answer(self, requests: list[Any]) -> None:
-        for request in requests:
+    def flush(self, requests: dict[int, Any]) -> None:
+        # If the game goes on before the bot answers (a replay or a late answer), show each decision in turn.
+        self.answer(requests)
+        requests.clear()
+
+    def answer(self, requests: dict[int, Any]) -> None:
+        for request in requests.values():
             act: dict[str, Any] = {"type": "act", "game_id": request.game_id, "decision": request.decision}
             try:
                 act["move"] = self.bot.decide(request)

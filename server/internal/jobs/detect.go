@@ -3,7 +3,6 @@ package jobs
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"math"
 	"time"
 
@@ -78,13 +77,8 @@ func (w *Worker) detect(ctx context.Context, j *job) error {
 		return err
 	}
 	limits := s.Detection
-	var run int64
-	var from, to time.Time
-	err = w.db.QueryRow(ctx, `SELECT r.id, r.window_start, r.as_of FROM ladders l JOIN rating_runs r ON r.id = l.current_run_id WHERE l.id = $1`, j.key).Scan(&run, &from, &to)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
-	if err != nil {
+	run, err := w.currentRunWindow(ctx, j.key)
+	if err != nil || run.id == 0 {
 		return err
 	}
 	// The quick rating before each game is the bot's strength at the time.
@@ -94,7 +88,7 @@ func (w *Worker) detect(ctx context.Context, j *job) error {
 		FROM games g JOIN game_seats s ON s.game_id = g.id JOIN bots b ON b.id = s.bot_id
 		JOIN quick_rating_log q ON q.ladder_id = g.ladder_id AND q.seq = g.seq AND q.seat = s.seat
 		WHERE g.ladder_id = $1 AND g.mode = 'ranked' AND g.void_kind IS NULL AND g.finished_at >= $2 AND g.finished_at < $3
-		GROUP BY g.id`, j.key, from, to)
+		GROUP BY g.id`, j.key, run.start, run.asOf)
 	if err != nil {
 		return err
 	}
@@ -139,12 +133,12 @@ func (w *Worker) detect(ctx context.Context, j *job) error {
 	var flags []flag
 	for ids, t := range pairs {
 		if z := t.z(); t.games >= limits.PairGames && z <= -limits.PairZ {
-			flags = append(flags, flag{kind: "pair_residual", ladder: &j.key, bot: &ids[0], other: &ids[1], run: &run, score: z, evidence: t.evidence()})
+			flags = append(flags, flag{kind: "pair_residual", ladder: &j.key, bot: &ids[0], other: &ids[1], run: &run.id, score: z, evidence: t.evidence()})
 		}
 	}
 	for ids, t := range shared {
 		if z := t.z(); t.games >= limits.PairGames && z >= limits.CoplayZ {
-			flags = append(flags, flag{kind: "coplay_placement", ladder: &j.key, bot: &ids[0], other: &ids[1], run: &run, score: z, evidence: t.evidence()})
+			flags = append(flags, flag{kind: "coplay_placement", ladder: &j.key, bot: &ids[0], other: &ids[1], run: &run.id, score: z, evidence: t.evidence()})
 		}
 	}
 	return pgx.BeginFunc(ctx, w.db, func(tx pgx.Tx) error {
@@ -153,7 +147,7 @@ func (w *Worker) detect(ctx context.Context, j *job) error {
 				sqrt(power(o.ci_high - o.ci_low, 2) + power(old.ci_high - old.ci_low, 2)) / 3.92
 			FROM official_ratings o LEFT JOIN official_ratings old ON old.bot_id = o.bot_id AND old.run_id = (
 				SELECT id FROM rating_runs WHERE ladder_id = $1 AND as_of <= $3 ORDER BY as_of DESC LIMIT 1)
-			WHERE o.run_id = $2 AND o.listing <> 'house'`, j.key, run, to.AddDate(0, 0, -7))
+			WHERE o.run_id = $2 AND o.listing <> 'house'`, j.key, run.id, run.asOf.AddDate(0, 0, -7))
 		if err != nil {
 			return err
 		}
@@ -164,10 +158,10 @@ func (w *Worker) detect(ctx context.Context, j *job) error {
 		_, err = pgx.ForEachRow(rows, []any{&bot, &z, &games, &now, &old, &spread}, func() error {
 			me := bot
 			if z != nil && *z <= -limits.HouseZ {
-				flags = append(flags, flag{kind: "house_residual", ladder: &j.key, bot: &me, run: &run, score: *z, evidence: map[string]any{"games": games}})
+				flags = append(flags, flag{kind: "house_residual", ladder: &j.key, bot: &me, run: &run.id, score: *z, evidence: map[string]any{"games": games}})
 			}
 			if old != nil && math.Abs(now-*old) >= limits.SwingPoints && math.Abs(now-*old) >= limits.SwingErrors**spread {
-				flags = append(flags, flag{kind: "strength_swing", ladder: &j.key, bot: &me, run: &run, score: now - *old,
+				flags = append(flags, flag{kind: "strength_swing", ladder: &j.key, bot: &me, run: &run.id, score: now - *old,
 					evidence: map[string]any{"rating": now, "a_week_ago": *old}})
 			}
 			return nil

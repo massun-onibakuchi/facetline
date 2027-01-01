@@ -13,3 +13,10 @@ export function* uiFiles(root) {
     }
   }
 }
+
+// Dependency checks inspect production modules, not styles, declarations or tests.
+export function* uiModules(root) {
+  for (const file of uiFiles(root)) {
+    if (/\.(ts|js|svelte)$/.test(file) && !/\.(test|d)\.ts$/.test(file)) yield file;
+  }
+}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/massun-onibakuchi/facetline/engine"
 	"github.com/massun-onibakuchi/facetline/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/standin"
 	"github.com/massun-onibakuchi/facetline/server/internal/table"
 	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
@@ -208,7 +209,7 @@ func (h *Hall) open(number int64, seats []*guest) error {
 	rules := engine.RulesetFor(h.config.Seats)
 	rng, _ := h.chance(number)
 	setup := engine.Shuffle(rules.Seats, rng)
-	ref, err := engine.NewReferee(rules, h.config.Control, setup, func(legal []engine.Move) engine.Move { return legal[rng.IntN(len(legal))] })
+	ref, err := engine.NewReferee(rules, h.config.Control, setup, standin.Player(rng))
 	if err != nil {
 		return err
 	}

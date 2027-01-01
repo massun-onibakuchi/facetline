@@ -28,6 +28,22 @@ type contender struct {
 	lastGame     time.Time
 }
 
+type runWindow struct {
+	id          int64
+	start, asOf time.Time
+}
+
+// currentRunWindow reads the published run that downstream jobs work from.
+func (w *Worker) currentRunWindow(ctx context.Context, ladder string) (run runWindow, err error) {
+	err = w.db.QueryRow(ctx, `
+		SELECT r.id, r.window_start, r.as_of FROM ladders l JOIN rating_runs r ON r.id = l.current_run_id WHERE l.id = $1`, ladder).
+		Scan(&run.id, &run.start, &run.asOf)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
+	return run, err
+}
+
 // official makes one simultaneous estimate of a ladder and everything that is read together with it:
 // listing, ranks, pairwise results and the comparison of predictions with results.
 func (w *Worker) official(ctx context.Context, j *job) error {
@@ -185,12 +201,7 @@ func (w *Worker) contenders(ctx context.Context, ladder string) ([]contender, er
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (c contender, err error) {
 		var house, anchor bool
 		err = row.Scan(&c.id, &c.Owner, &c.name, &house, &anchor, &c.active, &c.quick, &c.before, &c.review, &c.reviewed)
-		switch {
-		case anchor:
-			c.Class = rating.Anchor
-		case house:
-			c.Class = rating.House
-		}
+		c.Class = rating.ClassOf(house, anchor)
 		return c, err
 	})
 }

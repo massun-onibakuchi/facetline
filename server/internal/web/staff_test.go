@@ -2,6 +2,7 @@ package web_test
 
 import (
 	"fmt"
+	"net/http"
 	"slices"
 	"testing"
 	"time"
@@ -32,6 +33,20 @@ func TestStaffDecisions(t *testing.T) {
 	}
 
 	ann.call(town, "GET", "/v1/admin/cases", "/v1/admin/cases", nil, 403)
+	key := mod.call(town, "POST", "/v1/me/tokens", "/v1/me/tokens", map[string]any{"name": "api", "access": "write"}, 201)
+	r, err := http.NewRequest("GET", town.origin+"/v1/admin/cases", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Authorization", "Bearer "+key["secret"].(string))
+	response, err := http.DefaultClient.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Errorf("a staff API token reached the moderation API: %s", response.Status)
+	}
 	opened := mod.call(town, "POST", "/v1/admin/cases", "/v1/admin/cases", map[string]any{"category": "thrown_games", "summary": "Lost on purpose."}, 201)
 	matter := id(opened["id"])
 
@@ -101,6 +116,12 @@ func TestStaffDecisions(t *testing.T) {
 	town.eventually(1, `SELECT count(*) FROM notifications WHERE kind = 'sanction' AND account_id = $1 AND jsonb_array_length(payload->'game_ids') = 3`, annID)
 	if me := ann.call(town, "GET", "/v1/me", "/v1/me", nil, 200); len(me["sanctions"].([]any)) != 1 {
 		t.Errorf("the account does not show its sanction: %v", me)
+	}
+	const conduct = "/v1/me/bots/{bot_id}/conduct"
+	conductPath := fmt.Sprintf("/v1/me/bots/%d/conduct", botID)
+	mod.call(town, "GET", conduct, conductPath, nil, 404)
+	if got := ann.call(town, "GET", conduct, conductPath, nil, 200)["status"]; got != "suspended" {
+		t.Errorf("the suspended bot's conduct shows status %v", got)
 	}
 	ann.call(town, "PUT", "/v1/me/sanctions/{sanction_id}/appeal", fmt.Sprintf("/v1/me/sanctions/%d/appeal", sanction), map[string]any{"body": "I did not."}, 204)
 	queue := mod.call(town, "GET", "/v1/admin/queue", "/v1/admin/queue", nil, 200)

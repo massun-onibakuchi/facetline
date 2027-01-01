@@ -16,50 +16,45 @@ import (
 )
 
 func (s *Server) adminRoutes() {
-	staff := func(v *visitor) bool { return v.role == "staff" || v.role == "admin" }
-	admin := func(v *visitor) bool { return v.role == "admin" }
-
-	s.staff("PUT /v1/admin/cases/{case_id}/closure", "closeCase", staff, s.closeCase)
-	s.staff("GET /v1/admin/cases", "listCases", staff, s.listCases)
-	s.staff("POST /v1/admin/cases", "openCase", staff, s.openCase)
-	s.staff("POST /v1/admin/voids", "voidGames", staff, s.voidGames)
-	s.staff("POST /v1/admin/voids/reversals", "reverseVoids", staff, s.reverseVoids)
-	s.staff("POST /v1/admin/sanctions", "issueSanction", staff, s.issueSanction)
-	s.staff("POST /v1/admin/permanent-bans", "banForGood", admin, s.banForGood)
-	s.staff("DELETE /v1/admin/sanctions/{sanction_id}", "revokeSanction", staff, s.revokeSanction)
-	s.staff("GET /v1/admin/queue", "getModerationQueue", staff, s.getModerationQueue)
-	s.staff("PUT /v1/admin/queue/{kind}/{item_id}", "resolveQueueItem", staff, s.resolveQueueItem)
-	s.staff("PUT /v1/admin/bots/{bot_id}/name", "forceRenameBot", staff, s.forceRenameBot)
-	s.staff("POST /v1/admin/redactions", "redactContent", staff, s.redactContent)
-	s.staff("PUT /v1/admin/arena/state", "setArenaState", admin, s.setArenaState)
-	s.staff("POST /v1/admin/arena/commands", "commandArena", staff, s.commandArena)
-	s.staff("PUT /v1/admin/settings/{key}", "changeSetting", admin, s.changeSetting)
-	s.staff("POST /v1/admin/announcements", "publishAnnouncement", staff, s.publishAnnouncement)
-	s.staff("GET /v1/admin/audit-log", "listAuditLog", staff, s.listAuditLog)
+	s.staff("PUT /v1/admin/cases/{case_id}/closure", "closeCase", staffSession, s.closeCase)
+	s.staff("GET /v1/admin/cases", "listCases", staffSession, s.listCases)
+	s.staff("POST /v1/admin/cases", "openCase", staffSession, s.openCase)
+	s.staff("POST /v1/admin/voids", "voidGames", staffSession, s.voidGames)
+	s.staff("POST /v1/admin/voids/reversals", "reverseVoids", staffSession, s.reverseVoids)
+	s.staff("POST /v1/admin/sanctions", "issueSanction", staffSession, s.issueSanction)
+	s.staff("POST /v1/admin/permanent-bans", "banForGood", adminSession, s.banForGood)
+	s.staff("DELETE /v1/admin/sanctions/{sanction_id}", "revokeSanction", staffSession, s.revokeSanction)
+	s.staff("GET /v1/admin/queue", "getModerationQueue", staffSession, s.getModerationQueue)
+	s.staff("PUT /v1/admin/queue/{kind}/{item_id}", "resolveQueueItem", staffSession, s.resolveQueueItem)
+	s.staff("PUT /v1/admin/bots/{bot_id}/name", "forceRenameBot", staffSession, s.forceRenameBot)
+	s.staff("POST /v1/admin/redactions", "redactContent", staffSession, s.redactContent)
+	s.staff("PUT /v1/admin/arena/state", "setArenaState", adminSession, s.setArenaState)
+	s.staff("POST /v1/admin/arena/commands", "commandArena", staffSession, s.commandArena)
+	s.staff("PUT /v1/admin/settings/{key}", "changeSetting", adminSession, s.changeSetting)
+	s.staff("POST /v1/admin/announcements", "publishAnnouncement", staffSession, s.publishAnnouncement)
+	s.staff("GET /v1/admin/audit-log", "listAuditLog", staffSession, s.listAuditLog)
 }
 
 // decision is a staff action under way: everything it does, its entry in the audit log included,
 // happens in one transaction.
 type decision struct {
 	pgx.Tx
-	server *Server
+	ip     string
 	r      *http.Request
 	by     *visitor
 	batch  pgx.Batch
 	logged bool
 }
 
-// staff registers an operation for people with a role, who have also passed the edge's sign-in.
-func (s *Server) staff(pattern, operation string, allowed func(*visitor) bool, f func(ctx context.Context, d *decision, q *query) (any, error)) {
-	s.personal(pattern, operation, func(v *visitor) bool { return v.session && allowed(v) }, func(r *http.Request, q *query, v *visitor) (any, error) {
-		if s.Access != nil {
-			if err := s.Access.check(r.Context(), r.Header.Get("Cf-Access-Jwt-Assertion"), time.Now()); err != nil {
-				return nil, err
-			}
-		}
+// staff registers an audited operation under the staff or administrator policy.
+func (s *Server) staff(pattern, operation string, required permission, f func(ctx context.Context, d *decision, q *query) (any, error)) {
+	if required != staffSession && required != adminSession {
+		panic("web: staff operation without a staff policy: " + operation)
+	}
+	s.personal(pattern, operation, required, func(r *http.Request, q *query, v *visitor) (any, error) {
 		var value any
 		err := pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) (err error) {
-			d := &decision{Tx: tx, server: s, r: r, by: v}
+			d := &decision{Tx: tx, ip: s.client(r), r: r, by: v}
 			if value, err = f(r.Context(), d, q); err != nil {
 				return err
 			}
@@ -86,7 +81,7 @@ func (d *decision) audit(action, targetKind string, target any, detail map[strin
 	}
 	d.logged = true
 	d.batch.Queue(`INSERT INTO audit_log (actor_account_id, action, target_kind, target_id, detail, ip) VALUES ($1, $2, $3, $4, $5, $6)`,
-		d.by.id, action, targetKind, fmt.Sprint(target), text, d.server.client(d.r))
+		d.by.id, action, targetKind, fmt.Sprint(target), text, d.ip)
 }
 
 // notify tells an account, or with 0 everybody who has a bot.
@@ -193,7 +188,7 @@ const affectedSQL = `
 	FROM games g WHERE g.status = 'finished' AND g.mode <> 'practice' AND `
 
 func (d *decision) affected(ctx context.Context, where string, args ...any) ([]affected, error) {
-	current, err := d.server.settings.get(ctx)
+	current, err := settings.Load(ctx, d, time.Now())
 	if err != nil {
 		return nil, err
 	}
@@ -219,21 +214,32 @@ func (d *decision) affected(ctx context.Context, where string, args ...any) ([]a
 // whose results are not final yet, and everything else that depends on which games are valid.
 func (d *decision) recompute(ctx context.Context, reason string, games []affected) (ids []int64, err error) {
 	ids = []int64{}
-	first, count := map[string]int64{}, map[string]int{}
+	type replay struct {
+		first int64
+		count int
+	}
+	ladders := map[string]replay{}
 	for _, g := range games {
-		enqueue(&d.batch, "official", g.ladder)
-		if g.final {
+		r, seen := ladders[g.ladder]
+		if !seen {
+			enqueue(&d.batch, "official", g.ladder)
+		}
+		if !g.final {
+			if r.first == 0 || g.seq < r.first {
+				r.first = g.seq
+			}
+			r.count++
+		}
+		ladders[g.ladder] = r
+	}
+	for ladder, r := range ladders {
+		if r.count == 0 {
 			continue
 		}
-		if count[g.ladder]++; first[g.ladder] == 0 || g.seq < first[g.ladder] {
-			first[g.ladder] = g.seq
-		}
-	}
-	for ladder, seq := range first {
 		var id int64
 		if err := d.QueryRow(ctx, `
 			INSERT INTO rating_recomputations (ladder_id, reason, from_seq, games_changed, games_replayed) VALUES ($1, $2, $3, $4, 0) RETURNING id`,
-			ladder, reason, seq, count[ladder]).Scan(&id); err != nil {
+			ladder, reason, r.first, r.count).Scan(&id); err != nil {
 			return nil, err
 		}
 		ids = append(ids, id)
@@ -481,7 +487,7 @@ func (s *Server) getModerationQueue(ctx context.Context, d *decision, q *query) 
 		"listing_reviews": `SELECT jsonb_build_object('id', id, 'bot', bot_id, 'house_z', house_z, 'opened_at', opened_at) FROM listing_reviews WHERE outcome IS NULL ORDER BY opened_at DESC LIMIT 200`,
 		"appeals": `SELECT jsonb_build_object('id', p.id, 'account', s.account_id, 'body', p.body, 'submitted_at', p.submitted_at, 'sanction', jsonb_build_object('id', s.id, 'level', s.level,
 				'category', c.category, 'starts_at', s.starts_at, 'ends_at', s.ends_at, 'public_note', s.public_note,
-				'in_force', s.level <> 'warning' AND s.revoked_at IS NULL AND s.starts_at <= now() AND (s.ends_at IS NULL OR s.ends_at > now())))
+				'in_force', ` + sanctionInForce + `))
 				FROM appeals p JOIN sanctions s ON s.id = p.sanction_id JOIN cases c ON c.id = s.case_id WHERE p.outcome IS NULL ORDER BY p.submitted_at LIMIT 200`,
 	}
 	result := map[string][]map[string]any{}
@@ -520,7 +526,7 @@ func (s *Server) getModerationQueue(ctx context.Context, d *decision, q *query) 
 			}
 		}
 	}
-	refs, err := s.refs(ctx, bots)
+	refs, err := scanRefs(d.Query(ctx, refsSQL, bots))
 	if err != nil {
 		return nil, err
 	}

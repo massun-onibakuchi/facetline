@@ -170,14 +170,25 @@ func (s *Settings) Value(k Key) json.RawMessage {
 func (s *Settings) Set(k Key, value json.RawMessage) error {
 	field := reflect.ValueOf(s).Elem().Field(k.index)
 	fresh := reflect.New(field.Type())
-	fresh.Elem().Set(field)
-	if err := strictUnmarshal(value, fresh.Interface()); err != nil {
-		return fmt.Errorf("setting %s: %w", k.Name, err)
+	if bands, ok := field.Interface().([]Band); ok {
+		fresh.Elem().Set(reflect.ValueOf(slices.Clone(bands))) // decoding a slice can reuse its elements
+	} else {
+		fresh.Elem().Set(field)
 	}
-	if !usable(fresh.Elem().Interface()) {
-		return fmt.Errorf("setting %s: a number is out of range, or a list empty or unsorted", k.Name)
+	if err := decode(k.Name, value, fresh.Interface()); err != nil {
+		return err
 	}
 	field.Set(fresh.Elem())
+	return nil
+}
+
+func decode(name string, value json.RawMessage, into any) error {
+	if err := strictUnmarshal(value, into); err != nil {
+		return fmt.Errorf("setting %s: %w", name, err)
+	}
+	if !usable(into) {
+		return fmt.Errorf("setting %s: a number is out of range, or a list empty or unsorted", name)
+	}
 	return nil
 }
 
@@ -185,15 +196,15 @@ func (s *Settings) Set(k Key, value json.RawMessage) error {
 // operator to judge.
 func usable(value any) bool {
 	switch v := value.(type) {
-	case int:
-		return v >= 0
-	case float64:
-		return v >= 0
-	case []Band:
-		return len(v) > 0 && slices.IsSortedFunc(v, func(a, b Band) int { return a.AfterS - b.AfterS })
-	case rating.QuickConstants:
+	case *int:
+		return *v >= 0
+	case *float64:
+		return *v >= 0
+	case *[]Band:
+		return len(*v) > 0 && slices.IsSortedFunc(*v, func(a, b Band) int { return a.AfterS - b.AfterS })
+	case *rating.QuickConstants:
 		return v.Sigma0 > 0 && v.Provisional > 0 && v.Tau >= 0 && v.Nu >= 0 && v.IdleDays >= 0 && v.HouseFloor >= 0 && v.Kappa > 0 && v.Kappa < 1
-	case rating.OfficialConstants:
+	case *rating.OfficialConstants:
 		return v.WindowDays > 0 && v.WindowDays <= 64 && v.DailyDrift > 0 && v.Prior > 0 && v.Bootstrap > 0
 	}
 	return true
@@ -220,19 +231,19 @@ func (h QuickHistory) At(t time.Time) *rating.QuickConstants {
 func LoadQuick(ctx context.Context, db Querier) (QuickHistory, error) {
 	h := make(QuickHistory, 1, 4)
 	h[0].constants = rating.DefaultQuick
-	key, _ := Lookup("rating_quick")
-	rows, err := db.Query(ctx, `SELECT value, effective_at FROM settings_changes WHERE key = $1 ORDER BY effective_at`, key.Name)
+	const name = "rating_quick"
+	rows, err := db.Query(ctx, `SELECT value, effective_at FROM settings_changes WHERE key = $1 ORDER BY effective_at`, name)
 	if err != nil {
 		return nil, err
 	}
 	var value json.RawMessage
 	var from time.Time
 	_, err = pgx.ForEachRow(rows, []any{&value, &from}, func() error {
-		s := Default()
-		if err := s.Set(key, value); err != nil {
+		constants := h[0].constants
+		if err := decode(name, value, &constants); err != nil {
 			return err
 		}
-		h = append(h, QuickHistory{{from, s.Quick}}...)
+		h = append(h, QuickHistory{{from, constants}}...)
 		return nil
 	})
 	return h, err

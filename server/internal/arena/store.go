@@ -34,16 +34,6 @@ type profile struct {
 	provisional   bool
 }
 
-func (p *profile) class() rating.Class {
-	switch {
-	case p.anchor:
-		return rating.Anchor
-	case p.house:
-		return rating.House
-	}
-	return rating.General
-}
-
 // shownStatus is the status of the public API, in which a ban stands above the rest.
 func (p *profile) shownStatus() string {
 	if p.bannedUntil != nil {
@@ -76,7 +66,7 @@ func (s store) profile(ctx context.Context, quick *rating.QuickConstants, where 
 		return nil, err
 	}
 	if mu == nil {
-		p.rating = quick.Start(p.class())
+		p.rating = quick.Start(rating.ClassOf(p.house, p.anchor))
 	} else {
 		p.rating = rating.Quick{Mu: *mu, Sigma: *sigma}
 		if last != nil {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 )
 
 func strictUnmarshal(text []byte, into any) error {
@@ -12,7 +13,10 @@ func strictUnmarshal(text []byte, into any) error {
 	if err := d.Decode(into); err != nil {
 		return err
 	}
-	if d.More() {
+	if _, err := d.Token(); err != io.EOF {
+		if err != nil {
+			return err
+		}
 		return errors.New("more than one value")
 	}
 	return nil

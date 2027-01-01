@@ -51,7 +51,7 @@ func (b backlog) Collect(c chan<- prometheus.Metric) {
 		}
 	}
 	gauges(scheduleAge, `SELECT name, extract(epoch FROM now() - succeeded_at)::float8 FROM schedules`)
-	gauges(waitingJobs, `SELECT kind, count(*)::float8 FROM jobs WHERE run_at <= now() GROUP BY kind`)
+	gauges(waitingJobs, `SELECT kind, count(*)::float8 FROM jobs WHERE `+dueJob+` GROUP BY kind`)
 	gauges(unpublished, `
 		SELECT '', coalesce(max(extract(epoch FROM now() - finished_at)), 0)::float8 FROM games WHERE status = 'finished' AND published_at IS NULL`)
 	gauges(walAge, `

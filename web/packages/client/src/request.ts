@@ -41,9 +41,11 @@ function address(template: string, params: Record<string, unknown> = {}, query: 
 
 async function answer(response: Response): Promise<unknown> {
   if (response.ok) return response.status === 204 || response.headers.get("content-length") === "0" ? undefined : JSON.parse((await response.text()) || "null");
-  const problem = (await response.json().catch(() => ({}))) as Partial<components["schemas"]["Problem"]>;
+  const problem = (await response.json().catch(() => null)) as Partial<components["schemas"]["Problem"]> | null;
+  const code = typeof problem?.code === "string" ? problem.code : "unavailable";
+  const detail = typeof problem?.detail === "string" ? problem.detail : response.statusText;
   const wait = Number(response.headers.get("retry-after"));
-  throw new Problem(response.status, problem.code ?? "unavailable", problem.detail ?? response.statusText, wait || null);
+  throw new Problem(response.status, code, detail, Number.isFinite(wait) && wait > 0 ? wait : null);
 }
 
 /** Reads an operation of the API. Failures are thrown as a Problem. */

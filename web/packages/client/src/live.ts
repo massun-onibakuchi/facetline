@@ -7,33 +7,61 @@ type Schemas = components["schemas"];
 export type Link = "live" | "reconnecting" | "polling";
 
 const RETRY = 30_000;
-const POLL = 1_000;
 
-/**
- * A stream of server-sent events that is given up when the server refuses it, as it does when it is
- * full. `instead` then runs every second, and the stream is tried again from time to time.
- */
-function stream(url: string, events: Record<string, (data: unknown) => void>, link: (state: Link) => void, instead: () => Promise<void>): () => void {
-  let source: EventSource | undefined, timer: ReturnType<typeof setTimeout> | undefined, over = false;
+/** Owns one EventSource or one serial polling loop, never both. */
+function stream(
+  url: string,
+  events: Record<string, (data: unknown, reconnect: () => void) => void>,
+  link: (state: Link) => void,
+  every: number,
+  instead: (signal: AbortSignal) => Promise<void>,
+): () => void {
+  let source: EventSource | undefined, polling: AbortController | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined, stopped = false;
   const open = (): void => {
-    source = new EventSource(url);
-    source.onopen = () => link("live");
-    source.onerror = () => {
-      if (source!.readyState !== EventSource.CLOSED) return link("reconnecting"); // the browser tries again by itself
+    const current = new EventSource(url);
+    source = current;
+    current.onopen = () => { if (source === current) link("live"); };
+    current.onerror = () => {
+      if (source !== current) return;
+      if (current.readyState !== EventSource.CLOSED) return link("reconnecting"); // the browser tries again by itself
+      source = undefined;
+      polling = new AbortController();
+      const { signal } = polling;
       link("reconnecting");
-      const until = Date.now() + RETRY;
+      const until = performance.now() + RETRY;
       const poll = async (): Promise<void> => {
-        if (over) return;
-        if (Date.now() > until) return open();
-        await instead().then(() => link("polling"), () => link("reconnecting"));
-        if (!over) timer = setTimeout(poll, POLL);
+        if (signal.aborted) return;
+        if (performance.now() >= until) { polling = undefined; open(); return; }
+        let state: Link = "polling";
+        try { await instead(signal); } catch { state = "reconnecting"; }
+        if (signal.aborted) return;
+        link(state);
+        if (!signal.aborted) timer = setTimeout(poll, Math.max(0, Math.min(every, until - performance.now())));
       };
       void poll();
     };
-    for (const [name, take] of Object.entries(events)) source.addEventListener(name, (e) => take(JSON.parse((e as MessageEvent<string>).data)));
+    const reconnect = (): void => {
+      source = undefined;
+      current.close();
+      link("reconnecting");
+      if (!stopped) open(); // a new EventSource has no Last-Event-ID, so it starts with a snapshot
+    };
+    for (const [name, take] of Object.entries(events)) {
+      current.addEventListener(name, (e) => {
+        if (source === current) take(JSON.parse((e as MessageEvent<string>).data), reconnect);
+      });
+    }
   };
   open();
-  return () => { over = true; clearTimeout(timer); source?.close(); };
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+    polling?.abort();
+    const current = source;
+    source = undefined;
+    current?.close();
+  };
 }
 
 export interface GameWatcher {
@@ -48,30 +76,39 @@ export interface GameWatcher {
 /** Follows a live game until it ends or the returned function is called. Steps arrive in order and without gaps. */
 export function watchGame(id: number, on: GameWatcher): () => void {
   let rev = -1, stop = (): void => {};
-  const resync = async (): Promise<void> => {
+  const resync = async (signal: AbortSignal): Promise<void> => {
+    const options = { params: { game_id: id }, signal };
+    let now: Schemas["LiveSnapshot"] | undefined;
     try {
-      const now = await read(fetch, "/v1/games/{game_id}/snapshot", { params: { game_id: id } });
-      if (now.rev > rev) { rev = now.rev; on.snapshot(now); } else on.clocks(now.clocks);
-      if (now.observation.to_move !== null) return;
+      now = await read(fetch, "/v1/games/{game_id}/snapshot", options);
     } catch (problem) {
       if (!(problem instanceof Problem) || problem.status !== 404) throw problem;
     }
+    if (signal.aborted) return;
+    if (now) {
+      if (now.rev > rev) { rev = now.rev; on.snapshot(now); }
+      else if (now.rev === rev) on.clocks(now.clocks);
+      if (now.observation.to_move !== null || signal.aborted) return;
+    }
     // Nobody is to move, or the game is no longer among the live ones: how did it end?
-    const game = await read(fetch, "/v1/games/{game_id}", { params: { game_id: id } });
-    if (game.status !== "live") end(game);
+    const game = await read(fetch, "/v1/games/{game_id}", options);
+    if (!signal.aborted && game.status !== "live") end(game);
   };
   const end = (game: Schemas["GameDetail"]): void => { stop(); on.finish(game); };
   stop = stream(`/v1/games/${id}/live`, {
-    snapshot: (data) => { const now = data as Schemas["LiveSnapshot"]; rev = now.rev; on.snapshot(now); },
-    step: (data) => {
+    snapshot: (data) => {
+      const now = data as Schemas["LiveSnapshot"];
+      if (now.rev >= rev) { rev = now.rev; on.snapshot(now); }
+    },
+    step: (data, reconnect) => {
       const step = data as Schemas["Step"];
       if (step.rev <= rev) return;
-      if (step.rev > rev + 1) return void resync();
+      if (step.rev > rev + 1) return reconnect();
       rev = step.rev; on.step(step);
     },
     clocks: (data) => on.clocks(data as Schemas["Clocks"]),
     finish: (data) => end(data as Schemas["GameDetail"]),
-  }, on.link, resync);
+  }, on.link, 1_000, resync);
   return () => stop();
 }
 
@@ -85,10 +122,12 @@ export interface ArenaWatcher {
 
 /** Follows the arena's grid until the returned function is called. */
 export function watchArena(on: ArenaWatcher): () => void {
-  let polls = 0;
   return stream("/v1/arena/live", {
     sync: (data) => on.sync(data as AnswerOf<"/v1/arena">),
     tile: (data) => on.tile(data as Schemas["Game"]),
     activity: (data) => on.activity(data as Schemas["LadderCounts"][]),
-  }, on.link, async () => { if (polls++ % 3 === 0) on.sync(await read(fetch, "/v1/arena")); });
+  }, on.link, 3_000, async (signal) => {
+    const arena = await read(fetch, "/v1/arena", { signal });
+    if (!signal.aborted) on.sync(arena);
+  });
 }

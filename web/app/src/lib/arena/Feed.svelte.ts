@@ -26,12 +26,19 @@ export class Feed {
   private behind = false;
   /** Counts the grids shown, so that an answer for an earlier one is dropped. */
   generation = 0;
+  #read: { renew: boolean; controller: AbortController } | null = null;
 
   load(arena: Arena, filter: Filter): void {
     this.filter = filter;
-    this.tiles = arena.tiles.filter((game) => game.status !== "aborted");
-    this.next = arena.next;
     this.activity = arena.activity;
+    this.#setGrid(arena.tiles.filter((game) => game.status !== "aborted"), arena.next);
+  }
+
+  #setGrid(tiles: Game[], next: string | null): void {
+    this.#read?.controller.abort();
+    this.#read = null;
+    this.tiles = tiles;
+    this.next = next;
     this.waiting = [];
     this.leaving.clear();
     this.behind = false;
@@ -48,58 +55,77 @@ export class Feed {
   }
 
   tile = (game: Game): void => {
-    const i = this.tiles.findIndex((t) => t.id === game.id);
-    if (i >= 0) {
-      const had = this.tiles[i]!;
-      if (had.decision !== game.decision || had.status !== game.status || had.turn !== game.turn) this.tiles = this.tiles.with(i, game);
-      // What a name matches only the server knows, and it does not change.
-      if (game.status !== "aborted" && (this.filter.q || fits(game, this.filter))) this.leaving.delete(game.id);
-      else this.leaving.add(game.id);
-    } else if (!fits(game, this.filter)) {
-      if (this.waiting.some((w) => w.id === game.id)) this.waiting = this.waiting.filter((w) => w.id !== game.id);
-    } else if (!(this.next !== null && game.id < this.tiles[this.tiles.length - 1]!.id)) {
-      if (this.waiting.length < MOST) this.waiting = [...this.waiting.filter((w) => w.id !== game.id), game];
-      else this.behind = true;
-    }
+    this.#observe(game, false);
     if (this.calm) this.release();
   };
 
+  #observe(game: Game, filtered: boolean): void {
+    const i = this.tiles.findIndex((t) => t.id === game.id);
+    const j = i < 0 ? this.waiting.findIndex((t) => t.id === game.id) : -1;
+    const had = i >= 0 ? this.tiles[i] : this.waiting[j];
+    if (had && game.status === "live" && (had.status !== "live" || game.decision < had.decision || game.turn < had.turn)) return;
+    // Only a filtered HTTP reply can establish a name match for a new table.
+    const belongs = game.status !== "aborted" && (filtered || (this.filter.q ? had !== undefined : fits(game, this.filter)));
+    if (i >= 0) {
+      const before = this.tiles[i]!;
+      if (before.decision !== game.decision || before.status !== game.status || before.turn !== game.turn
+        || (game.status === "live" && before.players.some((p, seat) => p.prestige !== game.players[seat]?.prestige
+          || p.eliminated !== game.players[seat]?.eliminated))) this.tiles = this.tiles.with(i, game);
+      if (belongs) this.leaving.delete(game.id);
+      else this.leaving.add(game.id);
+    } else if (!belongs) {
+      if (j >= 0) this.waiting = this.waiting.toSpliced(j, 1);
+    } else if (j >= 0) {
+      this.waiting = this.waiting.with(j, game);
+    } else {
+      const oldest = this.tiles.at(-1);
+      if (this.next !== null && oldest && game.id < oldest.id) return;
+      if (this.waiting.length < MOST) this.waiting = [...this.waiting, game];
+      else this.behind = true;
+    }
+  }
+
   sync = (arena: Arena): void => {
     this.activity = arena.activity;
-    for (const game of arena.tiles) this.tile(game);
+    for (const game of arena.tiles) this.#observe(game, false);
+    if (this.calm) this.release();
     const oldest = arena.tiles[arena.tiles.length - 1]?.id ?? 0;
     if (arena.next !== null && this.tiles.some((t) => t.status === "live" && t.id < oldest)) void this.refresh();
   };
 
   counts = (activity: LadderCounts[]): void => { this.activity = activity; };
 
-  /** Shows the newest tables afresh. */
-  private async renew(): Promise<void> {
-    const at = this.generation;
-    const arena = await read(fetch, "/v1/arena", { query: { ...query(this.filter), limit: MOST } }).catch(() => null);
-    if (arena && at === this.generation) this.load(arena, this.filter);
-  }
-
   /** Reads the grid again, after a stretch without updates, and brings every table up to date. */
-  async refresh(): Promise<void> {
-    const at = this.generation;
-    const limit = Math.min(MOST, Math.max(30, this.tiles.length));
-    const arena = await read(fetch, "/v1/arena", { query: { ...query(this.filter), limit } }).catch(() => null);
-    if (!arena || at !== this.generation) return;
+  refresh(): Promise<void> { return this.#fetchGrid(false); }
+
+  async #fetchGrid(renew: boolean): Promise<void> {
+    if (this.#read && (!renew || this.#read.renew)) return;
+    this.#read?.controller.abort();
+    const controller = new AbortController();
+    const attempt = this.#read = { renew, controller };
+    const baseline = this.tiles;
+    const limit = renew ? MOST : Math.min(MOST, Math.max(30, baseline.length));
+    const arena = await read(fetch, "/v1/arena", { query: { ...query(this.filter), limit }, signal: controller.signal }).catch(() => null);
+    if (attempt !== this.#read) return;
+    this.#read = null;
+    if (!arena) return;
+    if (renew) { this.load(arena, this.filter); return; }
     const found = new Set(arena.tiles.map((t) => t.id));
-    const oldest = arena.tiles[arena.tiles.length - 1]?.id ?? 0;
-    for (const t of this.tiles) if (t.status === "live" && t.id >= oldest && !found.has(t.id)) this.leaving.add(t.id);
-    for (const game of arena.tiles) this.tile(game);
+    const oldest = arena.next === null ? 0 : (arena.tiles.at(-1)?.id ?? 0);
+    for (const game of this.tiles) {
+      if (game.status === "live" && game.id >= oldest && !found.has(game.id) && (baseline === this.tiles || baseline.includes(game))) this.leaving.add(game.id);
+    }
+    for (const game of arena.tiles) this.#observe(game, true);
+    if (this.calm) this.release();
   }
 
   restore(tiles: Game[], next: string | null): void {
-    this.tiles = tiles;
-    this.next = next;
+    this.#setGrid(tiles, next);
     void this.refresh();
   }
 
   release = (): void => {
-    if (this.behind || this.tiles.length + this.waiting.length > MOST + 30) return void this.renew();
+    if (this.behind || this.tiles.length + this.waiting.length > MOST + 30) return void this.#fetchGrid(true);
     if (!this.waiting.length && !this.leaving.size) return;
     const all = new Map<number, Game>();
     for (const game of [...this.tiles, ...this.waiting]) if (!this.leaving.has(game.id)) all.set(game.id, game);

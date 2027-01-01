@@ -138,9 +138,9 @@ func Official(w *Window, c *OfficialConstants, listing *ListingConditions, seed 
 	u := arrange(w, c)
 	center := make([]float64, u.fit.n)
 	first := newSolver(u.fit)
-	first.coarse = newCoarse(u.fit, center)
+	first.coarse = first.newCoarse(center)
 	first.maximize(center, nil, 0.01)
-	near := newCoarse(u.fit, center)
+	near := first.newCoarse(center)
 
 	estimates := make([]Estimate, len(w.Bots))
 	resamples := make([]float32, len(w.Bots)*c.Bootstrap)

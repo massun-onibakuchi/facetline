@@ -84,6 +84,16 @@ func buildVersion() string {
 	return "unknown"
 }
 
+// serverFlags registers the endpoints shared by the database-backed processes.
+// Only processes that send links to people or bots need the app's public URL.
+func serverFlags(f *flag.FlagSet, publicURL *string) (metricsListen, dataURL *string) {
+	if publicURL != nil {
+		f.StringVar(publicURL, "public-url", "http://localhost:5173", "where the web app and the API are")
+	}
+	return f.String("metrics-listen", ":9100", "address of the metrics"),
+		f.String("data-url", "http://localhost:7070/facetline-public", "where the published files are")
+}
+
 // parse reads a command's flags. Secrets are not flags: they come from the environment.
 func parse(f *flag.FlagSet, args []string) error {
 	f.SetOutput(os.Stderr)

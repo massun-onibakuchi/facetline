@@ -12,7 +12,7 @@ import pytest
 
 import facetline
 from facetline import layout
-from facetline.batch import _binary
+from facetline.batch import BatchSession
 from facetline.client import Session
 
 FACETLINE = os.environ.get("FACETLINE", "facetline")
@@ -179,7 +179,7 @@ class Recorded:
 
     def __init__(self, *messages: dict[str, object]) -> None:
         self.messages = list(messages)
-        self.sent: list[dict[str, object]] = []
+        self.sent: list[dict[str, object] | bytes] = []
 
     def receive(self, timeout: float | None) -> str | bytes | None:
         if not self.messages:
@@ -187,7 +187,7 @@ class Recorded:
         return json.dumps(self.messages.pop(0))
 
     def send(self, frame: str | bytes) -> None:
-        self.sent.append(json.loads(frame))
+        self.sent.append(frame if isinstance(frame, bytes) else json.loads(frame))
 
 
 def test_a_resumed_bot_asks_again() -> None:
@@ -197,7 +197,7 @@ def test_a_resumed_bot_asks_again() -> None:
     session.ask()
     session.ask()
     assert len(link.sent) == 1
-    session.handle({"type": "notice", "code": "status_changed", "status": "paused", "message": ""}, [])
+    session.handle({"type": "notice", "code": "status_changed", "status": "paused", "message": ""}, {})
     session.ask()
     refusal = {
         "type": "notice",
@@ -206,9 +206,9 @@ def test_a_resumed_bot_asks_again() -> None:
         "message": "",
         "until": "2099-01-01T00:00:00.12345Z",
     }
-    session.handle(refusal, [])
+    session.handle(refusal, {})
     assert len(link.sent) == 2 and session.again is not None
-    session.handle({"type": "notice", "code": "status_changed", "status": "active", "message": ""}, [])
+    session.handle({"type": "notice", "code": "status_changed", "status": "active", "message": ""}, {})
     session.ask()
     assert len(link.sent) == 3
 
@@ -223,10 +223,25 @@ def test_the_last_game_ends_the_session() -> None:
 
 
 def test_both_forms_say_the_same() -> None:
-    """The arrays made from a request in JSON are byte for byte those of its binary form."""
+    """BatchBot sees identical structured records and can choose the same move in either form."""
     vectors = subprocess.run(
         [FACETLINE, "vectors", "-seats", "4", "-games", "2"], capture_output=True, text=True, check=True
     ).stdout
+
+    class Choosing(facetline.BatchBot):
+        def decide(self, batch: facetline.Batch) -> np.ndarray:
+            self.batch = batch
+            return self.chosen
+
+    def selection(vector: dict) -> int:
+        return vector["request"]["legal"].index(vector["act"]["move"])
+
+    bot = Choosing()
+    lines, socket = Recorded(), Recorded()
+    socket.binary = True
+    json_session = BatchSession(bot, lines, "ranked", None, 2)
+    binary_session = BatchSession(bot, socket, "ranked", None, 2)
+    first = {}
     seen = 0
     for line in vectors.splitlines():
         vector = json.loads(line)
@@ -234,13 +249,41 @@ def test_both_forms_say_the_same() -> None:
             continue
         seen += 1
         message, frame = vector["request"], bytes.fromhex(vector["request_hex"])
-        request = facetline.Request(
-            message["game_id"], message["decision"], message["kind"], message["observation"], message["legal"],
-            message["events"], message["clocks_ms"], message["time_left_ms"],
-        )  # fmt: skip
-        _, _, position, moves, _ = _binary(request)
-        there = np.frombuffer(frame, layout.POSITION, 1, 16)
-        position["events"] = there["events"]
-        assert position.tobytes() == there.tobytes()
-        assert moves.tobytes() == frame[-moves.nbytes :]
+        first.setdefault(message["game_id"], vector)
+        bot.chosen = np.array([selection(vector)])
+        for session, payload in ((json_session, json.dumps(message)), (binary_session, frame)):
+            pending = {}
+            session.read(payload, pending)
+            session.flush(pending)
+            batch = bot.batch
+            start = layout.HEADER.itemsize
+            assert batch.positions.dtype == layout.POSITION
+            assert batch.positions.tobytes() == frame[start : start + layout.POSITION.itemsize]
+            assert batch.moves.dtype == layout.MOVE
+            assert batch.moves.tobytes() == frame[-len(message["legal"]) * layout.MOVE.itemsize :]
+        assert lines.sent.pop() == vector["act"]
+        assert socket.sent.pop() == bytes.fromhex(vector["act_hex"])
     assert seen > 50
+
+    # A resumed game retains its old wire form even if this connection selected another for new games.
+    left, right = first.values()
+    bot.chosen = np.array([selection(left), selection(right)])
+    pending = {}
+    binary_session.read(json.dumps(left["request"]), pending)
+    binary_session.read(bytes.fromhex(right["request_hex"]), pending)
+    binary_session.flush(pending)
+    assert socket.sent == [bytes.fromhex(left["act_hex"] + right["act_hex"])]
+
+
+def test_a_binary_request_cannot_read_past_its_end() -> None:
+    header = np.zeros(1, layout.HEADER)
+    position = np.zeros(1, layout.POSITION)
+    header["type"] = layout.MESSAGE_CODES["request"]
+    header["length"] = layout.HEADER.itemsize + layout.POSITION.itemsize
+    position["legal"] = 1
+    frame = header.tobytes() + position.tobytes()
+    header["type"] = 0  # unknown, but otherwise a valid message that follows the request
+    header["length"] = layout.HEADER.itemsize
+    session = BatchSession(facetline.BatchBot(), Recorded(), "ranked", None, 1)
+    with pytest.raises(ValueError, match="invalid binary request length"):
+        session.read(frame + header.tobytes(), {})

@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/massun-onibakuchi/facetline/engine"
-	"github.com/massun-onibakuchi/facetline/server/internal/arena"
 	"github.com/massun-onibakuchi/facetline/server/internal/objects"
+	"github.com/massun-onibakuchi/facetline/server/internal/standin"
 )
 
 // gameSQL selects the columns of finished games g, one row per seat; scanGames gathers them. The
@@ -315,7 +315,7 @@ func (s *Server) stored(ctx context.Context, id int64, condition string) (*gameD
 		}
 		d.Result = engine.AppendResultJSON(nil, &result, out)
 		if len(out) > 0 {
-			policy := arena.StandinPolicy
+			policy := standin.Policy
 			d.StandinPolicy = &policy
 		}
 	}

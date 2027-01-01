@@ -11,24 +11,9 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/massun-onibakuchi/facetline/engine"
+	"github.com/massun-onibakuchi/facetline/server/internal/replay"
 	"github.com/massun-onibakuchi/facetline/server/internal/settings"
 )
-
-// arenaFacts is the `arena` object of a published record: what the arena knows and can never change.
-type arenaFacts struct {
-	GameID        int64       `json:"game_id"`
-	Ladder        string      `json:"ladder"`
-	Mode          string      `json:"mode"`
-	Seq           *int64      `json:"seq"`
-	StartedAt     time.Time   `json:"started_at"`
-	FinishedAt    time.Time   `json:"finished_at"`
-	Seats         []factsSeat `json:"seats"`
-	StandinPolicy *string     `json:"standin_policy"`
-}
-
-type factsSeat struct {
-	Bot int64 `json:"bot"`
-}
 
 // Published is a rated game read back from its files.
 type Published struct {
@@ -36,16 +21,16 @@ type Published struct {
 	Seq    int64
 	GameID int64
 
-	facts   arenaFacts
+	facts   replay.Facts
 	record  engine.Record
 	referee *engine.Referee
 	reports []byte
-	notes   []report
+	notes   []replay.Report[json.RawMessage]
 }
 
 // Read checks a published record, and the reports that belong to it, if there are any.
 func Read(record, reports []byte) (*Published, error) {
-	var file struct{ Arena arenaFacts }
+	var file struct{ Arena replay.Facts }
 	if err := json.Unmarshal(record, &file); err != nil {
 		return nil, err
 	}
@@ -65,9 +50,14 @@ func Read(record, reports []byte) (*Published, error) {
 		return nil, errors.New("arena: the record is not complete")
 	}
 	if reports != nil {
-		var file struct{ Reports []report }
+		var file replay.Reports[json.RawMessage]
 		if err := json.Unmarshal(reports, &file); err != nil {
 			return nil, err
+		}
+		for _, note := range file.Reports {
+			if int(note.Seat) >= len(p.facts.Seats) {
+				return nil, fmt.Errorf("arena: report of seat %d", note.Seat)
+			}
 		}
 		p.notes = file.Reports
 	}
@@ -97,11 +87,8 @@ func Import(ctx context.Context, db *pgxpool.Pool, p *Published) error {
 	for _, e := range p.record.Eliminations {
 		g.dropped[e.Seat] = f.FinishedAt // when exactly is not in the files
 	}
-	o := g.outcome(p.referee)
-	o.finishedAt, o.reports = f.FinishedAt, nil
-	if p.reports != nil {
-		o.reports = zip(p.reports)
-	}
+	o := g.outcome(p.referee, p.reports)
+	o.finishedAt = f.FinishedAt
 	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		ids := make([]int64, len(f.Seats))
 		for i, s := range f.Seats {

@@ -1,8 +1,6 @@
 package arena
 
 import (
-	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,11 +12,10 @@ import (
 	"github.com/massun-onibakuchi/facetline/server/internal/conduct"
 	"github.com/massun-onibakuchi/facetline/server/internal/objects"
 	"github.com/massun-onibakuchi/facetline/server/internal/rating"
+	"github.com/massun-onibakuchi/facetline/server/internal/replay"
+	"github.com/massun-onibakuchi/facetline/server/internal/standin"
 	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
-
-// StandinPolicy names the policy that decides for eliminated seats: any legal move, all as likely.
-const StandinPolicy = "standin-uniform-v1"
 
 // outcome is all the database learns about a finished game.
 type outcome struct {
@@ -41,14 +38,6 @@ type seatOutcome struct {
 	usedMS   int64
 	refused  int // malformed and illegal submissions
 	reports  int
-}
-
-func zip(text []byte) []byte {
-	var b bytes.Buffer
-	z, _ := gzip.NewWriterLevel(&b, gzip.BestCompression)
-	z.Write(text)
-	z.Close()
-	return b.Bytes()
 }
 
 // settled is what the bots of a finished game are told, and what the arena remembers about them.
@@ -100,7 +89,7 @@ func finishTx(ctx context.Context, tx pgx.Tx, o *outcome, quick *rating.QuickCon
 		if seats, err = lockRatings(ctx, tx, g.Ladder, bots, quick); err != nil {
 			return err
 		}
-		upset = winnersChance(seats, o.result.Placements)
+		upset = rating.WinnersChance(seats, o.result.Placements)
 	}
 	tag, err := tx.Exec(ctx, `
 		UPDATE games SET status = 'finished', finished_at = $2, termination = $3, decisions = $4, turns = $5, seq = $6, upset_p = $7
@@ -194,11 +183,14 @@ func finishTx(ctx context.Context, tx pgx.Tx, o *outcome, quick *rating.QuickCon
 
 // facts returns the arena's part of the published record.
 func (o *outcome) facts(seq *int64) json.RawMessage {
-	facts := arenaFacts{GameID: o.opening.GameID, Ladder: o.opening.Ladder, Mode: o.opening.Mode, Seq: seq, StartedAt: o.opening.StartedAt.UTC(), FinishedAt: o.finishedAt.UTC()}
+	facts := replay.Facts{
+		GameID: o.opening.GameID, Ladder: o.opening.Ladder, Mode: o.opening.Mode, Seq: seq,
+		StartedAt: o.opening.StartedAt.UTC(), FinishedAt: o.finishedAt.UTC(), Seats: make([]replay.Seat, len(o.opening.Seats)),
+	}
 	for i, s := range o.opening.Seats {
-		facts.Seats = append(facts.Seats, factsSeat{s.Bot})
-		if o.seats[i].order > 0 {
-			policy := StandinPolicy
+		facts.Seats[i].Bot = s.Bot
+		if o.seats[i].order > 0 && facts.StandinPolicy == nil {
+			policy := standin.Policy
 			facts.StandinPolicy = &policy
 		}
 	}
@@ -219,18 +211,20 @@ func lockRatings(ctx context.Context, tx pgx.Tx, ladder string, bots []int64, qu
 		return nil, err
 	}
 	known := map[int64]rating.Seat{}
-	var p profile
+	var id int64
+	var house, anchor bool
 	var mu, sigma *float64
 	var last *time.Time
-	_, err = pgx.ForEachRow(rows, []any{&p.id, &p.house, &p.anchor, &mu, &sigma, &last}, func() error {
-		seat := rating.Seat{ID: p.id, Class: p.class(), Before: quick.Start(p.class())}
+	_, err = pgx.ForEachRow(rows, []any{&id, &house, &anchor, &mu, &sigma, &last}, func() error {
+		class := rating.ClassOf(house, anchor)
+		seat := rating.Seat{ID: id, Class: class, Before: quick.Start(class)}
 		if mu != nil && seat.Class != rating.Anchor {
 			seat.Before = rating.Quick{Mu: *mu, Sigma: *sigma}
 		}
 		if last != nil {
 			seat.Before.LastGame = *last
 		}
-		known[p.id] = seat
+		known[id] = seat
 		return nil
 	})
 	if err != nil {
@@ -245,22 +239,6 @@ func lockRatings(ctx context.Context, tx pgx.Tx, ladder string, bots []int64, qu
 		seats[i] = seat
 	}
 	return seats, nil
-}
-
-// winnersChance is the chance the ratings gave the winner, or nil if several seats share first place.
-func winnersChance(seats []rating.Seat, placements []uint8) *float64 {
-	winner := -1
-	strengths := make([]float64, len(seats))
-	for i, s := range seats {
-		strengths[i] = s.Before.Mu
-		if placements[i] == 1 {
-			if winner >= 0 {
-				return nil
-			}
-			winner = i
-		}
-	}
-	return &rating.FirstPlace(strengths)[winner]
 }
 
 // gameEnd is the message that ends a game for the bots still at the table.

@@ -90,9 +90,9 @@ func (w *Worker) archiveDay(ctx context.Context, ladder string, day time.Time) e
 	if err := add("games.jsonl", facts.Bytes()); err != nil {
 		return err
 	}
-	for len(ids) > 0 {
-		part := ids[:min(len(ids), 16*readers)]
-		ids = ids[len(part):]
+	for remaining := ids; len(remaining) > 0; {
+		part := remaining[:min(len(remaining), 16*readers)]
+		remaining = remaining[len(part):]
 		texts, err := w.records(ctx, part)
 		if err != nil {
 			return err
@@ -116,9 +116,8 @@ func (w *Worker) archiveDay(ctx context.Context, ladder string, day time.Time) e
 	sum := sha256.Sum256(packed.Bytes())
 	_, err = w.db.Exec(ctx, `
 		INSERT INTO archives (ladder_id, day, object_key, sha256, bytes, games)
-		SELECT $1, ($2::timestamptz AT TIME ZONE 'UTC')::date, $3, $4, $5, count(*) FROM games
-		WHERE ladder_id = $1 AND seq IS NOT NULL AND finished_at >= $2 AND finished_at < $2::timestamptz + interval '1 day'
-		ON CONFLICT DO NOTHING`, ladder, day, key, sum[:], packed.Len())
+		VALUES ($1, ($2::timestamptz AT TIME ZONE 'UTC')::date, $3, $4, $5, $6)
+		ON CONFLICT DO NOTHING`, ladder, day, key, sum[:], packed.Len(), len(ids))
 	return err
 }
 
@@ -132,7 +131,7 @@ func (w *Worker) records(ctx context.Context, ids []int64) ([][]byte, error) {
 			for i := range next {
 				data, err := w.Public.Get(ctx, objects.RecordKey(ids[i]))
 				if err == nil {
-					texts[i], err = unzip(data)
+					texts[i], err = objects.Decompress(data)
 				}
 				errs[i] = err
 			}
