@@ -2,9 +2,7 @@
 # moving its service and pointing its connection settings at the right place.
 # ARCHITECTURE.md explains the topology and the edge in front of it.
 #
-#   docker compose run --rm admin migrate                 deploy/.env from deploy/example.env; before every update
-#   docker compose run --rm admin init                    once: ladders, house bots
-#   docker compose up --detach                            everything
+#   deploy/host/update.sh                                 everything, at one commit: settings, images, schema, processes
 #   docker compose up --detach arena                      replace one role; live games resume
 #   docker compose --profile monitoring up --detach       with metrics and logs sent to a service
 #

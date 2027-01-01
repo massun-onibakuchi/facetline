@@ -1,9 +1,8 @@
 #cloud-config
-# A new host, on any provider: Ubuntu 26.04, 4 vCPU, 8 GB, 100 GB. It needs a public IPv4 address with ports 80
-# and 443 open and nothing else. Afterwards deploy/ goes to /srv/facetline and its .env is filled in from the
-# secret store. The first host of all:
-#   docker compose run --rm admin migrate; docker compose run --rm admin init
-#   docker compose up --detach; systemctl start facetline-backup@full
+# A new host on EC2: Ubuntu 26.04, 4 vCPU, 8 GB, 100 GB, with the tags Project=facetline and Environment, and the
+# instance profile of that environment. It needs a public IPv4 address with ports 80 and 443 open and nothing else.
+# Afterwards deploy/host/update.sh fills /srv/facetline, for the first time as for every other. The first host of
+# all then takes a backup: systemctl start facetline-backup@full
 # A host that takes over follows ARCHITECTURE.md, section 5.6 ホスト喪失.
 package_update: true
 package_upgrade: true
@@ -55,6 +54,9 @@ write_files:
       Persistent=true
       [Install]
       WantedBy=timers.target
+snap:
+  commands:
+    - [install, aws-cli, --classic]
 runcmd:
   - systemctl daemon-reload
   - systemctl restart docker

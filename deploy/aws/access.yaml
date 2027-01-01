@@ -1,0 +1,104 @@
+# What GitHub Actions may do in AWS, one stack per environment. No key is stored anywhere: a job of the
+# environment trades its OIDC token for the role, and the role can have a host run one script, for a commit
+# that is on main, and nothing else. The identity provider belongs to the account; staging's stack holds it.
+#
+#   aws cloudformation deploy --template-file deploy/aws/access.yaml --capabilities CAPABILITY_NAMED_IAM \
+#     --stack-name facetline-staging-access --parameter-overrides Environment=staging
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Deployment of Facetline from GitHub Actions
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [staging, production]
+Conditions:
+  Staging: !Equals [!Ref Environment, staging]
+Resources:
+  GitHub:
+    Type: AWS::IAM::OIDCProvider
+    Condition: Staging
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  Update:
+    Type: AWS::SSM::Document
+    Properties:
+      Name: !Sub facetline-${Environment}-update
+      DocumentType: Session
+      UpdateMethod: NewVersion
+      Content:
+        schemaVersion: "1.0"
+        description: !Sub Bring the ${Environment} host to one commit of main
+        sessionType: NonInteractiveCommands
+        parameters:
+          commit:
+            type: String
+            allowedPattern: "^[0-9a-f]{40}$"
+        properties:
+          linux:
+            runAsElevated: false
+            commands: !Sub >-
+              sudo bash -c 'set -euo pipefail;
+              source=$(mktemp -d); trap "rm -rf $source" EXIT;
+              git clone --quiet https://github.com/massun-onibakuchi/facetline $source;
+              git -C $source merge-base --is-ancestor {{ commit }} origin/main;
+              git -C $source checkout --quiet {{ commit }};
+              bash $source/deploy/host/update.sh ${Environment}' 2>&1
+
+  Deploy:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub facetline-${Environment}-deploy
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRoleWithWebIdentity
+            Principal:
+              Federated: !Sub arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                # The numbers are the ids of the owner and the repository, which a new owner of the name lacks.
+                token.actions.githubusercontent.com:sub: !Sub repo:massun-onibakuchi@49754494/facetline@1501827555:environment:${Environment}
+      Policies:
+        - PolicyName: UpdateHost
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [ec2:DescribeInstances, ssm:DescribeInstanceInformation]
+                Resource: "*"
+              - Effect: Allow
+                Action: ssm:StartSession
+                Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/Project: facetline
+                    ssm:resourceTag/Environment: !Ref Environment
+              - Effect: Allow
+                Action: ssm:StartSession
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:document/${Update}
+              - Effect: Allow
+                Action: [ssm:TerminateSession, ssmmessages:OpenDataChannel]
+                Resource: !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:session/*
+                Condition:
+                  StringEquals:
+                    ssm:resourceTag/aws:ssmmessages:session-id: "${aws:userid}"
+              # Staging's host runs only while somebody needs it.
+              - !If
+                - Staging
+                - Effect: Allow
+                  Action: [ec2:StartInstances, ec2:StopInstances]
+                  Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*
+                  Condition:
+                    StringEquals:
+                      aws:ResourceTag/Project: facetline
+                      aws:ResourceTag/Environment: staging
+                - !Ref AWS::NoValue
+Outputs:
+  Role:
+    Description: AWS_ROLE of the GitHub environment
+    Value: !GetAtt Deploy.Arn
