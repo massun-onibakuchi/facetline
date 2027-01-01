@@ -110,16 +110,17 @@ func gather(now time.Time, size, first int, queue []entrant, taken []bool, house
 
 	seated = []int{first}
 	wantHouse := anchor.needsHouse && free > 0
-	// add seats candidates that may sit with everyone chosen so far and that pass allow.
-	add := func(limit int, allow func(candidate) bool) {
+	// add seats candidates that may sit with everyone chosen so far and that pass allow: bots of
+	// different owners, or only the anchor's own.
+	add := func(limit int, own bool, allow func(candidate) bool) {
 		for _, c := range candidates {
 			if len(seated) >= limit {
 				return
 			}
 			other := &queue[c.index]
-			ok := allow(c) && !slices.Contains(seated, c.index)
+			ok := own == (other.owner == anchor.owner) && allow(c) && !slices.Contains(seated, c.index)
 			for _, j := range seated {
-				ok = ok && queue[j].owner != other.owner && met(queue[j].owner, other.owner) < s.MatchPairCap
+				ok = ok && own == (queue[j].owner == other.owner) && met(queue[j].owner, other.owner) < s.MatchPairCap
 			}
 			// Bringing in a bot that is due a house bot costs a seat.
 			if needs := other.needsHouse && free > 0 && !wantHouse; ok && needs && len(seated)+1 >= size {
@@ -140,9 +141,9 @@ func gather(now time.Time, size, first int, queue []entrant, taken []bool, house
 	if anchor.needsPeer {
 		// The nearest general bot, however far: a rating won only against fixed policies compares to
 		// nobody's.
-		add(min(limit, 2), func(candidate) bool { return true })
+		add(min(limit, 2), false, func(candidate) bool { return true })
 	}
-	add(limit, func(c candidate) bool {
+	add(limit, false, func(c candidate) bool {
 		return c.distance <= reach || queue[c.index].provisional && c.distance <= widest
 	})
 	if wantHouse {
@@ -151,7 +152,12 @@ func gather(now time.Time, size, first int, queue []entrant, taken []bool, house
 	late := waited >= time.Duration(s.MatchHouseAfter)*time.Second
 	if late && nearest > s.MatchHouseReach {
 		// Beyond the staircase of house bots a distant general bot tells more than a distant policy.
-		add(limit, func(c candidate) bool { return c.distance < nearest })
+		add(limit, false, func(c candidate) bool { return c.distance < nearest })
+	}
+	if late && len(seated) == 1 {
+		// An owner's bots meet when nobody else's is there, and then only house bots join them: at a
+		// larger table they could help each other at somebody's expense.
+		add(limit, true, func(c candidate) bool { return c.distance <= widest || c.distance < nearest })
 	}
 	open := size - len(seated)
 	if open == 0 {

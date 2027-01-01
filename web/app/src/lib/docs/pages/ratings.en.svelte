@@ -72,7 +72,8 @@
 			{#each facts.bands() as band, i (i)}{i ? ", " : " "}from {band.after} on {band.difference}{/each}.</li>
 		<li>From {facts.secs("match_house_after_s")} of waiting, seats that no general bot fills may go to house bots, the policy nearest to the bot first, but at most as many as the table has seats minus one; a table with a single general bot can form.</li>
 		<li>To keep every rating connected to the origin, a bot that has not met a house bot in its last {facts.num("match_assurance_games")} games gets one at its next table, and one that has not met another owner's bot gets the nearest one whatever the difference.</li>
-		<li>Two bots of one owner never sit at the same table. Two owners meet at most {facts.num("match_pair_cap_per_day")} times in 24 hours on one ladder, house bots not counted.</li>
+		<li>Two bots of one owner meet only when {facts.secs("match_house_after_s")} of waiting have brought no other owner's bot, and then before a house bot does. At a table of three or four, only house bots join them. These games count toward ratings like any other.</li>
+		<li>Two owners meet at most {facts.num("match_pair_cap_per_day")} times in 24 hours on one ladder, and so do the bots of one owner among themselves. House bots are not counted.</li>
 		<li>The ready check carries nothing about opponents or ratings, and nobody can pick or refuse an opponent. Opponents stay anonymous until the game ends.</li>
 	</ul>
 </Section>

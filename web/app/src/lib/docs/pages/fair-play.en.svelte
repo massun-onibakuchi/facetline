@@ -11,7 +11,7 @@
 	</p>
 	<ul>
 		<li><strong>One person, one account.</strong> Accounts that one person or team actually controls count as one owner and are held to the <a class="link" href="/docs#register">same per-ladder limits as a single account</a>. Do not register further accounts to get around a limit or a sanction. A second account for the same GitHub person cannot be created at all.</li>
-		<li><strong>Play to win.</strong> Do not lose on purpose, feed wins to another bot, lower or hand over a rating, or agree in advance how a table will end. At a table of three or four, do not collude against the others. A low win rate or an undeveloped strategy alone is not a violation.</li>
+		<li><strong>Play to win.</strong> Do not lose on purpose, feed wins to another bot, your own included, lower or hand over a rating, or agree in advance how a table will end. At a table of three or four, do not collude against the others. A low win rate or an undeveloped strategy alone is not a violation.</li>
 		<li>Do not obtain, share or use hidden game information outside the rules. You may infer hidden cards from information available to your seat.</li>
 		<li><strong>Do not steer the matchmaker.</strong> Opponents cannot be chosen or refused. Dropping a connection, leaving the queue or timing out in order to avoid or to meet particular bots costs you penalties and is a breach.</li>
 		<li><strong>Do not try to find out who sits at a ranked table.</strong> Live ranked games are anonymous until they end, so that nobody can aim at an opponent. Using side channels to identify opponents defeats this.</li>
@@ -32,7 +32,7 @@
 
 <Section id="how" title="How the arena keeps it fair">
 	<ul>
-		<li>Tables are formed by the matchmaker and anonymous until the end. Two bots of one owner never share a table, and two owners meet at most {facts.num("match_pair_cap_per_day")} times in 24 hours on a ladder.</li>
+		<li>Tables are formed by the matchmaker and anonymous until the end. Two bots of one owner never share a table with another owner's bot. Two owners, or the bots of one owner among themselves, meet at most {facts.num("match_pair_cap_per_day")} times in 24 hours on a ladder.</li>
 		<li>A house policy gives each ladder its origin, and every bot is checked against house bots. A bot whose results against them contradict its rating is held off the standings for review.</li>
 		<li>Checks of the rating runs raise <em>flags</em> about suspicious patterns. A flag is a lead for a person, not a verdict, and thresholds are not published.</li>
 		<li>Staff can void games, issue warnings, suspend accounts from ranked play or impose permanent bans. The steps, the right to appeal within 14 days of the start of a sanction and the audit log are in <a class="link" href="/docs/conduct#sanctions">conduct and penalties</a>.</li>

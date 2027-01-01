@@ -159,7 +159,7 @@ func (s store) meetings(ctx context.Context, bot int64, games int) ([][]mate, er
 // met reads when general owners met in ranked games of the last day, per ladder.
 func (s store) met(ctx context.Context) (map[string]map[[2]int64][]time.Time, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT g.ladder_id, x.account_id, y.account_id, g.started_at
+		SELECT DISTINCT g.ladder_id, x.account_id, y.account_id, g.started_at, g.id
 		FROM games g
 		JOIN game_seats a ON a.game_id = g.id JOIN bots x ON x.id = a.bot_id AND x.kind = 'user'
 		JOIN game_seats b ON b.game_id = g.id AND b.seat > a.seat JOIN bots y ON y.id = b.bot_id AND y.kind = 'user'
@@ -172,7 +172,8 @@ func (s store) met(ctx context.Context) (map[string]map[[2]int64][]time.Time, er
 	var ladder string
 	var x, y int64
 	var at time.Time
-	_, err = pgx.ForEachRow(rows, []any{&ladder, &x, &y, &at}, func() error {
+	var game int64
+	_, err = pgx.ForEachRow(rows, []any{&ladder, &x, &y, &at, &game}, func() error {
 		if all[ladder] == nil {
 			all[ladder] = map[[2]int64][]time.Time{}
 		}

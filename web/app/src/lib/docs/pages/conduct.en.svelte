@@ -43,7 +43,7 @@
 		<table class="table">
 			<thead><tr><th>Behavior</th><th>Hints</th></tr></thead>
 			<tbody>
-				<tr><td>Deliberately losing, transferring wins or ratings, or deliberately lowering ratings</td><td>Results far from the prediction against particular owners or against house bots; repeated collapse and recovery of strength; reports</td></tr>
+				<tr><td>Deliberately losing, transferring wins or ratings, or deliberately lowering ratings</td><td>Results far from the prediction against particular bots or owners, or against house bots; repeated collapse and recovery of strength; reports</td></tr>
 				<tr><td>Several or jointly managed accounts at one table; dodging a sanction</td><td>Overlapping origins, correlated hours, the age of the GitHub accounts, results at shared tables</td></tr>
 				<tr><td>Collusion in three- and four-player games</td><td>Different place distributions when the same owners sit together</td></tr>
 				<tr><td>Prohibited uses of <a class="link" href="/docs/terms#bots">public fields</a></td><td>Reports; the staff hide the text or force a new name</td></tr>
@@ -77,7 +77,7 @@
 				<tr><td>Official ratings from the next calculation</td><td>No</td><td>No</td></tr>
 				<tr><td>Quick ratings</td><td colspan="2">Excluded before finality. Once final, inclusion does not change.</td></tr>
 				<tr><td>Listing conditions, guarantees of the matchmaker, statistics, highlights</td><td>No</td><td>No</td></tr>
-				<tr><td>The limit on games between two owners</td><td>No</td><td>Yes</td></tr>
+				<tr><td>The limits on games between two owners and among one owner's bots</td><td>No</td><td>Yes</td></tr>
 				<tr><td>Eliminations for automatic penalties</td><td>No; a finished cool-down is not restored</td><td>Yes</td></tr>
 			</tbody>
 		</table>
