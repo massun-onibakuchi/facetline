@@ -64,14 +64,20 @@ groups:
         annotations: {summary: More than 1% of the API's answers are errors of ours.}
   - name: host
     rules:
+      # A host that is gone sends nothing, not even up == 0.
       - alert: ProcessDown
-        expr: up == 0
+        expr: up == 0 or absent(up{job="arena"})
         for: 1m
         annotations: {summary: '{{ $labels.job }} does not answer.'}
       - alert: HostBusy
         expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[15m])) > 0.6
         for: 15m
         annotations: {summary: The host's CPU is more than 60% busy. Move housebots or jobs to another one.}
+      # The instance type includes 30% of its two vCPUs. What goes beyond it is billed.
+      - alert: CreditsSpent
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[6h])) > 0.3
+        for: 1h
+        annotations: {summary: The host has used more CPU for hours than its type includes. A larger type may cost less.}
       - alert: DiskFilling
         expr: 1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} > 0.7
         for: 10m
