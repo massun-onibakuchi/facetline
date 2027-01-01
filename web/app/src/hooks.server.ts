@@ -16,9 +16,17 @@ export const handle: Handle = async ({ event, resolve }) => {
   return response;
 };
 
-/** The app's server asks the API itself; what it asks for is public, so it forwards nothing of the reader's. */
+/**
+ * The app's server asks the API itself; what it asks for is public, so it forwards nothing of the reader's but
+ * the address. Cloudflare hands X-Real-IP to the API as CF-Connecting-IP; without it all readers would share
+ * one rate limit.
+ */
 export const handleFetch: HandleFetch = ({ event, request, fetch }) => {
   const url = new URL(request.url);
   if (url.origin !== event.url.origin || !url.pathname.startsWith("/v1/")) return fetch(request);
-  return fetch(API_URL + url.pathname + url.search, { signal: AbortSignal.timeout(4000) });
+  const address = event.request.headers.get("cf-connecting-ip");
+  return fetch(API_URL + url.pathname + url.search, {
+    headers: address ? { "X-Real-IP": address } : {},
+    signal: AbortSignal.timeout(4000),
+  });
 };
