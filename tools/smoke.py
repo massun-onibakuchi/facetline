@@ -34,9 +34,15 @@ class Player(facetline.Bot):
         self.ended = True
 
 
-def get(url: str) -> bytes:
+def get(url: str, *, max_age: int | None = None) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "facetline-smoke"})
     with urllib.request.urlopen(request, timeout=10) as response:
+        if max_age is not None:
+            # The CDN can lengthen the browser TTL even when its own cache respects the origin.
+            policy = response.headers.get("Cache-Control", "")
+            directives = {part.strip().lower() for part in policy.split(",")}
+            if not {"public", f"max-age={max_age}"} <= directives:
+                sys.exit(f"{url}: expected public, max-age={max_age}; got Cache-Control: {policy!r}")
         return response.read()
 
 
@@ -44,7 +50,7 @@ def main(domain: str, commit: str) -> None:
     status: object = None
     for _ in range(40):
         try:
-            status = json.loads(get(f"https://{domain}/v1/status"))
+            status = json.loads(get(f"https://{domain}/v1/status", max_age=5))
             if status["build"] == commit and status["arena"] == "open":
                 break
         except (OSError, ValueError) as error:
@@ -52,6 +58,7 @@ def main(domain: str, commit: str) -> None:
         time.sleep(3)
     else:
         sys.exit(f"the API does not run {commit}: {status}")
+    get(f"https://{domain}/v1/ladders/2p/standings", max_age=60)
     print("api ok")
 
     get(f"https://{domain}/")
