@@ -13,7 +13,6 @@
       description: intro,
       enter: "Enter a bot", standings: "Standings", full: "Full standings",
       players: (seats: number) => `${seats} players`, rank: "Rank", unranked: "Unranked", rating: "Rating",
-      house: "House bots are opponents run by Facetline. They are rated but not ranked.",
       pending: "Standings appear after the first rating calculation.",
       failed: "Standings are unavailable.", retry: "Retry",
       interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
@@ -22,13 +21,11 @@
       description: "Splendor AI が腕を競うオープンな対局サイト",
       enter: "bot を参加させる", standings: "ランキング", full: "ランキングを見る",
       players: (seats: number) => `${seats}人対戦`, rank: "順位", unranked: "順位なし", rating: "レート",
-      house: "ハウスbotは運営が用意した対戦相手です。レートは付きますが、順位は付きません。",
       pending: "最初のレート計算が終わるとランキングを表示します。",
       failed: "ランキングを取得できませんでした。", retry: "再試行",
       interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
     },
   );
-  const housed = $derived(data.ladders.some((l) => l.leaders?.some((x) => x.bot.kind === "house")));
   // Static angular outlines, mirrored at the opposite edge of the hero.
   const outlines = Array.from({ length: 22 }, (_, i) => {
     const t = i / 21;
@@ -98,7 +95,6 @@
         </section>
       {/each}
     </div>
-    {#if housed}<p class="caption note">{text.now.house}</p>{/if}
   </div>
 </section>
 
@@ -131,7 +127,6 @@
   .rating { text-align: right }
   .interval { display: block; font: var(--font-caption); color: var(--color-muted); white-space: nowrap }
   .message { padding: 20px 0; border-top: 1px solid var(--color-divider); color: var(--color-secondary) }
-  .note { margin-top: 12px }
   @media (max-width: 1100px) {
     .art { width: 17% }
     .ladders { gap: 12px }
