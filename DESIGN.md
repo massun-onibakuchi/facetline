@@ -167,7 +167,7 @@ Keep the top of every page compact so the first screen holds matches or results.
 | --- | --- | --- | --- |
 | 1200px and up | Three equal columns | Full-width chart above one table | Table and seats at left in about 63% of the width, analysis rail at right |
 | 768–1199px | Two equal columns | Rank and bot stay anchored while the table scrolls | Rail from 1024px, otherwise analysis below playback |
-| Below 768px | One column, stacked filters | Rank, bot and rating, with the rest in the expanded row | Compact seats around the table, then transport, chart and moves |
+| Below 768px | Two equal columns, one below 340px | Rank, bot and rating, with the rest in the expanded row | Compact seats around the table, then transport, chart and moves |
 
 Every function works at 360px by touch, mouse and keyboard. Targets are {spacing.control} high and reading order follows the visual order. Only designated tables and lists may scroll sideways.
 
@@ -265,6 +265,10 @@ A tile is one link with these rows:
 | Rows | Seat numbers by descending score | Bot names with signed quick-rating change, by final place |
 
 Each row reads place, name and bold points in fixed columns. A score bar sits behind the name on a track of equal length, full at 15 points and empty at zero. It encodes points only, never win probability. The leader has a {colors.selected} fill and a narrow red rule. Tied scores share a place and keep seat order.
+
+A narrow tile shows its state by symbol alone. One too narrow for full rows turns compact: place, name, points, score bar and elimination stay, and the quick-rating change and the play or replay icon are left to the match page.
+
+On phones both filters share one row above the search, and the underlined navigation entry stands in for the visible page title.
 
 ### Standings
 
