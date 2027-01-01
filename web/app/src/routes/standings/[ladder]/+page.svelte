@@ -16,6 +16,7 @@
 	import { vocab } from "#lib/rating/vocab.ts";
 	import { words } from "#lib/text.ts";
 	import Notice from "#lib/ui/Notice.svelte";
+	import Search from "#lib/ui/Search.svelte";
 	import Switch from "#lib/ui/Switch.svelte";
 	import When from "#lib/ui/When.svelte";
 	import type { Snapshot } from "./$types";
@@ -25,7 +26,7 @@
 	const text = words(
 		{
 			title: "Standings", history: "Rating history", officialOnly: "Official ratings only", official: "Official", provisional: "Provisional", house: "House bots",
-			search: "Search bots or owners…", searchLabel: "Search bots or owners", top: "Top bot per owner", ladder: "Ladder", view: "List",
+			search: "Bot or owner", searchLabel: "Search bots or owners", top: "Top bot per owner", ladder: "Ladder", view: "List",
 			show: (name: string) => `Show the line of ${name}`, remove: (name: string) => `Remove ${name} from the chart`, reset: "Show the top eight",
 			noHistory: "No official estimates in this period yet.", noHistoryWhy: "Official ratings are calculated from games in a rolling window; the chart fills as runs are published.",
 			label: (ladder: string, period: string) => `Official rating history, ${ladder}, ${period}`,
@@ -40,7 +41,7 @@
 		},
 		{
 			title: "ランキング", history: "レートの推移", officialOnly: "公式レートのみ", official: "公式", provisional: "暫定", house: "ハウスbot",
-			search: "botやオーナーを検索…", searchLabel: "botやオーナーを検索", top: "オーナーごとの最上位のみ", ladder: "対戦人数", view: "一覧",
+			search: "bot・オーナー", searchLabel: "botやオーナーを検索", top: "オーナー別の最上位", ladder: "対戦人数", view: "一覧",
 			show: (name: string) => `${name}の線を表示`, remove: (name: string) => `${name}をグラフから外す`, reset: "上位8つに戻す",
 			noHistory: "この期間の公式推定値はまだありません。", noHistoryWhy: "公式レートは直近の対局から計算されます。計算が公開されるとグラフが埋まります。",
 			label: (ladder: string, period: string) => `公式レートの推移（${ladder}、${period}）`,
@@ -134,7 +135,7 @@
 </svelte:head>
 
 <div class="page" aria-busy={busy}>
-	<header class="top">
+	<header class="top dense">
 		<div class="heading">
 			<h1>{text.now.title}</h1>
 			<Switch label={text.now.ladder} options={data.ladders.map((l) => ({ value: l.id, label: vocab.now.ladder(l.seats) }))} value={data.current.id} href={ladderHref} />
@@ -166,14 +167,11 @@
 	</section>
 
 	<section class="list" aria-label={text.now.view}>
-		<div class="controls">
+		<div class="controls dense">
 			<Switch label={text.now.view} look="line" options={[...tabs]} value={data.tab} href={(t) => here({ tab: t, after: null })} />
 			{#if data.tab !== "house"}
 				<form class="search" role="search" method="get" onsubmit={(e) => { e.preventDefault(); clearTimeout(timer); void goto(here({ q: query, after: null }), { reset: false }); }}>
-					<input
-						class="input" type="search" name="q" bind:this={field} bind:value={query} oninput={typed} maxlength="39"
-						placeholder={text.now.search} aria-label={text.now.searchLabel} autocomplete="off"
-					/>
+					<Search label={text.now.searchLabel} placeholder={text.now.search} name="q" bind:element={field} bind:value={query} oninput={typed} />
 					{#if data.tab !== "official"}<input type="hidden" name="tab" value={data.tab} />{/if}
 					{#if data.period !== "30d"}<input type="hidden" name="period" value={data.period} />{/if}
 				</form>
@@ -255,15 +253,14 @@
 	.history { border-bottom: 1px solid var(--color-divider); padding-bottom: 16px }
 	.blank { min-height: 220px; display: grid; align-items: center }
 	.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
-	.search { margin-left: auto; flex: 0 1 360px; min-width: 200px }
-	.search .input { padding-left: 12px }
-	.check { display: inline-flex; align-items: center; gap: 10px; min-height: var(--space-control); font: var(--font-label); font-weight: 500; color: var(--color-secondary); cursor: pointer }
-	.check input { width: 20px; height: 20px; accent-color: var(--color-action) }
+	.search { margin-left: auto; flex: 0 1 280px; min-width: 130px }
 	.body { margin-top: 8px }
 	.asof { padding: 4px 0 8px }
 	.stale { padding: 10px 12px; margin-bottom: 8px; background: var(--color-raised); border-left: 3px solid var(--color-primary); border-radius: var(--radius-sm); font: var(--font-caption); color: var(--color-text) }
 	@media (max-width: 767px) {
-		.search { flex-basis: 100%; margin-left: 0 }
+		.controls { gap: 8px 12px }
+		.controls > :global(.switch) { flex-basis: 100% }
+		.search { flex: 1 1 130px; margin-left: 0 }
 		.legend li { max-width: 100% }
 	}
 </style>

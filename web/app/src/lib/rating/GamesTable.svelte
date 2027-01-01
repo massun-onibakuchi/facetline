@@ -108,7 +108,7 @@
 	.sub { display: none }
 	.note { padding-top: 8px }
 	@media (max-width: 767px) {
-		.c-seat, .c-prestige, .c-cards, .c-ended { display: none }
+		.c-seat, .c-prestige, .c-cards, .c-ended, .c-replay { display: none }
 		.sub { display: block }
 		.table :global(td), .table :global(th) { padding-inline: 8px }
 	}

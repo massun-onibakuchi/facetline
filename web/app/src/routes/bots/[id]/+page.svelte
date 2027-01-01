@@ -90,7 +90,7 @@
 				<li><i class="swatch"></i>{text.now.band}</li>
 				<li><i class="line" style="background: var(--color-series-two)"></i>{text.now.quick}</li>
 			</ul>
-			<span class="period"><PeriodSwitch value={data.period} href={(p) => here({ period: p })} /></span>
+			<span class="period dense"><PeriodSwitch value={data.period} href={(p) => here({ period: p })} /></span>
 		</div>
 		{#if drawn}
 			<LineChart {lines} from={data.window.from} to={data.window.to} label={text.now.label(periodName)} {describe} height={320} />
@@ -193,5 +193,5 @@
 	.sanctions { display: grid; gap: 10px }
 	.block { display: block }
 	@media (max-width: 1199px) { .overview { grid-template-columns: minmax(0, 1fr) } .side { border-left: 0; padding-left: 0; border-top: 1px solid var(--color-divider); padding-top: 16px } .disclosures { grid-template-columns: 1fr } }
-	@media (max-width: 767px) { .period { margin-left: 0; width: 100% } .period :global(.switch) { overflow-x: auto } dl div { grid-template-columns: 1fr; gap: 2px } }
+	@media (max-width: 767px) { .period { display: flex; margin-left: 0; width: 100% } .period :global(.switch) { overflow-x: auto } dl div { grid-template-columns: 1fr; gap: 2px } }
 </style>

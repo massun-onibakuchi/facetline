@@ -4,6 +4,8 @@
 	import { type Game, read } from "@facetline/client";
 	import { goto } from "$app/navigation";
 	import { words } from "#lib/text.ts";
+	import Chips, { type Chip } from "#lib/ui/Chips.svelte";
+	import Filters from "#lib/ui/Filters.svelte";
 	import Notice from "#lib/ui/Notice.svelte";
 	import Switch from "#lib/ui/Switch.svelte";
 	import Archives from "#lib/arena/Archives.svelte";
@@ -17,10 +19,10 @@
 		{
 			title: `Replays · ${BRAND}`, about: "Finished Splendor AI games: filter by ladder, bot or owner, day, ending and place, and open any one as a replay.",
 			h1: "Replays",
-			filters: "Filters", ladder: "Ladder", all: "All", highlight: "Highlight", end: "Ended by", place: "Place of the bot or owner", from: "From", to: "To",
-			any: "Any", upset: "Upsets", comeback: "Comebacks", target_score: "Target score", turn_cap: "Turn limit", arena_end: "Arena ended",
+			ladder: "Ladder", all: "All", highlight: "Highlight", end: "Ended by", place: "Place", placeOf: "Place of the bot or owner", from: "From", to: "To",
+			upset: "Upsets", comeback: "Comebacks", target_score: "Target score", turn_cap: "Turn limit", arena_end: "Arena ended",
 			placeN: (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : "4th"), placeNeeds: "Choose a bot or an owner first.", utc: "Days are UTC days.",
-			chips: "Active filters", remove: (what: string) => `Remove filter: ${what}`, reset: "Reset",
+			reset: "Reset",
 			chipLadder: (l: string) => `Ladder ${l}`, chipBot: (n: string) => `Bot ${n}`, chipOwner: (n: string) => `Owner ${n}`, chipName: (n: string) => `Name “${n}”`,
 			chipFrom: (d: string) => `From ${d}`, chipTo: (d: string) => `To ${d}`, chipEnd: (e: string) => `Ended by: ${e}`, chipPlace: (p: string) => `Place ${p}`, chipHighlight: (h: string) => `Highlight: ${h}`,
 			shown: (n: number, more: boolean) => (more ? `Showing ${n} games, more below` : n === 1 ? "1 game" : `${n} games`),
@@ -30,10 +32,10 @@
 		{
 			title: `リプレイ · ${BRAND}`, about: "終局した Splendor AI の対局を、部門、bot・オーナー、日付、終局の理由、順位で絞り込み、リプレイで開けます。",
 			h1: "リプレイ",
-			filters: "絞り込み", ladder: "部門", all: "すべて", highlight: "注目局", end: "終局の理由", place: "bot・オーナーの順位", from: "開始日", to: "終了日",
-			any: "指定なし", upset: "番狂わせ", comeback: "逆転", target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "運営側で対局を終了",
+			ladder: "部門", all: "すべて", highlight: "注目局", end: "終局の理由", place: "順位", placeOf: "bot・オーナーの順位", from: "開始日", to: "終了日",
+			upset: "番狂わせ", comeback: "逆転", target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "運営側で対局を終了",
 			placeN: (n: number) => `${n}位`, placeNeeds: "先に bot かオーナーを選んでください。", utc: "日付は UTC です。",
-			chips: "適用中の絞り込み", remove: (what: string) => `絞り込みを外す:${what}`, reset: "リセット",
+			reset: "リセット",
 			chipLadder: (l: string) => `部門 ${l}`, chipBot: (n: string) => `bot ${n}`, chipOwner: (n: string) => `オーナー ${n}`, chipName: (n: string) => `名前「${n}」`,
 			chipFrom: (d: string) => `${d} から`, chipTo: (d: string) => `${d} まで`, chipEnd: (e: string) => `終局の理由:${e}`, chipPlace: (p: string) => `順位 ${p}`, chipHighlight: (h: string) => `注目局:${h}`,
 			shown: (n: number, more: boolean) => (more ? `${n} 件を表示中(続きあり)` : `${n} 件`),
@@ -42,7 +44,6 @@
 		},
 	);
 
-	let expanded = $state(false);
 	const search = $derived(data.search);
 	const go = (by: Partial<Search>): void => void goto(address(change(search, by)), { reset: false });
 
@@ -50,7 +51,7 @@
 	const without = (by: Partial<Search>): string => address(change(search, by));
 
 	const chips = $derived.by(() => {
-		const all: { key: string; label: string; href: string }[] = [];
+		const all: Chip[] = [];
 		const t = text.now;
 		if (search.ladder) all.push({ key: "ladder", label: t.chipLadder(search.ladder.toUpperCase()), href: without({ ladder: null }) });
 		for (const bot of data.names.bots) all.push({ key: `bot${bot.id}`, label: t.chipBot(bot.name), href: without({ bots: search.bots.filter((b) => b !== bot.id) }) });
@@ -113,64 +114,40 @@
 </svelte:head>
 
 <div class="page">
-	<header>
-		<h1>{text.now.h1}</h1>
-		<div class="ladder">
+	<Filters>
+		{#snippet bar()}
+			<h1>{text.now.h1}</h1>
 			<Switch label={text.now.ladder} options={ladders} value={search.ladder ?? ""} href={(l) => without({ ladder: l || null })} />
+		{/snippet}
+		<div class="wide"><Picker ladder={search.ladder} pick={picked} /></div>
+		<select class="input" aria-label={text.now.highlight} value={search.highlight ?? ""} onchange={(e) => go({ highlight: (HIGHLIGHTS.find((h) => h === e.currentTarget.value) ?? null) })}>
+			<option value="">{text.now.highlight}</option>
+			{#each HIGHLIGHTS as h (h)}<option value={h}>{text.now[h]}</option>{/each}
+		</select>
+		<select class="input" aria-label={text.now.end} value={search.end ?? ""} onchange={(e) => go({ end: ENDS.find((x) => x === e.currentTarget.value) ?? null })}>
+			<option value="">{text.now.end}</option>
+			{#each ENDS as end (end)}<option value={end}>{text.now[end]}</option>{/each}
+		</select>
+		<select class="input" aria-label={text.now.placeOf} value={String(search.place ?? "")} disabled={!named(search)} aria-describedby="place-why" onchange={(e) => go({ place: ([1, 2, 3, 4] as const).find((p) => String(p) === e.currentTarget.value) ?? null })}>
+			<option value="">{text.now.place}</option>
+			{#each [1, 2, 3, 4] as p (p)}<option value={String(p)}>{text.now.placeN(p)}</option>{/each}
+		</select>
+		<div class="dates">
+			<label class="field">
+				<span>{text.now.from}</span>
+				<input class="input" type="date" value={search.from ?? ""} max={search.to ?? undefined} onchange={(e) => go({ from: e.currentTarget.value || null })} />
+			</label>
+			<label class="field">
+				<span>{text.now.to}</span>
+				<input class="input" type="date" value={search.to ?? ""} min={search.from ?? undefined} onchange={(e) => go({ to: e.currentTarget.value || null })} />
+			</label>
 		</div>
-		<button class="button" type="button" aria-expanded={expanded} aria-controls="replay-filters" onclick={() => expanded = !expanded}>
-			{text.now.filters}
-			<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
-		</button>
-	</header>
-
-	<section id="replay-filters" class="panel filters" aria-label={text.now.filters} hidden={!expanded}>
-		<div class="who"><Picker ladder={search.ladder} pick={picked} /></div>
-		<label class="field">
-			<span>{text.now.highlight}</span>
-			<select class="input" value={search.highlight ?? ""} onchange={(e) => go({ highlight: (HIGHLIGHTS.find((h) => h === e.currentTarget.value) ?? null) })}>
-				<option value="">{text.now.any}</option>
-				{#each HIGHLIGHTS as h (h)}<option value={h}>{text.now[h]}</option>{/each}
-			</select>
-		</label>
-		<label class="field">
-			<span>{text.now.end}</span>
-			<select class="input" value={search.end ?? ""} onchange={(e) => go({ end: ENDS.find((x) => x === e.currentTarget.value) ?? null })}>
-				<option value="">{text.now.any}</option>
-				{#each ENDS as end (end)}<option value={end}>{text.now[end]}</option>{/each}
-			</select>
-		</label>
-		<label class="field place">
-			<span>{text.now.place}</span>
-			<select class="input" value={String(search.place ?? "")} disabled={!named(search)} aria-describedby="place-why" onchange={(e) => go({ place: ([1, 2, 3, 4] as const).find((p) => String(p) === e.currentTarget.value) ?? null })}>
-				<option value="">{text.now.any}</option>
-				{#each [1, 2, 3, 4] as p (p)}<option value={String(p)}>{text.now.placeN(p)}</option>{/each}
-			</select>
-		</label>
-		<label class="field">
-			<span>{text.now.from}</span>
-			<input class="input" type="date" value={search.from ?? ""} max={search.to ?? undefined} onchange={(e) => go({ from: e.currentTarget.value || null })} />
-		</label>
-		<label class="field">
-			<span>{text.now.to}</span>
-			<input class="input" type="date" value={search.to ?? ""} min={search.from ?? undefined} onchange={(e) => go({ to: e.currentTarget.value || null })} />
-		</label>
-		<p id="place-why" class="caption note">{named(search) ? "" : `${text.now.placeNeeds} `}{text.now.utc}</p>
-	</section>
+		<p id="place-why" class="caption whole">{named(search) ? "" : `${text.now.placeNeeds} `}{text.now.utc}</p>
+	</Filters>
 
 	<div class="summary">
-		<ul class="chips" aria-label={text.now.chips}>
-			{#each chips as chip (chip.key)}
-				<li>
-					<a class="chip" href={chip.href} data-sveltekit-reset="false" aria-label={text.now.remove(chip.label)} title={text.now.remove(chip.label)}>
-						<span class="clip">{chip.label}</span>
-						<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 3l8 8M11 3l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
-					</a>
-				</li>
-			{/each}
-		</ul>
-		<p class="count secondary" role="status">{text.now.shown(games.length, next !== null)}</p>
-		{#if active(search) && games.length}<a class="button quiet" href="/replays" data-sveltekit-reset="false">{text.now.reset}</a>{/if}
+		<Chips {chips} reset="/replays" />
+		<p class={active(search) ? "count secondary" : "sr"} role="status">{text.now.shown(games.length, next !== null)}</p>
 	</div>
 
 	{#if games.length}
@@ -191,35 +168,16 @@
 </div>
 
 <style>
-	header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px }
 	h1 { margin-right: auto }
-	[aria-expanded="true"] svg { transform: rotate(180deg) }
-	.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: end; margin-bottom: 12px }
-	.filters > :global(*) { min-width: 0 }
-	.filters :global(.field) { grid-template-columns: minmax(0, 1fr) }
-	.filters :global(.input) { min-width: 0 }
-	.note { grid-column: 1 / -1 }
-	select.input { appearance: none; padding-right: 36px; background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23C0C3CC' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center }
-	select.input:disabled { opacity: .5 }
-	.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px }
-	.chips:empty { display: none }
-	.chips, .chips li { min-width: 0; max-width: 100% }
-	.chips { display: flex; flex-wrap: wrap; gap: 8px }
-	.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; max-width: 100%; padding: 0 12px; background: var(--color-raised); border: 1px solid var(--color-divider); border-radius: var(--radius-md); font: var(--font-data); transition: background-color 120ms ease-out }
-	.chip:hover { background: var(--color-hover) }
-	.chip svg { flex: none; color: var(--color-secondary) }
+	.dates { display: flex; gap: 8px; flex: 0 1 290px }
+	.dates .field { flex: 1 1 0; grid-template-columns: minmax(0, 1fr); min-width: 0 }
+	.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0 }
 	.count { margin-left: auto; font: var(--font-data) }
-	.summary .button { min-height: 36px }
 	.more { display: grid; justify-items: center; gap: 8px; margin: 24px 0 }
 	:global(.archives) { margin-top: 32px }
 	@media (max-width: 767px) {
 		.page { padding-top: 8px }
-		.ladder { order: 1; width: 100% }
-		.ladder :global(a) { flex: 1; min-width: 0; padding-inline: 4px }
-		.filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; gap: 12px }
-		.who, .place { grid-column: 1 / -1 }
-	}
-	@media (max-width: 359px) {
-		.filters { grid-template-columns: minmax(0, 1fr) }
+		.page :global(.filters .switch a) { min-width: 36px; padding-inline: 6px }
+		.dates { flex-basis: 100% }
 	}
 </style>

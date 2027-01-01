@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { BRAND } from "#lib/brand.ts";
+	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
 	import Bars, { type Bar } from "#lib/charts/Bars.svelte";
 	import { decimal, integer, percent } from "#lib/format.ts";
@@ -11,7 +12,6 @@
 	import { words } from "#lib/text.ts";
 	import Emblem from "#lib/ui/Emblem.svelte";
 	import Notice from "#lib/ui/Notice.svelte";
-	import Switch from "#lib/ui/Switch.svelte";
 
 	let { data } = $props();
 	const bot = $derived(data.profile.bot);
@@ -19,7 +19,7 @@
 
 	const text = words(
 		{
-			title: "Statistics", results: (ladder: string) => `${ladder} results`, seatFilter: "Seat", allSeats: "All seats", opponents: "Opponents", classes: { all: "All opponents", house: "House bots", general: "General bots" },
+			title: "Statistics", results: (ladder: string) => `${ladder} results`, opponents: "Opponents", classes: { house: "House bots", general: "General bots" },
 			bySeat: "Results by seat", seat: "Seat", games: "Games", firstShare: "1st share", meanPlace: "Mean place", dropout: "Dropout", total: "All seats",
 			seatNote: "Each seat's own games are its denominator. Differences between seats can reflect the opponent mix. Mean place of a seat counts a shared place as its official place.",
 			place: "Placement distribution", noGames: "No completed games for these filters", noGamesWhy: "No valid ranked game matches this period, seat and opponent.", reset: "Reset filters",
@@ -42,7 +42,7 @@
 			},
 		},
 		{
-			title: "統計", results: (ladder: string) => `${ladder}の成績`, seatFilter: "席", allSeats: "すべての席", opponents: "対戦相手", classes: { all: "すべての相手", house: "ハウスbot", general: "一般のbot" },
+			title: "統計", results: (ladder: string) => `${ladder}の成績`, opponents: "対戦相手", classes: { house: "ハウスbot", general: "一般のbot" },
 			bySeat: "席順別の成績", seat: "席", games: "対局数", firstShare: "1位の割合", meanPlace: "平均順位", dropout: "脱落率", total: "全席",
 			seatNote: "各席の分母はその席の対局数です。席ごとの差は対戦相手の顔ぶれを反映することがあります。席別の平均順位では、同順位は公式の順位として数えます。",
 			place: "順位の分布", noGames: "この条件に合う完了した対局はありません", noGamesWhy: "この期間・席・対戦相手に合う有効なランク対局がありません。", reset: "条件をリセット",
@@ -68,6 +68,7 @@
 	const lang = $derived(page.data.lang);
 	const DEFAULTS = { period: "30d" };
 	const here = (changes: Record<string, string | null>) => withQuery(page.url, changes, DEFAULTS);
+	const go = (changes: Record<string, string | null>) => void goto(here(changes), { reset: false });
 	const gamesHref = (extra: Record<string, string>) =>
 		withQuery(new URL(`/bots/${bot.id}/games`, page.url.origin), {
 			period: data.period, seat: data.seat === undefined ? null : String(data.seat), class: data.opponentClass === "all" ? null : data.opponentClass, opponent: data.opponent === undefined ? null : String(data.opponent), ...extra,
@@ -111,33 +112,34 @@
 </svelte:head>
 
 <section class="stats" aria-labelledby="results">
-	<div class="head">
+	<div class="head dense">
 		<h2 id="results">{text.now.results(vocab.now.ladder(seatCount))}</h2>
 		<PeriodSwitch value={data.period} href={(p) => here({ period: p })} />
-		<Switch
-			label={text.now.seatFilter} value={data.seat === undefined ? "all" : String(data.seat)}
-			options={[{ value: "all", label: text.now.allSeats }, ...Array.from({ length: seatCount }, (_, i) => ({ value: String(i), label: vocab.now.seatShort(i) }))]}
-			href={(v) => here({ seat: v === "all" ? null : v })}
-		/>
-		<Switch
-			label={text.now.opponents} value={data.opponentClass}
-			options={(["all", "house", "general"] as const).map((v) => ({ value: v, label: text.now.classes[v] }))}
-			href={(v) => here({ class: v === "all" ? null : v })}
-		/>
-	</div>
-	<div class="who">
-		<div class="find">
-			<OpponentPicker ladder={bot.ladder} exclude={bot.id} label={text.now.searchLabel} href={(_, id) => here({ opponent: String(id) })} />
+		<div class="picks">
+			<div class="find">
+				<OpponentPicker ladder={bot.ladder} exclude={bot.id} label={text.now.searchLabel} href={(_, id) => here({ opponent: String(id) })} />
+			</div>
+			<select class="input fit" aria-label={text.now.seat} value={data.seat === undefined ? "" : String(data.seat)} onchange={(e) => go({ seat: e.currentTarget.value || null })}>
+				<option value="">{text.now.seat}</option>
+				{#each Array.from({ length: seatCount }, (_, i) => i) as i (i)}<option value={String(i)}>{vocab.now.seat(i)}</option>{/each}
+			</select>
+			<select class="input fit" aria-label={text.now.opponents} value={data.opponentClass === "all" ? "" : data.opponentClass} onchange={(e) => go({ class: e.currentTarget.value || null })}>
+				<option value="">{text.now.opponents}</option><option value="house">{text.now.classes.house}</option><option value="general">{text.now.classes.general}</option>
+			</select>
 		</div>
-		{#if data.opponent !== undefined}
-			<span class="chip">
-				<span class="muted">{text.now.selected}</span>
-				{#if oppName}<Emblem bot={oppName} size={18} /><a class="clip" href="/bots/{oppName.id}">{oppName.name}</a>{:else}#{data.opponent}{/if}
-				<a class="x" href={here({ opponent: null })} aria-label={text.now.remove}>×</a>
-			</span>
-		{/if}
-		{#if filtered}<a class="link" href={here({ seat: null, class: null, opponent: null })}>{text.now.reset}</a>{/if}
 	</div>
+	{#if filtered}
+		<div class="who">
+			{#if data.opponent !== undefined}
+				<span class="chip">
+					<span class="muted">{text.now.selected}</span>
+					{#if oppName}<Emblem bot={oppName} size={18} /><a class="clip" href="/bots/{oppName.id}">{oppName.name}</a>{:else}#{data.opponent}{/if}
+					<a class="x" href={here({ opponent: null })} aria-label={text.now.remove}>×</a>
+				</span>
+			{/if}
+			<a class="link" href={here({ seat: null, class: null, opponent: null })}>{text.now.reset}</a>
+		</div>
+	{/if}
 
 	{#if s.games === 0}
 		<Notice title={text.now.noGames}>
@@ -299,12 +301,13 @@
 </section>
 
 <style>
-	.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 12px }
+	.head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 16px }
 	.head :global(.switch) { max-width: 100%; overflow-x: auto }
-	.who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 20px }
-	.find { flex: 0 1 380px; min-width: min(100%, 240px) }
-	.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 4px 0 12px; border: 1px solid var(--color-outline); border-radius: var(--radius-full); font: var(--font-label); font-weight: 500 }
-	.x { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; color: var(--color-muted); font-size: 18px }
+	.picks { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto }
+	.find { width: 240px; min-width: 0 }
+	.who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px }
+	.chip { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--space-control-compact); padding-left: 12px; background: var(--color-raised); border: 1px solid var(--color-divider); border-radius: var(--radius-md); font: var(--font-data) }
+	.x { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 34px; color: var(--color-secondary); font-size: 18px }
 	.results { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px 40px; align-items: start; padding-bottom: 24px }
 	.ring { border-left: 1px solid var(--color-divider); padding-left: 32px }
 	.ring h3, .seats h3 { margin-bottom: 8px; font-size: 18px }
@@ -331,5 +334,5 @@
 	.alike li { display: flex; align-items: center; gap: 10px; min-height: 44px }
 	.alike a:hover { text-decoration: underline; text-underline-offset: 3px }
 	@media (max-width: 1199px) { .results, .mixgrid { grid-template-columns: minmax(0, 1fr) } .ring { border-left: 0; padding-left: 0; border-top: 1px solid var(--color-divider); padding-top: 16px } }
-	@media (max-width: 767px) { .reasons { grid-template-columns: 1fr } td.bar { min-width: 64px } }
+	@media (max-width: 767px) { .picks { flex: 1 1 100% } .find { flex: 1 1 120px } .reasons { grid-template-columns: 1fr } td.bar { min-width: 64px } }
 </style>

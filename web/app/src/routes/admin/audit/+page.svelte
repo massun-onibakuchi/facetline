@@ -12,7 +12,7 @@
 			title: "Audit log",
 			intro: "Every staff action, newest first. Nothing in it can be changed or deleted.",
 			kind: "Kind of target",
-			kindHint: "For example case, game, bot, account, setting.",
+			kindHint: "case, game, bot, account, setting",
 			target: "Target",
 			filter: "Filter",
 			reset: "Reset",
@@ -28,7 +28,7 @@
 			title: "監査ログ",
 			intro: "運営のすべての操作を新しい順に並べます。変更も削除もできません。",
 			kind: "対象の種類",
-			kindHint: "例：case、game、bot、account、setting。",
+			kindHint: "case、game、bot、account、setting",
 			target: "対象",
 			filter: "絞り込む",
 			reset: "解除",
@@ -64,12 +64,8 @@
 <h1>{text.now.title}</h1>
 <p class="secondary intro">{text.now.intro}</p>
 
-<form class="filters" onsubmit={filter}>
-	<label class="field">
-		<span>{text.now.kind}</span>
-		<input class="input" bind:value={kind} aria-describedby="audit-kind" />
-		<span class="caption" id="audit-kind">{text.now.kindHint}</span>
-	</label>
+<form class="filters dense" onsubmit={filter}>
+	<label class="field"><span>{text.now.kind}</span><input class="input" bind:value={kind} placeholder={text.now.kindHint} /></label>
 	<label class="field"><span>{text.now.target}</span><input class="input" bind:value={target} /></label>
 	<div class="buttons">
 		<button type="submit" class="button">{text.now.filter}</button>
@@ -101,9 +97,9 @@
 
 <style>
 	.intro { max-width: 70ch; margin: 8px 0 20px }
-	.filters { display: flex; flex-wrap: wrap; align-items: start; gap: 16px; margin-bottom: 16px }
-	.filters .field { width: min(100%, 260px) }
-	.buttons { display: flex; gap: 8px; padding-top: 26px }
+	.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 16px }
+	.filters .field { flex: 0 1 260px; min-width: 0 }
+	.buttons { display: flex; gap: 8px }
 	.flat { padding: 0 }
 	code { font: 500 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace }
 	.detail { max-width: 460px; overflow-wrap: anywhere; font: 500 12px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--color-secondary) }

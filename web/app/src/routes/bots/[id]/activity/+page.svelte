@@ -57,7 +57,7 @@
 </svelte:head>
 
 <section class="activity" aria-labelledby="activity">
-	<div class="head">
+	<div class="head dense">
 		<h2 id="activity">{text.now.heading}</h2>
 		<PeriodSwitch value={data.period} href={(p) => here({ period: p, day: null, after: null })} />
 		{#if a}<span class="range secondary">{dayShort(lang, Math.max(covered, Date.now() - DAYS[data.period] * DAY), tz)} – {dayShort(lang, Date.now(), tz)}</span>{/if}
