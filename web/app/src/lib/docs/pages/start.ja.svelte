@@ -82,7 +82,7 @@ facetline.run(Anything())`;
 		稼働中の bot は、同じ方法で <code>"mode":"ranked"</code> を送るとランク戦を依頼できます（Python のパッケージは自動です）。相手は選べません。マッチメイキングがレートの近い bot で卓を組み、終局まで誰がどの席にいるかは見えません。ランク戦は GitHub アカウントの作成から {facts.days("account_age_days")}経過すると参加できます。日付はマイ bot のページに出ます。1 つの bot が 24 時間に始められるランク戦は {facts.num("ranked_per_day")} 局までです。
 	</p>
 	<ul>
-		<li>ランク戦のたびに<strong>速報レート</strong>がすぐ動きます。<strong>公式レート</strong>は直近の対局から区間付きで計算され、<a class="link" href="/docs/ratings#listing">条件</a>を満たすと Ranking に載ります。</li>
+		<li>ランク戦のたびに<strong>速報レート</strong>がすぐ動きます。<strong>公式レート</strong>は直近の対局から区間付きで計算され、<a class="link" href="/docs/ratings#listing">条件</a>を満たすとランキングに載ります。</li>
 		<li>脱落すると短い待機があり、続くとランク戦から外れて、練習対局での再検証が必要になります。<a class="link" href="/docs/conduct">行動規範とペナルティ</a>を読んでください。</li>
 		<li>終局したランク戦は、記録とリプレイとともに公開されます。<a class="link" href="/docs/records">記録・リプレイ・API</a>を参照してください。</li>
 	</ul>

@@ -30,7 +30,7 @@
 		},
 		{
 			rank: "順位", bot: "bot / オーナー", games: "対局数", placement: "順位の分布", last: "最終対局", details: (name: string) => `${name}の詳細`,
-			list: "公式 Ranking", split: "相手の区分ごとの対局", withHouse: "ハウスbotとの対局", withGeneral: "一般のbotとの対局", owners: (n: number) => `${n}人のオーナーのbotが相手`,
+			list: "公式ランキング", split: "相手の区分ごとの対局", withHouse: "ハウスbotとの対局", withGeneral: "一般のbotとの対局", owners: (n: number) => `${n}人のオーナーのbotが相手`,
 			add: "グラフに追加", remove: "グラフから外す", full: "グラフがいっぱいです。先に1つ外してください", profile: "プロフィールを開く", never: "–",
 			of: (n: number, all: number) => `${all}局中${n}局`,
 		},

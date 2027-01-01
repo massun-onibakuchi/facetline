@@ -27,8 +27,8 @@
     },
     {
       "match": "順位表",
-      "suggestions": [{ "text": "Ranking", "when": "standings page, navigation or league ranking" }],
-      "note": "A rank or a single game's final placement can remain 順位."
+      "suggestions": [{ "text": "ランキング", "when": "standings page, navigation or league ranking" }],
+      "note": "Use ランキング, not Ranking, for Standings and Full standings in Japanese UI. A rank or a single game's final placement can remain 順位."
     },
     {
       "match": "ラダー",

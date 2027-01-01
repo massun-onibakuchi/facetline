@@ -47,8 +47,8 @@
 			effect: {
 				dismissed: "何もせず、この項目を閉じます。",
 				escalated: "この項目を閉じ、下で選ぶケースに紐づけます。",
-				cleared: "次のレーティング計算で、bot を Ranking に戻します。",
-				uphold_listing: "bot を Ranking に載せないままにします。",
+				cleared: "次のレーティング計算で、bot をランキングに戻します。",
+				uphold_listing: "bot をランキングに載せないままにします。",
 				upheld: "処分をそのままにします。本人に知らせます。",
 				reduced: "停止の終了を下の日時にします。本人に知らせ、元の内容は監査ログに残ります。",
 				revoked: "処分を直ちに取り消します。本人に知らせます。",

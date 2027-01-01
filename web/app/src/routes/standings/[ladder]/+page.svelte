@@ -39,7 +39,7 @@
 			
 		},
 		{
-			title: "Ranking", history: "レートの推移", officialOnly: "公式レートのみ", official: "公式", provisional: "暫定", house: "ハウスbot",
+			title: "ランキング", history: "レートの推移", officialOnly: "公式レートのみ", official: "公式", provisional: "暫定", house: "ハウスbot",
 			search: "botやオーナーを検索…", searchLabel: "botやオーナーを検索", top: "オーナーごとの最上位のみ", ladder: "対戦人数", view: "一覧",
 			show: (name: string) => `${name}の線を表示`, remove: (name: string) => `${name}をグラフから外す`, reset: "上位8つに戻す", hint: `名前をクリックすると線の表示を切り替えられます。行を開くと、そのbotをグラフに加えられます。最大${SERIES.length}つまでなので、×で外してから加えてください。`,
 			noHistory: "この期間の公式推定値はまだありません。", noHistoryWhy: "公式レートは直近の対局から計算されます。計算が公開されるとグラフが埋まります。",
@@ -50,7 +50,7 @@
 			noRun: "この部門にはまだ公式レートの計算がありません", noRunWhy: "最初の対局が終わると、最初の計算が行われます。",
 			provNone: "暫定のbotはいません", provNoneWhy: "対局したbotはすべて掲載済みか、休止中です。", houseNone: "この部門にハウスbotはいません",
 			provNote: "速報レートと±2σの不確かさを表示します。暫定のbotに順位はありません。", houseNote: "ハウスbotは運営のbotです。公式レートと区間を表示しますが、順位はありません。",
-			description: (ladder: string, top: string) => `${BRAND}の${ladder}公式 Ranking${top}。`,
+			description: (ladder: string, top: string) => `${BRAND}の${ladder}公式ランキング${top}。`,
 			
 		},
 	);

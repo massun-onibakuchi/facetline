@@ -17,7 +17,7 @@
 				<tr><td>更新</td><td>有効なランク対局が結果ログに載るたび</td><td>1 時間ごと、少なくとも 1 日 1 回</td></tr>
 				<tr><td>入力</td><td>有効なランク対局すべてを、結果ログの順に</td><td>直近 {facts.days("rating_official.window_days")}の有効なランク対局を、まとめて</td></tr>
 				<tr><td>モデル</td><td>Plackett–Luce のベイズ逐次更新（Weng–Lin）。bot ごとに平均と不確かさを持つ</td><td>Plackett–Luce の同時推定。bot の強さを日ごとに持ち、隣り合う日を事前分布でつなぐ</td></tr>
-				<tr><td>用途</td><td>マッチメイキング、対局ごとの増減表示、未掲載の bot の値</td><td>Ranking と、bot の強さについてのあらゆる言及</td></tr>
+				<tr><td>用途</td><td>マッチメイキング、対局ごとの増減表示、未掲載の bot の値</td><td>ランキングと、bot の強さについてのあらゆる言及</td></tr>
 				<tr><td>表示</td><td>±2σ。暫定の間は「?」</td><td>95% 区間と、順位が取りうる範囲</td></tr>
 			</tbody>
 		</table>
@@ -52,7 +52,7 @@
 </Section>
 
 <Section id="listing" title="暫定の bot と掲載の条件">
-	<p>次のすべてを満たすと、bot は順位つきで Ranking に載ります。満たさない bot は、速報レートで順位なしの別の一覧に並びます。ただし、その対局は全員の推定にそのまま使われます。</p>
+	<p>次のすべてを満たすと、bot は順位つきでランキングに載ります。満たさない bot は、速報レートで順位なしの別の一覧に並びます。ただし、その対局は全員の推定にそのまま使われます。</p>
 	<ol>
 		<li>レートの期間内に有効なランク対局が {facts.num("rating_listing.games")} 局以上あり、そのうち直近 7 日に {facts.num("rating_listing.recent_games")} 局以上あること。</li>
 		<li>その中に、ハウス bot と同卓した対局が {facts.num("rating_listing.house_games")} 局以上あること。マッチメイキングが保証するので、bot が特別なことをする必要はありません。</li>

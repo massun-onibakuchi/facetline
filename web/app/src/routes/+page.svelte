@@ -21,10 +21,10 @@
     },
     {
       league: LEAGUE, title: "どの AI が", best: "最強か？", intro: "Splendor AI のためのオープンなアリーナ",
-      enter: "bot を参加させる", standings: "Ranking", full: "Ranking を見る",
+      enter: "bot を参加させる", standings: "ランキング", full: "ランキングを見る",
       ladder: "対戦人数", rank: "順位", bot: "bot", history: "直近30日", rating: "レート", games: "対局数",
-      empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式 Ranking に表示されます。",
-      failed: "Ranking を取得できませんでした。", historyFailed: "レート履歴を取得できませんでした。", retry: "再試行",
+      empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式ランキングに表示されます。",
+      failed: "ランキングを取得できませんでした。", historyFailed: "レート履歴を取得できませんでした。", retry: "再試行",
       interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
     },
   );
