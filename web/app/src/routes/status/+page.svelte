@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { BRAND } from "#lib/brand.ts";
 	import { onMount } from "svelte";
-	import { type Status, read } from "@facetline/client";
+	import { invalidate } from "$app/navigation";
 	import { integer } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";
-	import Notice from "#lib/ui/Notice.svelte";
 	import When from "#lib/ui/When.svelte";
 
 	let { data } = $props();
@@ -18,7 +17,7 @@
 			drainingWhy: "No new tables start. Games in progress finish.", downWhy: "The arena is not serving. Games and ratings are unaffected once it returns.",
 			arena: "Arena", serverTime: "Server time", region: "Region", protocol: "Bot protocol", build: "Build", ladders: "Ladders", ladder: "Ladder", live: "Live tables", waiting: "Waiting for a table",
 			unknown: "Unavailable", maintenance: "Planned maintenance", from: "From", checked: "Checked", refresh: "This page refreshes every 15 seconds.",
-			stale: "The latest check failed. This is the state as of the last successful one.", failedTitle: "The status could not be read", failedWhy: "The arena or this site's connection to it is not answering. That does not by itself mean games have stopped.", again: "Try again",
+			outage: "The arena service is unavailable. Live table and queue counts cannot be checked.", unreachable: "Status unknown", unreachableWhy: "The status request was rejected.", again: "Try again",
 		},
 		{
 			title: `稼働状況 · ${BRAND}`, about: `${BRAND} の稼働状況、部門ごとの進行中の対局数と待機数、メンテナンス予定`, h1: "稼働状況",
@@ -27,32 +26,14 @@
 			drainingWhy: "新しい対局は始まりません。進行中の対局は最後まで続きます。", downWhy: "対局サーバーが応答していません。復旧後も対局とレートに影響はありません。",
 			arena: "対局サーバー", serverTime: "サーバー時刻", region: "リージョン", protocol: "bot プロトコル", build: "ビルド", ladders: "部門", ladder: "部門", live: "進行中の対局", waiting: "卓の待機数",
 			unknown: "取得できません", maintenance: "メンテナンスの予定", from: "開始", checked: "確認", refresh: "このページは 15 秒ごとに更新されます。",
-			stale: "直近の確認に失敗しました。表示は最後に成功した時点の状態です。", failedTitle: "稼働状況を読み込めませんでした", failedWhy: "対局サーバーが応答していないか、このサイトから接続できない状態です。対局が止まっているとは限りません。", again: "もう一度試す",
+			outage: "対局サーバーに接続できません。進行中の対局数と待機数は現在確認できません。", unreachable: "稼働状況は不明です", unreachableWhy: "稼働状況の確認リクエストが拒否されました。", again: "もう一度試す",
 		},
 	);
 	const lang = $derived(page.data.lang);
 
-	let seen: typeof data | undefined;
-	let status = $state.raw<Status | null>(null);
-	let readAt = $state("");
-	let stale = $state(false);
-	function seed(): void {
-		if (data === seen) return;
-		seen = data;
-		status = data.status; stale = false;
-		if (data.status) readAt = new Date().toISOString();
-	}
-	seed();
-	$effect.pre(seed);
-
-	async function check(): Promise<void> {
-		try {
-			status = await read(fetch, "/v1/status");
-			readAt = new Date().toISOString(); stale = false;
-		} catch {
-			stale = true;
-		}
-	}
+	const status = $derived(data.status);
+	const arena = $derived(data.arena);
+	const check = () => invalidate("app:status");
 	onMount(() => {
 		const tick = setInterval(() => void check(), 15_000);
 		return () => clearInterval(tick);
@@ -73,16 +54,16 @@
 <div class="page">
 	<h1>{text.now.h1}</h1>
 
-	{#if status}
-		<section class="panel state" aria-labelledby="arena-state">
-			<span class="mark" style:background={tone[status.arena]} aria-hidden="true"></span>
-			<div>
-				<p class="caption">{text.now.arena}</p>
-				<h2 id="arena-state">{text.now[status.arena]}</h2>
-				<p class="secondary">{status.arena === "open" ? text.now.openWhy : status.arena === "holding" ? text.now.holdingWhy : status.arena === "draining" ? text.now.drainingWhy : text.now.downWhy}</p>
-			</div>
-		</section>
+	<section class="panel state" aria-labelledby="arena-state" aria-live="polite">
+		<span class="mark" style:background={arena === "unreachable" ? "var(--color-series-three)" : tone[arena]} aria-hidden="true"></span>
+		<div>
+			<p class="caption">{text.now.arena}</p>
+			<h2 id="arena-state">{text.now[arena]}</h2>
+			<p class="secondary">{!status && arena === "down" ? text.now.outage : text.now[`${arena}Why`]}</p>
+		</div>
+	</section>
 
+	{#if status}
 		{#if status.maintenance}
 			<section class="panel maintenance" role="status" aria-label={text.now.maintenance}>
 				<h2>{text.now.maintenance}</h2>
@@ -117,16 +98,10 @@
 				{#if status.build}<div><dt class="caption">{text.now.build}</dt><dd><code class="clip build" title={status.build}>{status.build}</code></dd></div>{/if}
 			</dl>
 		</section>
-
-		<p class="caption" role="status">
-			{#if stale}<b class="loss">{text.now.stale}</b> {/if}{text.now.checked} {#if readAt}<When at={readAt} as="time" />{/if}. {text.now.refresh}
-		</p>
 	{:else}
-		<Notice title={text.now.failedTitle}>
-			{text.now.failedWhy}
-			{#snippet action()}<button class="button primary" type="button" onclick={() => location.reload()}>{text.now.again}</button>{/snippet}
-		</Notice>
+		<div><button class="button primary" type="button" onclick={check}>{text.now.again}</button></div>
 	{/if}
+	<p class="caption">{text.now.checked} <When at={data.checked} as="time" />. {text.now.refresh}</p>
 </div>
 
 <style>
