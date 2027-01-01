@@ -13,12 +13,17 @@ export function feltCanvas(p: Palette, nobles: number): HTMLCanvasElement {
   const base = rgb(p.felt);
   g.fillStyle = p.felt; g.fillRect(0, 0, FELT_PX, FELT_H);
   for (let i = 0; i < 70; i++) blob(g, r() * FELT_PX, r() * FELT_H, 80 + r() * 160, 60 + r() * 110, r() < 0.5 ? lum(base, 1.5) : lum(base, 0.5), 0.12 + r() * 0.12);
-  g.lineCap = "round";
-  for (let i = 0; i < 16000; i++) {
-    const x = r() * FELT_PX, y = r() * FELT_H, a = r() * 6.283, l = 3 + r() * 7;
-    g.strokeStyle = css(jitter(lum(base, 1.1 + r() * 0.6), r, 0.2), 0.05 + r() * 0.08); g.lineWidth = 0.8;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  // Repeat only the fine fibres; the larger patches and slot positions stay unique.
+  const size = 128, tile = canvas(size, size), fibres = tile.getContext("2d")!;
+  fibres.lineCap = "round"; fibres.lineWidth = 0.8;
+  const count = Math.round(16000 * size * size / (FELT_PX * FELT_H));
+  for (let i = 0; i < count; i++) {
+    const x = r() * size, y = r() * size, a = r() * 6.283, l = 3 + r() * 7;
+    fibres.strokeStyle = css(jitter(lum(base, 1.1 + r() * 0.6), r, 0.2), 0.05 + r() * 0.08);
+    fibres.beginPath(); fibres.moveTo(x, y); fibres.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); fibres.stroke();
   }
+  g.fillStyle = g.createPattern(tile, "repeat")!;
+  g.fillRect(0, 0, FELT_PX, FELT_H);
   grain(g, 0, 0, FELT_PX, FELT_H, 0.9);
   const X = (x: number): number => (x + FELT.hw) * PPM, Z = (z: number): number => (z - FELT.z0) * PPM;
   const mark = (draw: () => void): void => { draw(); g.fillStyle = "rgba(0,0,0,.22)"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "rgba(245,232,212,.13)"; g.stroke(); };

@@ -16,7 +16,7 @@ export function createTable(host: HTMLElement, options: TableOptions): Table {
   const reduced = (): boolean => options.reducedMotion ?? motion.matches;
   let view: TableView | null = null;
   let gl: GlView | null = null;
-  let renderer: "webgl" | "dom" = "webgl";
+  let renderer: "webgl" | "dom" = "dom";
 
   const open = (t: Target, el: HTMLElement | null): void => {
     const rect = gl?.active && renderer === "webgl" ? gl.rectOf(t) : el?.getBoundingClientRect();
@@ -35,23 +35,43 @@ export function createTable(host: HTMLElement, options: TableOptions): Table {
     options.onRenderer?.(kind);
   };
 
-  try {
-    dom.setVisual(true);
-    gl = new GlView(dom.root, options.catalog, art, palette, scope, {
-      lost: () => use("dom"),
-      restored: () => { use("webgl"); if (view) gl!.show(view); },
-      tap: (t) => (t ? open(t, null) : options.onInspect?.(null)),
-      ready: () => { if (renderer === "webgl") dom.setVisual(false); },
-    }, reduced);
-  } catch {
-    gl = null; renderer = "dom";
-    dom.setVisual(true);
-  }
+  dom.setVisual(true);
   options.onRenderer?.(renderer);
+
+  // Let the interactive board paint before allocating the context and compiling shaders.
+  let attempted = false;
+  const upgrade = (): void => {
+    if (attempted) return;
+    attempted = true;
+    const graphics = scope.add(new Scope());
+    try {
+      gl = new GlView(dom.root, options.catalog, art, palette, graphics, {
+        lost: () => { use("dom"); art.start(); },
+        restored: () => { if (view) gl!.show(view); },
+        tap: (t) => (t ? open(t, null) : options.onInspect?.(null)),
+        ready: () => { use("webgl"); art.start(); },
+      }, reduced);
+    } catch {
+      graphics.dispose();
+      art.start();
+      return;
+    }
+    if (view) gl.show(view);
+  };
+  const frame = requestAnimationFrame(() => {
+    const timer = window.setTimeout(upgrade, 0);
+    scope.defer(() => clearTimeout(timer));
+  });
+  scope.defer(() => cancelAnimationFrame(frame));
 
   return {
     show(v) { view = v; dom.update(v); gl?.show(v); },
-    play(step, v, speed) { view = v; dom.update(v); return gl ? gl.play(step, v, speed) : Promise.resolve(); },
+    play(step, v, speed) {
+      // An immediate autoplay must animate from the previous position, not skip it.
+      upgrade();
+      view = v; dom.update(v);
+      return gl ? gl.play(step, v, speed) : Promise.resolve();
+    },
     setLocale(l: Locale) { dom.setLocale(l); },
     destroy() { scope.dispose(); },
   };
