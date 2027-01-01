@@ -6,8 +6,9 @@ on:
 permissions:
   contents: read
   pull-requests: read
+# A new push replaces the run of a pull request. Every commit of main gets a verdict of its own.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -183,3 +184,18 @@ jobs:
             postgres.cache-to=type=gha,scope=postgres,mode=min
       - run: docker run --rm --volume "$PWD/deploy:/deploy:ro" --entrypoint promtool prom/prometheus:v3.9.1 check rules /deploy/alerts.yaml
       - run: docker run --rm --volume "$PWD/deploy:/deploy:ro" grafana/alloy:v1.13.1 validate /deploy/monitor.alloy
+
+  # The one check that main requires. Jobs can be added, renamed and split without touching the ruleset.
+  ci-ok:
+    needs: [changes, contracts, server, policy, engine, web, sdk, images]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULTS: ${{ toJSON(needs) }}
+          RUNTIME: ${{ needs.changes.outputs.runtime }}
+        # Documentation alone skips jobs. When the runtime changed, a skipped job is a failure too.
+        run: |
+          jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<< "$RESULTS"
+          jq -e --arg runtime "$RUNTIME" 'all(.[]; .result == "success" or ($runtime == "false" and .result == "skipped"))' <<< "$RESULTS"
