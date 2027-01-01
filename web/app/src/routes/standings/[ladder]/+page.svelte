@@ -26,7 +26,7 @@
 		{
 			title: "Standings", history: "Rating history", officialOnly: "Official ratings only", official: "Official", provisional: "Provisional", house: "House bots",
 			search: "Search bots or owners…", searchLabel: "Search bots or owners", top: "Top bot per owner", ladder: "Ladder", view: "List",
-			show: (name: string) => `Show the line of ${name}`, remove: (name: string) => `Remove ${name} from the chart`, reset: "Show the top eight", hint: `Click a name to hide or show its line. Open a row to add a bot to the chart. It holds up to ${SERIES.length}; remove one with × to make room.`,
+			show: (name: string) => `Show the line of ${name}`, remove: (name: string) => `Remove ${name} from the chart`, reset: "Show the top eight",
 			noHistory: "No official estimates in this period yet.", noHistoryWhy: "Official ratings are calculated from games in a rolling window; the chart fills as runs are published.",
 			label: (ladder: string, period: string) => `Official rating history, ${ladder}, ${period}`,
 			asOf: "Official ranking as of", window: "games since", stale: "The latest official calculation is old; the ranking may lag behind recent games.",
@@ -41,7 +41,7 @@
 		{
 			title: "ランキング", history: "レートの推移", officialOnly: "公式レートのみ", official: "公式", provisional: "暫定", house: "ハウスbot",
 			search: "botやオーナーを検索…", searchLabel: "botやオーナーを検索", top: "オーナーごとの最上位のみ", ladder: "対戦人数", view: "一覧",
-			show: (name: string) => `${name}の線を表示`, remove: (name: string) => `${name}をグラフから外す`, reset: "上位8つに戻す", hint: `名前をクリックすると線の表示を切り替えられます。行を開くと、そのbotをグラフに加えられます。最大${SERIES.length}つまでなので、×で外してから加えてください。`,
+			show: (name: string) => `${name}の線を表示`, remove: (name: string) => `${name}をグラフから外す`, reset: "上位8つに戻す",
 			noHistory: "この期間の公式推定値はまだありません。", noHistoryWhy: "公式レートは直近の対局から計算されます。計算が公開されるとグラフが埋まります。",
 			label: (ladder: string, period: string) => `公式レートの推移（${ladder}、${period}）`,
 			asOf: "公式順位の算出時刻", window: "以降の対局", stale: "公式レートの最新の計算が古くなっています。最近の対局が反映されていない可能性があります。",
@@ -159,7 +159,6 @@
 		{:else}
 			<div class="blank"><Notice title={text.now.noHistory}>{text.now.noHistoryWhy}</Notice></div>
 		{/if}
-		<p class="caption">{text.now.hint}</p>
 	</section>
 
 	<section class="list" aria-label={text.now.view}>
@@ -250,7 +249,6 @@
 	.x:hover { color: var(--color-text) }
 	.reset { padding: 12px 0 }
 	.history { border-bottom: 1px solid var(--color-divider); padding-bottom: 16px }
-	.history > .caption { margin-top: 4px }
 	.blank { min-height: 220px; display: grid; align-items: center }
 	.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
 	.search { margin-left: auto; flex: 0 1 360px; min-width: 200px }
