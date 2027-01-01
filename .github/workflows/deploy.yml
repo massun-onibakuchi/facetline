@@ -172,9 +172,10 @@ jobs:
           echo "The host does not answer Session Manager."
           exit 1
       # A session does not pass on the exit status. The last line of update.sh says that it came to the end.
+      # It also ends as soon as its input does, and a job has none: sleep keeps the input open.
       - name: Update the host
         run: |
-          aws ssm start-session --target "${{ steps.host.outputs.id }}" --document-name "facetline-$ENVIRONMENT-update" --parameters "commit=$COMMIT" | tee "$RUNNER_TEMP/update.log"
+          aws ssm start-session --target "${{ steps.host.outputs.id }}" --document-name "facetline-$ENVIRONMENT-update" --parameters "commit=$COMMIT" < <(sleep 2400 2> /dev/null) | tee "$RUNNER_TEMP/update.log"
           tr -d '\r' < "$RUNNER_TEMP/update.log" | grep -qx "deployed $COMMIT"
       - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --tag "${COMMIT:0:12}"
         env:
