@@ -123,12 +123,9 @@ jobs:
       - name: Find the host, and start it if it is stopped
         id: host
         run: |
-          find() {
-            aws ec2 describe-instances --output text --query 'Reservations[].Instances[].[InstanceId,State.Name]' \
-              --filters Name=tag:Project,Values=facetline Name=tag:Environment,Values=staging \
-                Name=instance-state-name,Values=pending,running,stopping,stopped
-          }
-          hosts=$(find)
+          hosts=$(aws ec2 describe-instances --output text --query 'Reservations[].Instances[].[InstanceId,State.Name]' \
+            --filters Name=tag:Project,Values=facetline Name=tag:Environment,Values=staging \
+              Name=instance-state-name,Values=pending,running,stopping,stopped)
           [ "$(grep -c . <<< "$hosts")" = 1 ] || { echo "Expected one host, found: $hosts"; exit 1; }
           read -r id state <<< "$hosts"
           echo "id=$id" >> "$GITHUB_OUTPUT"
