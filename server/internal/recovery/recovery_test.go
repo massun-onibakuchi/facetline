@@ -3,9 +3,11 @@ package recovery_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,6 +43,19 @@ func (s *shelf) Get(_ context.Context, key string) ([]byte, error) {
 		return body, nil
 	}
 	return nil, objects.ErrNotFound
+}
+
+// shaky fails one request in a hundred, and answers it the next time.
+type shaky struct {
+	recovery.Store
+	asked atomic.Int64
+}
+
+func (s *shaky) Get(ctx context.Context, key string) ([]byte, error) {
+	if s.asked.Add(1)%100 == 1 {
+		return nil, errors.New("500 Internal Server Error")
+	}
+	return s.Store.Get(ctx, key)
 }
 
 // Calibration games are played and published; then a database that has never heard of them, with the
@@ -112,7 +127,7 @@ func TestImport(t *testing.T) {
 	if len(before.Stored) != len(ids) {
 		t.Fatalf("%d of %d games of one ladder stored", len(before.Stored), len(ids))
 	}
-	outcome, err := recovery.Import(ctx, second, public, private)
+	outcome, err := recovery.Import(ctx, second, &shaky{Store: public}, private)
 	if err != nil {
 		t.Fatal(err)
 	}
