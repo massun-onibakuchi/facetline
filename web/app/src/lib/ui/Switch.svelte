@@ -22,7 +22,8 @@
 
 <style>
 	.switch { display: flex; gap: 4px }
-	a, button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--space-control); min-width: 56px; padding: 0 14px; border-radius: var(--radius-md); font: var(--font-label); color: var(--color-secondary); white-space: nowrap; transition: background-color 120ms ease-out }
+	a, button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--control); min-width: 56px; padding: 0 14px; border-radius: var(--radius-md); font: var(--font-label); color: var(--color-secondary); white-space: nowrap; transition: background-color 120ms ease-out }
+	:global(.dense) a, :global(.dense) button { min-width: 44px; padding-inline: 12px }
 	a:hover, button:hover { color: var(--color-text); background: var(--color-hover) }
 	.fill [aria-current], .fill [aria-pressed="true"] { background: var(--color-action); color: var(--color-on-action) }
 	.fill { border: 1px solid var(--color-divider); border-radius: var(--radius-md); gap: 0 }

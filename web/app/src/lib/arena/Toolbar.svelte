@@ -2,6 +2,7 @@
 	import { onDestroy } from "svelte";
 	import { goto } from "$app/navigation";
 	import { words } from "#lib/text.ts";
+	import Search from "#lib/ui/Search.svelte";
 	import Switch from "#lib/ui/Switch.svelte";
 	import { type Filter, NAME_LIMIT, type Seats, type Status, address } from "./filter.ts";
 
@@ -10,11 +11,11 @@
 	const text = words(
 		{
 			title: "Arena", status: "Status", seats: "Players per table", all: "All", live: "Live", finished: "Finished",
-			search: "Search finished games by name",
+			search: "Search finished games by name", name: "Name in finished games",
 		},
 		{
 			title: "対局一覧", status: "状態", seats: "卓の人数", all: "すべて", live: "進行中", finished: "終局",
-			search: "終局した対局を名前で検索",
+			search: "終局した対局を名前で検索", name: "名前（終局した対局）",
 		},
 	);
 
@@ -49,7 +50,7 @@
 	}
 </script>
 
-<div class="bar">
+<div class="bar dense">
 	<h1>{text.now.title}</h1>
 	<span class="rule" aria-hidden="true"></span>
 	<Switch look="line" label={text.now.status} options={statuses.map((s) => ({ value: s.value, label: s.label }))} value={filter.status} href={statusHref} />
@@ -59,8 +60,7 @@
 		<form class="search" role="search" method="get" action="/arena" onsubmit={(e) => { e.preventDefault(); search(true); }}>
 			{#if filter.chosen !== "all"}<input type="hidden" name="status" value={filter.chosen} />{/if}
 			{#if filter.seats}<input type="hidden" name="seats" value={filter.seats} />{/if}
-			<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4.5 4.5" stroke-linecap="round" /></svg>
-			<input class="input" type="search" name="q" maxlength={NAME_LIMIT} autocomplete="off" enterkeyhint="search" placeholder={text.now.search} aria-label={text.now.search} bind:value={query} oninput={() => search(false)} />
+			<Search label={text.now.search} placeholder={text.now.name} name="q" maxlength={NAME_LIMIT} bind:value={query} oninput={() => search(false)} />
 		</form>
 	{/if}
 </div>
@@ -68,11 +68,8 @@
 <style>
 	.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; max-width: 1680px; margin: 0 auto; padding: 6px var(--gutter) }
 	h1 { font: var(--font-h2); letter-spacing: -.01em; margin-right: 4px }
-	.rule { align-self: stretch; margin: 10px 0; width: 1px; background: var(--color-divider) }
-	.search { position: relative; margin-left: auto; flex: 0 1 380px; min-width: 240px }
-	.search svg { position: absolute; left: 12px; top: 12px; color: var(--color-secondary); pointer-events: none }
-	.search .input { padding-left: 40px }
-	@media (max-width: 1199px) { .search { flex-basis: 300px } }
+	.rule { align-self: stretch; margin: 6px 0; width: 1px; background: var(--color-divider) }
+	.search { margin-left: auto; flex: 0 1 280px; min-width: 200px }
 	@media (max-width: 767px) {
 		.bar { justify-content: space-between; gap: 6px 4px }
 		.bar :global(.switch) { gap: 0 }

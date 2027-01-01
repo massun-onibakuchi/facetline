@@ -4,6 +4,7 @@
 	import { afterNavigate } from "$app/navigation";
 	import { words } from "#lib/text.ts";
 	import Emblem from "#lib/ui/Emblem.svelte";
+	import Search from "#lib/ui/Search.svelte";
 
 	/** A search box for opponents by bot or owner name; each suggestion is a link that adds it to the filters. */
 	let { ladder, exclude, href, owners = false, label }: {
@@ -15,8 +16,8 @@
 	} = $props();
 
 	const text = words(
-		{ placeholder: "Search opponent or owner", found: (n: number) => `${n} suggestions`, none: "No bot or owner of this name", bots: "Bots", owners: "Owners", failed: "Search is unavailable. Try again." },
-		{ placeholder: "対戦相手・オーナーを検索", found: (n: number) => `候補${n}件`, none: "この名前のbotやオーナーはいません", bots: "bot", owners: "オーナー", failed: "検索できません。もう一度お試しください。" },
+		{ opponent: "Opponent", either: "Opponent or owner", found: (n: number) => `${n} suggestions`, none: "No bot or owner of this name", bots: "Bots", owners: "Owners", failed: "Search is unavailable. Try again." },
+		{ opponent: "対戦相手", either: "対戦相手・オーナー", found: (n: number) => `候補${n}件`, none: "この名前のbotやオーナーはいません", bots: "bot", owners: "オーナー", failed: "検索できません。もう一度お試しください。" },
 	);
 
 	let query = $state("");
@@ -41,7 +42,7 @@
 </script>
 
 <div class="picker" data-sveltekit-reset="false">
-	<input class="input" type="search" bind:value={query} placeholder={text.now.placeholder} aria-label={label} autocomplete="off" maxlength="39" />
+	<Search {label} placeholder={owners ? text.now.either : text.now.opponent} bind:value={query} />
 	{#if asked.length >= 2 && (found || failed)}
 		<div class="results">
 			{#if failed}
@@ -67,7 +68,7 @@
 
 <style>
 	.picker { position: relative; min-width: 0 }
-	.results { position: absolute; z-index: 6; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow-y: auto; background: var(--color-raised); border: 1px solid var(--color-divider); border-radius: var(--radius-md); padding: 4px }
+	.results { position: absolute; z-index: 6; left: 0; width: max(100%, min(320px, 100vw - 2 * var(--gutter))); top: calc(100% + 4px); max-height: 320px; overflow-y: auto; background: var(--color-raised); border: 1px solid var(--color-divider); border-radius: var(--radius-md); padding: 4px }
 	.results p { padding: 12px }
 	li a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: var(--radius-sm) }
 	li a:hover { background: var(--color-hover) }

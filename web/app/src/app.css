@@ -3,6 +3,7 @@
 :root {
 	--sans: "Inter Variable", system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif;
 	--gutter: 24px;
+	--control: var(--space-control);
 	color-scheme: dark;
 	background: var(--color-background);
 	color: var(--color-text);
@@ -10,6 +11,8 @@
 	scrollbar-color: var(--color-divider) transparent;
 }
 @media (max-width: 767px) { :root { --gutter: 12px } }
+/* Filters and switches beside a list: lower controls, so that the list starts sooner. */
+.dense { --control: var(--space-control-compact) }
 
 *, *::before, *::after { box-sizing: border-box }
 body, h1, h2, h3, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0 }
@@ -42,7 +45,7 @@ h3 { font: var(--font-label) }
 .panel { background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: var(--space-lg) }
 
 .button {
-	display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--space-control); padding: 0 16px;
+	display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--control); padding: 0 16px;
 	border: 1px solid var(--color-outline); border-radius: var(--radius-md); font: var(--font-label); white-space: nowrap;
 	transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
@@ -55,9 +58,23 @@ h3 { font: var(--font-label) }
 .field { display: grid; gap: 6px }
 .field > span { font: var(--font-label) }
 .input {
-	min-height: var(--space-control); width: 100%; padding: 8px 12px; background: var(--color-surface); border: 1px solid var(--color-outline); border-radius: var(--radius-md);
+	min-height: var(--control); width: 100%; padding: 8px 12px; background: var(--color-surface); border: 1px solid var(--color-outline); border-radius: var(--radius-md);
 }
 .input::placeholder { color: var(--color-muted); opacity: 1 }
+select.input {
+	appearance: none; padding-block: 0; padding-right: 32px; text-overflow: ellipsis;
+	background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23C0C3CC' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 12px center;
+}
+select.input:disabled { opacity: .5 }
+/* As wide as the choice it shows, where the browser can. */
+select.input.fit { width: auto; max-width: 100%; field-sizing: content }
+.dense .field { gap: 2px }
+.dense .field > span { font: var(--font-caption); color: var(--color-muted) }
+.dense .input { padding-block: 0 }
+/* Under 16px, phones zoom the page when a field takes focus. */
+@media (pointer: fine) { .dense .input { font: var(--font-data) } }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control); font: var(--font-label); font-weight: 500; color: var(--color-secondary); cursor: pointer }
+.check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--color-action) }
 
 .table { width: 100%; border-collapse: collapse; font: var(--font-data) }
 .table th { font: var(--font-caption); color: var(--color-muted); text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--color-divider); white-space: nowrap }

@@ -73,6 +73,7 @@ spacing:
   xxl: 32px
   header: 56px
   control: 44px
+  control-compact: 36px
   row: 52px
 rounded:
   sm: 4px
@@ -169,7 +170,7 @@ Keep the top of every page compact so the first screen holds matches or results.
 | 768–1199px | Two equal columns | Rank and bot stay anchored while the table scrolls | Rail from 1024px, otherwise analysis below playback |
 | Below 768px | Two equal columns, one below 340px | Rank, bot and rating, with the rest in the expanded row | Compact seats around the table, then transport, chart and moves |
 
-Every function works at 360px by touch, mouse and keyboard. Targets are {spacing.control} high and reading order follows the visual order. Only designated tables and lists may scroll sideways.
+Every function works at 360px by touch, mouse and keyboard. Targets are {spacing.control} high, or {spacing.control-compact} in the filters and switches that lead a list or chart. Reading order follows the visual order. Only designated tables and lists may scroll sideways.
 
 ## Elevation & Depth
 
@@ -223,7 +224,8 @@ The wordmark leads to the landing page, followed by Arena, Standings, Replays an
 
 - A **filled** switch chooses scope: ladder, player count or period. An **underlined** switch chooses a view or status.
 - The URL holds ladder, period, tab, filters, sort and page. Returning from a detail page restores them with scroll and focus.
-- Different filters combine by intersection. Lists with many filters show each active one as a removable chip beside the result count and Reset. Changing a filter returns to the first page.
+- Different filters combine by intersection. Lists with many filters keep the most used in one row and the rest behind a sliders button at its end. Each active one appears as a removable chip, with Reset beside them. Changing a filter returns to the first page.
+- A magnifier marks every name search, and the placeholder says only what it finds. On phones the sliders button drops its word and keeps its accessible name.
 
 ### Data tables
 
@@ -281,14 +283,14 @@ Start with the title, ladder switch and period switch, defaulting to 2P and 30 d
 
 ### Bot profile
 
-Every tab shares the same frame: identity, metric strip, then **Overview / Activity / Statistics / Game history**. Identity shows the avatar, name, owner, ladder, name history and any active sanction. Metrics show rank among all ranked bots, official rating with its range mark, quick rating with uncertainty, career games and dropout. They ignore tab filters. An unranked bot shows its status and the reason in place of a rank.
+Every tab shares the same frame: identity, metric strip, then **Overview / Activity / Statistics / Game history**. Identity shows the avatar, name, owner, ladder, name history and any active sanction. Metrics show rank among all ranked bots, official rating with its range mark, quick rating with uncertainty, career games and dropout. They ignore tab filters. An unranked bot shows its status and the reason in place of a rank. On phones rank and both ratings share one row, career games and dropout the next, and their explanatory notes give way so that the tab's own content starts on the first screen.
 
 The rank links to the bot's row in Standings. Every aggregate opens Game history with the matching filters.
 
 - **Overview.** Rating history takes two thirds of the width, with the placement ring and first-place share by seat beside it. The official line is {colors.primary} with a muted interval band, and the quick line is {colors.series.two}. Below are recent games, then disclosures for bot details and past sanctions.
 - **Activity.** Columns count games per day, or per week over long periods. Outline partial buckets and mark unrecorded time apart from zero. Selecting a column lists its games. Totals show active days, games and last finish.
 - **Statistics.** Filter by period, seat, opponent type or one opponent. Results pair a seat table with the placement ring, then dropout causes and head-to-head records: wins, draws and losses in 2P, share ahead and tied in 3P/4P. Playing style uses aligned bars for actions, purchase tiers and reserve conversion, with its own coverage in games and turns.
-- **Game history.** Newest first, with opponent search and filters for period, seat, place and end reason in view and the rest behind a disclosure. Rows show every opponent, seat, place, prestige, cards, signed quick-rating change and Replay. Mark shared places and scores that include stand-in play.
+- **Game history.** Newest first, with the count, sort order, opponent search and period in view and the other filters behind the sliders button. Rows show every opponent, seat, place, prestige, cards, signed quick-rating change and Replay. On phones the game number alone opens the replay. Mark shared places and scores that include stand-in play.
 
 ### Match viewer
 

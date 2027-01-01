@@ -90,7 +90,7 @@
 	<header class="identity">
 		<a class="back" href={back ?? `/standings/${bot.ladder}`}>
 			<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M15 9H3M8 4L3 9l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-			{text.now.back}
+			<span class="label">{text.now.back}</span>
 		</a>
 		<Emblem bot={bot} size={44} />
 		<h1 class="name clip">{bot.name}</h1>
@@ -119,7 +119,7 @@
 			<dd>
 				{#if standing === "ranked" && official}
 					<a class="big" href={rankHref}>#{official.rank}</a> <span class="of">{text.now.of} {integer(lang, p.ranked)} · {ladder}</span>
-					<span class="note">{text.now.rankRange(official.rank_low ?? 0, official.rank_high ?? 0)} · {text.now.asOf} <When at={official.as_of} /></span>
+					<span class="note">{text.now.rankRange(official.rank_low ?? 0, official.rank_high ?? 0)}{" "}<span class="detail">· {text.now.asOf} <When at={official.as_of} /></span></span>
 				{:else if standing === "house"}
 					<span class="big word">{text.now.house}</span> <span class="note">{text.now.houseWhy}</span>
 				{:else}
@@ -151,11 +151,11 @@
 		</div>
 		<div class="metric">
 			<dt>{text.now.career}</dt>
-			<dd><span class="big num">{integer(lang, p.career.games)}</span> <span class="note">{text.now.lifetime}</span></dd>
+			<dd><span class="big num">{integer(lang, p.career.games)}</span> <span class="note detail">{text.now.lifetime}</span></dd>
 		</div>
 		<div class="metric">
 			<dt>{text.now.dropout}</dt>
-			<dd><span class="big num">{percent(lang, p.career.eliminations, p.career.games)}</span> <span class="note">{text.now.of2(p.career.eliminations, p.career.games)}</span></dd>
+			<dd><span class="big num">{percent(lang, p.career.eliminations, p.career.games)}</span> <span class="note detail">{text.now.of2(p.career.eliminations, p.career.games)}</span></dd>
 		</div>
 	</dl>
 
@@ -197,13 +197,30 @@
 		.metric { border-bottom: 1px solid var(--color-divider) }
 	}
 	@media (max-width: 767px) {
-		.metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-		.metric:nth-child(odd) { border-left: 0; padding-left: 0 }
-		.metric:nth-child(even) { padding-left: 12px }
-		.metric:nth-child(3) { border-left: 0; padding-left: 0 }
-		.name { font-size: 24px }
-		.big { font-size: 26px }
+		.page { padding-top: 4px }
+		.identity { gap: 4px 8px; padding-bottom: 4px }
+		.back { padding-right: 4px }
+		.back .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+		.identity > :global(:nth-child(2)) { width: 32px; height: 32px }
+		.name { font-size: 22px }
 		.names { margin-left: 0 }
 		.names ul { left: 0; right: auto }
+		/* Three ratings side by side, then the two career figures on one line each. */
+		.metrics { grid-template-columns: repeat(24, minmax(0, 1fr)) }
+		.metric, .metric:nth-child(4) { grid-column: span 8; padding: 8px 0 8px 10px; border-left: 1px solid var(--color-divider) }
+		.metric:nth-child(3n + 1) { padding-left: 0; border-left: 0 }
+		.metric:nth-child(1) { grid-column: span 7 }
+		.metric:nth-child(2) { grid-column: span 9 }
+		.metric:nth-child(n + 4) { grid-column: span 12; display: flex; align-items: center; justify-content: space-between; padding-block: 4px; border-bottom: 0 }
+		.metric:nth-child(4) { padding-right: 10px }
+		dt { font: var(--font-caption); height: 24px; min-height: 0; gap: 0; white-space: nowrap }
+		dd { gap: 0 6px }
+		.big { font-size: 24px }
+		.big.word { font-size: 17px }
+		.metric:nth-child(n + 4) .big { font-size: 18px }
+		.of, .pm, .interval { font: var(--font-caption) }
+		.interval { min-width: 0; flex-basis: 100% }
+		.detail { display: none }
+		.tabs { margin-bottom: 12px }
 	}
 </style>
