@@ -46,6 +46,7 @@
 	const current = $derived(slices.find((s) => s.place === active));
 </script>
 
+<div class="room">
 <div class="donut">
 	<svg width={D} height={D} viewBox="0 0 {D} {D}" role="img" aria-label={label}>
 		{#if occupied.length === 1}
@@ -99,8 +100,10 @@
 	</table>
 	{#if fractional}<p class="caption note">{text.now.tied(shared)}</p>{/if}
 </div>
+</div>
 
 <style>
+	.room { container-type: inline-size }
 	.donut { position: relative; display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px 24px; align-items: center }
 	svg { grid-column: 1; grid-row: 1 }
 	svg a { cursor: pointer }
@@ -118,9 +121,8 @@
 	.legend a { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; min-width: 44px }
 	.legend i { width: 12px; height: 12px; border-radius: 3px; flex: none }
 	.note { grid-column: 1 / -1 }
-	@media (max-width: 767px) {
+	@container (max-width: 499px) {
 		.donut { grid-template-columns: minmax(0, 1fr); justify-items: center }
-		svg, .centre { grid-column: 1; grid-row: 1 }
 		.legend { grid-column: 1; grid-row: 2; max-width: 420px }
 	}
 </style>
