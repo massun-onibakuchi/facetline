@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -55,7 +56,9 @@ func newGitHub() *gitHub {
 	g := &gitHub{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /login/oauth/authorize", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, r.FormValue("redirect_uri")+"?code=c&state="+r.FormValue("state"), http.StatusFound)
+		http.Redirect(w, r, r.FormValue("redirect_uri")+"?"+url.Values{
+			"code": {"c"}, "state": {r.FormValue("state")}, "iss": {"http://" + r.Host + "/login/oauth"},
+		}.Encode(), http.StatusFound)
 	})
 	mux.HandleFunc("POST /login/oauth/access_token", func(w http.ResponseWriter, r *http.Request) {
 		if r.FormValue("code") != "c" || r.FormValue("code_verifier") == "" {
@@ -179,7 +182,7 @@ func (town *town) signIn(id int64, login string) *person {
 	town.github.id, town.github.login, town.github.created = id, login, time.Now().AddDate(-1, 0, 0)
 	town.github.mu.Unlock()
 	browser := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	get := func(url string, cookies []*http.Cookie) *http.Response {
+	get := func(url string, cookies []*http.Cookie, want int) *http.Response {
 		r, _ := http.NewRequest(http.MethodGet, url, nil)
 		for _, c := range cookies {
 			r.AddCookie(c)
@@ -189,14 +192,16 @@ func (town *town) signIn(id int64, login string) *person {
 			town.t.Fatal(err)
 		}
 		answer.Body.Close()
-		if answer.StatusCode != http.StatusFound {
+		if answer.StatusCode != want {
 			town.t.Fatalf("%s answered %s", url, answer.Status)
 		}
 		return answer
 	}
-	first := get(town.origin+"/v1/auth/github?return_to=/me", nil)
-	second := get(first.Header.Get("Location"), nil)
-	third := get(second.Header.Get("Location"), first.Cookies())
+	first := get(town.origin+"/v1/auth/github?return_to=/me", nil, http.StatusFound)
+	second := get(first.Header.Get("Location"), nil, http.StatusFound)
+	back := second.Header.Get("Location")
+	get(strings.Replace(back, url.QueryEscape(town.github.URL), url.QueryEscape("https://elsewhere.test"), 1), first.Cookies(), http.StatusBadRequest)
+	third := get(back, first.Cookies(), http.StatusFound)
 	if to := third.Header.Get("Location"); to != "/me" {
 		town.t.Errorf("signing in leads to %q", to)
 	}
