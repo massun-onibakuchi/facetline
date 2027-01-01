@@ -44,5 +44,5 @@ bot would make in it now.
 `request.observation` が局面、`request.legal` がすべての合法手、`request.time_left()` が残り秒数です。`report` で思考の内容を
 添えると、終局後に公開されます。多数の対局をまとめて判断するなら `facetline.BatchBot` が NumPy の配列で受け取ります。
 
-終わった対局はすべて公開されます。`facetline replay -seat 0 game.json | FACETLINE_LINES=1 python anything.py` は、その対局で
+終局したランク戦は公開され、練習対局は非公開です。`facetline replay -seat 0 game.json | FACETLINE_LINES=1 python anything.py` は、その対局で
 いまの bot が選ぶ手を表示します。
