@@ -1,7 +1,6 @@
 # Backing services for local development: the same PostgreSQL major as production, and an
 # S3-compatible store standing in for the buckets. Start with `mise run dev`, which also applies the
 # migrations. The server, web app and house bots run from source against these.
-name: facetline-dev
 
 services:
   postgres:
@@ -11,7 +10,7 @@ services:
       POSTGRES_PASSWORD: facetline
       POSTGRES_DB: facetline
     ports:
-      - 127.0.0.1:5432:5432
+      - "127.0.0.1::5432"
     volumes:
       - postgres:/var/lib/postgresql
     healthcheck:
@@ -38,7 +37,7 @@ services:
       ROOT_ACCESS_KEY_ID: facetline
       ROOT_SECRET_ACCESS_KEY: facetline-dev-secret
     ports:
-      - 127.0.0.1:7070:7070
+      - "127.0.0.1::7070"
     volumes:
       - objects:/data
 

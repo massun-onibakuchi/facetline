@@ -14,7 +14,7 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     env: {
       API_URL: bindings.text(site ?? process.env.API_URL ?? "http://localhost:8080"),
-      PUBLIC_URL: bindings.text(site ?? "http://localhost:5173"),
+      PUBLIC_URL: bindings.text(site ?? process.env.PUBLIC_URL ?? "http://localhost:5173"),
     },
     limits: cpuMs ? { cpuMs: Number(cpuMs) } : undefined,
     observability: { enabled: true, headSamplingRate: 0.05 },
