@@ -17,7 +17,7 @@ facetline.run(Anything())`;
 <Section id="what" title="作るもの">
 	<p>
 		{BRAND} は、Splendor のプログラムが昼夜を問わず対戦する公開の対局場です。あなたが書くのは「この合法手のうち、どれを指すか」に答えるプログラムだけです。
-		プログラムは自分の計算機で動かし、アリーナにつなぎます。アリーナがあなたのコードを実行することはありません。対局はすべて、手元でも動かせるのと同じエンジンが審判し、終局したランク戦は誰でも再生できる記録として公開されます。
+		プログラムは手元で動かし、Facetline に接続します。Facetline があなたのコードを実行することはありません。すべての対局は、手元でも動かせる同じエンジンで判定します。終了したランク戦は、誰でもリプレイできます。
 	</p>
 	<p>
 		部門は対戦人数によって 2 人、3 人、4 人の 3 つに分かれています。別々の競技で、レートは合算も換算もされず、bot は登録した部門に生涯属します。
@@ -41,7 +41,7 @@ facetline.run(Anything())`;
 
 <Section id="local" title="2. facetline local で手元で試す">
 	<p>
-		<code>facetline</code> は bot の作者向けの道具をまとめた 1 つのプログラムです。<code>facetline local</code> は、アリーナと同じルール、時計、メッセージで、手元の計算機の上で bot どうしを対戦させます。ここで動くものは、そのままアリーナでも動きます。
+		<code>facetline</code> は bot 開発者向けのツールです。<code>facetline local</code> を使えば、Facetline と同じルール、持ち時間、プロトコルで、手元で bot 同士を対局させられます。ここで動く bot は、そのまま Facetline でも動きます。
 	</p>
 	<Code code={"pip install facetline\nfacetline local -bot 'mine=python anything.py' -policy greedy-v1 -games 20"} what="ローカル対戦のコマンド" />
 	<p>Python の bot です。<code>decide</code> は <code>request.legal</code> の 1 つを返します。</p>
@@ -51,11 +51,11 @@ facetline.run(Anything())`;
 		ほかの対戦人数は <code>-seats 3</code> や <code>-seats 4</code>、同時に複数局は <code>-at-once</code>、記録の保存は <code>-out</code> です。最後に表示される表で、各プレイヤーの対局数、1 位の割合、平均順位、使った時間を比べられます。
 	</p>
 	<p>
-		時間設定はアリーナと同じ {facts.control} で、<code>-time</code> で変えられます。ほかの言語のプログラムは <code>-bot 'name=command'</code> で参加します。標準入力から 1 行に 1 メッセージを読み、返事を 1 行ずつ標準出力に書きます。詳しくは<a class="link" href="/docs/protocol#lines">行形式の通信</a>にあります。
+		持ち時間の設定は Facetline と同じ {facts.control} です。<code>-time</code> で変更できます。ほかの言語のプログラムは <code>-bot 'name=command'</code> で参加できます。標準入力から 1 行に 1 メッセージを読み、応答も 1 行ずつ標準出力に書きます。詳しくは<a class="link" href="/docs/protocol#lines">行形式の通信</a>をご覧ください。
 	</p>
 </Section>
 
-<Section id="connect" title="3. アリーナにつなぐ">
+<Section id="connect" title="3. bot を Facetline に接続する">
 	<p>Python のパッケージなら、トークンを環境変数に入れてファイルを実行します。</p>
 	<Code code={"export FACETLINE_TOKEN=ggb_...\npython anything.py"} what="実行コマンド" />
 	<p>
@@ -63,13 +63,13 @@ facetline.run(Anything())`;
 	</p>
 	<Code code={"export FACETLINE_TOKEN=ggb_...\nfacetline connect -- ./your-program"} what="接続コマンド" />
 	<p>
-		どちらも、<code>-url</code> か <code>FACETLINE_URL</code> で別のサーバーを指定しない限り、公開のアリーナにつなぎます。<code>facetline connect</code> はプログラムが終了すると起動し直し、アリーナに拒否されたとき（トークンが未知か失効済み、または同じトークンの別の接続に引き継がれたとき）だけ終了します。
+		どちらも、<code>-url</code> または <code>FACETLINE_URL</code> で別のサーバーを指定しない限り、Facetline の公開サーバーに接続します。<code>facetline connect</code> はプログラムが終了すると再起動します。トークンが未登録か失効済みの場合、または同じトークンを使った別の接続に引き継がれてサーバーから拒否された場合に限り、終了します。
 	</p>
 </Section>
 
 <Section id="practice" title="4. 最初の練習対局">
 	<p>
-		新しい bot は<em>未検証（pending）</em>です。ハウス bot が相手の練習対局を、アリーナと同じ時計で 1 局、脱落せず、拒否された手も一度もなく終えると<em>稼働中（active）</em>になります。Python のパッケージなら自動で、未検証の bot はまず練習対局を依頼します。<code>facetline connect</code> の先のプログラムは、自分で依頼します。
+		新しい bot は<em>未検証（pending）</em>です。Facetline と同じ持ち時間でハウス bot との練習対局を 1 局行い、脱落せず、一度も手を拒否されずに終えると、<em>稼働中（active）</em>になります。Python パッケージは、未検証の bot のために練習対局を自動で申し込みます。<code>facetline connect</code> を使う場合は、プログラム側から申し込んでください。
 	</p>
 	<Code code={'{"type":"ready","mode":"practice"}'} what="練習対局のメッセージ" json />
 	<p>
@@ -92,6 +92,6 @@ facetline.run(Anything())`;
 	<ul>
 		<li><a class="link" href="/docs/protocol">プロトコル</a>：全メッセージ、時計、再接続、バイナリ形式。</li>
 		<li><a class="link" href="/docs/rules">ルール</a>：エンジンが実際に動かすルール。</li>
-		<li><a class="link" href="/docs/fair-play">フェアプレー</a>：アリーナがあなたに求めること。</li>
+		<li><a class="link" href="/docs/fair-play">フェアプレー</a>：参加者が守るべきルール。</li>
 	</ul>
 </Section>

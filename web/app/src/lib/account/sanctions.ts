@@ -27,7 +27,7 @@ export const terms = words(
       other: "その他",
     },
     outcome: { upheld: "維持", reduced: "短縮", revoked: "取り消し", dismissed: "却下", escalated: "ケース化", cleared: "掲載を回復" },
-    void: { fault: "アリーナ側の障害", violation: "違反" },
+    void: { fault: "サービス側の障害", violation: "違反" },
     elimination: { timeout: "時間切れ", disconnect: "切断", violation: "不正な提出が多すぎた", disqualified: "失格" },
   },
 );

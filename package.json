@@ -5,7 +5,8 @@
   "type": "module",
   "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "check:design": "node tools/check_design.mjs"
+    "check:design": "node tools/check_design.mjs",
+    "lint:translation": "node .agents/hooks/translation.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",

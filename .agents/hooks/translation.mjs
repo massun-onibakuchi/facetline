@@ -19,6 +19,7 @@ function snapshot(cwd) {
     { cwd, maxBuffer: 16 * 1024 * 1024 }).toString().split("\0").filter(Boolean);
   const files = {};
   for (const path of [...new Set(paths)].sort()) {
+    if (rules.scope.excluded_roots.some(prefix => path.startsWith(prefix))) continue;
     if (!/\.(?:svelte|[cm]?[jt]sx?|md|json|ya?ml|html)$/i.test(path) ||
         /(?:^|\/)(?:__tests__|__fixtures__|tests?)\//i.test(path) || /\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(path)) continue;
     const file = join(cwd, path);
@@ -54,25 +55,34 @@ export function translationGate(cwd = root) {
     name: "translation",
     snapshot,
     guidance: "Translation review could not read its rules or inspect the worktree. Check TRANSLATION.json and retry.",
-    review(before, after) {
-      const oldFiles = before === null ? {} : JSON.parse(before).files;
-      const { files: newFiles, terms } = JSON.parse(after);
-      const findings = [];
-      for (const [path, matches] of Object.entries(newFiles)) {
-        for (const [term, lines] of Object.entries(matches)) {
-          const previous = oldFiles[path]?.[term]?.length ?? 0;
-          if (lines.length > previous) {
-            const rule = terms.find(({ match }) => match === term);
-            findings.push({ path, term, lines, ...(rule ? { suggestions: rule.suggestions, note: rule.note } : {}) });
-          }
-        }
-      }
-      if (!findings.length) return;
-      return "Possible Japanese translation issues detected: " + JSON.stringify(findings) + ". " +
-        "Read TRANSLATION.json and review the flagged occurrences in context, including their source-language " +
-        "counterparts. Only user-facing text is in scope; ignore comments, internal strings and other non-user-facing " +
-        "text. Patterns are candidates, not automatic errors. Fix issues introduced by this turn, " +
-        "preserve unrelated edits, and verify any fixes. Report unresolved issues before finishing.";
-    },
+    review,
   });
+}
+
+function review(before, after) {
+  const oldFiles = before === null ? {} : JSON.parse(before).files;
+  const { files: newFiles, terms } = JSON.parse(after);
+  const findings = [];
+  for (const [path, matches] of Object.entries(newFiles)) {
+    for (const [term, lines] of Object.entries(matches)) {
+      const previous = oldFiles[path]?.[term]?.length ?? 0;
+      if (lines.length > previous) {
+        const rule = terms.find(({ match }) => match === term);
+        findings.push({ path, term, lines, ...(rule ? { suggestions: rule.suggestions, note: rule.note } : {}) });
+      }
+    }
+  }
+  if (!findings.length) return;
+  return "Possible Japanese translation issues detected: " + JSON.stringify(findings) + ". " +
+    "Read TRANSLATION.json and review the flagged occurrences in context, including their source-language " +
+    "counterparts. Only user-facing text is in scope; ignore comments, internal strings and other non-user-facing " +
+    "text. Patterns are candidates, not automatic errors. Preserve unrelated edits and verify any fixes.";
+}
+
+if (import.meta.main) {
+  const report = review(null, snapshot(process.cwd()));
+  if (report) {
+    console.error(report);
+    process.exitCode = 1;
+  }
 }

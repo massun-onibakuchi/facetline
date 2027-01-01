@@ -2,19 +2,42 @@
   "version": 1,
   "locale": "ja",
   "scope": {
-    "description": "User-facing interface and published documentation, including legal terms. Internal code, comments, tests and developer documentation are not subject to these guidelines.",
-    "source_roots": ["web/app/src/", "web/packages/table/src/", "web/packages/viewer/src/"]
+    "description": "User-facing interface and published documentation, including legal terms and SDK guides. Staff-only screens, internal code, comments, tests and internal documentation are not subject to these guidelines.",
+    "source_roots": ["web/app/src/", "web/packages/table/src/", "web/packages/viewer/src/", "sdk/python/README.md"],
+    "excluded_roots": ["web/app/src/routes/admin/"]
   },
   "principles": [
     "Review translations in context against the source language and surrounding UI. Preserve meaning and product terminology; prefer natural Japanese over literal translation.",
-    "Do not translate proper names or established English labels merely for consistency with Japanese prose.",
+    "Choose English, katakana or Japanese by audience and context. Keep proper names and established terms such as Splendor, Facetline, bot, API and WebSocket.",
     "Preserve identifiers, API paths, protocol values and other technical names exactly.",
     "Keep equivalent English and Japanese copy aligned in meaning without forcing word-for-word translations.",
+    "Distinguish short labels from explanatory prose. Leave off terminal periods and Japanese full stops in short headings and taglines, not in ordinary sentences.",
     "Inspect user-facing labels, accessible names, metadata, messages and published documentation affected by the change. Ignore comments, internal strings and other text not shown to users.",
     "Treat pattern matches as review candidates, not automatic errors. Examples, quotations and technical contexts may be valid. Do not change unrelated work.",
     "Pattern matching cannot find every awkward translation; apply this guidance during ordinary translation work as well."
   ],
   "terms": [
+    {
+      "match": "公開の視点",
+      "suggestions": [{ "text": "観戦者視点", "when": "the replay view that shows only information available to spectators" }],
+      "note": "Distinguish this from each seat's view and the view that also shows face-down reserved cards. Changing view does not publish anything."
+    },
+    {
+      "match": "アリーナ",
+      "suggestions": [
+        { "text": "対局一覧", "when": "the page, navigation or link for live and recently finished games" },
+        { "text": "Facetline", "when": "the service by name" },
+        { "text": "サーバー", "when": "the bot's connection endpoint or protocol peer" },
+        { "text": "サービス側の障害", "when": "a service-side fault" },
+        { "text": "運営側で対局を終了", "when": "the server ended a particular game, not the service itself" }
+      ],
+      "note": "Translate what 'arena' refers to in context; do not replace it mechanically."
+    },
+    {
+      "match": "終わった対局はすべて公開",
+      "suggestions": [{ "text": "終了したランク戦は公開されます。練習対局は非公開です。", "when": "explaining match visibility" }],
+      "note": "Check both the source language and the terms: finished ranked games are public, practice games are private."
+    },
     {
       "match": "宝石の煌き",
       "suggestions": [{ "text": "Splendor", "when": "the name of the game" }],
