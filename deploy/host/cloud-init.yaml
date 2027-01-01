@@ -7,8 +7,24 @@
 # A host that takes over follows ARCHITECTURE.md, section 5.6 ホスト喪失.
 package_update: true
 package_upgrade: true
-packages: [docker.io, docker-compose-v2, unattended-upgrades]
+packages: [docker.io, docker-compose-v2, nftables, unattended-upgrades]
 write_files:
+  # Block forwarded traffic before Docker accepts it. Host agents (SSM) still use IMDS.
+  - path: /etc/facetline-metadata.nft
+    content: |
+      table inet facetline
+      flush table inet facetline
+      table inet facetline {
+        chain forward {
+          type filter hook forward priority -10; policy accept;
+          ip daddr 169.254.169.254 drop
+          ip6 daddr fd00:ec2::254 drop
+        }
+      }
+  - path: /etc/systemd/system/docker.service.d/metadata.conf
+    content: |
+      [Service]
+      ExecStartPre=/usr/sbin/nft -f /etc/facetline-metadata.nft
   - path: /etc/systemd/journald.conf.d/facetline.conf
     content: |
       [Journal]
@@ -40,5 +56,7 @@ write_files:
       [Install]
       WantedBy=timers.target
 runcmd:
+  - systemctl daemon-reload
+  - systemctl restart docker
   - systemctl restart systemd-journald
   - systemctl enable --now docker facetline-backup@full.timer facetline-backup@diff.timer

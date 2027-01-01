@@ -2,6 +2,13 @@
 # directly, so no proxy sits between a bot and its clock.
 {
 	email {$ACME_EMAIL}
+	servers {
+		max_header_size 32KB
+		timeouts {
+			read_header 5s
+			idle 2m
+		}
+	}
 }
 
 play.{$FACETLINE_DOMAIN} {

@@ -12,6 +12,9 @@ export default defineConfig({
   worker: {
     name: staging ? "facetline-staging" : "facetline",
     compatibilityDate: "2026-12-01",
+    // Only the zone route is covered by our Access and rate-limit policies.
+    workersDev: false,
+    previewUrls: false,
     env: {
       API_URL: bindings.text(site ?? process.env.API_URL ?? "http://localhost:8080"),
       PUBLIC_URL: bindings.text(site ?? process.env.PUBLIC_URL ?? "http://localhost:5173"),

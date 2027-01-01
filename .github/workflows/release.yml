@@ -14,7 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" sdk/python/pyproject.toml || { echo "sdk/python/pyproject.toml has another version."; exit 1; }
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          grep -Fqx "version = \"${GITHUB_REF_NAME#v}\"" sdk/python/pyproject.toml || { echo "sdk/python/pyproject.toml has another version."; exit 1; }
 
   sdk:
     needs: ready
@@ -59,10 +60,10 @@ jobs:
       - run: |
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
             name=facetline-${target%/*}-${target#*/}; suffix=; [ "${target%/*}" = windows ] && suffix=.exe
-            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -ldflags "-s -w -X main.version=${{ github.ref_name }}" -o "dist/$name$suffix" ./server/cmd/facetline
+            CGO_ENABLED=0 GOOS=${target%/*} GOARCH=${target#*/} go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o "dist/$name$suffix" ./server/cmd/facetline
           done
           (cd dist && sha256sum -- * > SHA256SUMS)
-      - run: gh release create "${{ github.ref_name }}" dist/* --generate-notes
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
         env: {GH_TOKEN: "${{ github.token }}"}
 
   python:
@@ -83,18 +84,22 @@ jobs:
     needs: [ready, sdk]
     runs-on: ubuntu-24.04
     environment: production
+    env:
+      FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
+      WORKER_CPU_MS: ${{ vars.WORKER_CPU_MS }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+      - name: Check paid production Worker target and CPU budget
+        run: |
+          test "$FACETLINE_DOMAIN" = facetline.dev
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test "$WORKER_CPU_MS" = 50
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @facetline/app build
         env:
-          FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
-          WORKER_CPU_MS: ${{ vars.WORKER_CPU_MS }}
           DATA_URL: https://data.${{ vars.FACETLINE_DOMAIN }}
       - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --tag "$GITHUB_REF_NAME"
         env:
-          FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
-          WORKER_CPU_MS: ${{ vars.WORKER_CPU_MS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

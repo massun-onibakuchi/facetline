@@ -77,13 +77,12 @@ func (a *Arena) admit(e Entrance, w http.ResponseWriter, r *http.Request) {
 	if !e.House {
 		// Every connection is logged, so a bot that reconnects in a loop would fill the database.
 		name := strconv.FormatInt(p.id, 10)
-		if a.connects.tooMany(name, now) {
+		if !a.connects.note(name, now) {
 			a.metrics.refused.WithLabelValues("reconnects").Inc()
 			w.Header().Set("Retry-After", "60")
 			http.Error(w, "this bot connects too often", http.StatusTooManyRequests)
 			return
 		}
-		a.connects.note(name, now)
 	}
 	if reason := a.reserve(ip, e.House); reason != "" {
 		w.Header().Set("Retry-After", "30")
@@ -329,11 +328,15 @@ func (k *perMinute) tooMany(who string, now time.Time) bool {
 	return k.recent(who, now) >= k.most
 }
 
-func (k *perMinute) note(who string, now time.Time) {
+// note checks and consumes a slot together, including for simultaneous reconnects.
+func (k *perMinute) note(who string, now time.Time) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.recent(who, now)
+	if k.recent(who, now) >= k.most {
+		return false
+	}
 	k.tries[who] = append(k.tries[who], now)
+	return true
 }
 
 func (k *perMinute) forget(now time.Time) {

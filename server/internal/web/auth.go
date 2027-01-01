@@ -255,6 +255,10 @@ func (s *Server) finishSignIn(w http.ResponseWriter, r *http.Request) error {
 		http.Redirect(w, r, v.ReturnTo, http.StatusFound) // they changed their mind
 		return nil
 	}
+	// Clearing a browser cookie does not prevent replay of a signed state until it expires.
+	if left, reset := s.signIns.take("callback:"+s.caller(r), 30, time.Now()); left < 0 {
+		return refusal(reset)
+	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	user, err := s.GitHub.user(ctx, code, v.Verifier, s.PublicURL+"/v1/auth/github/callback")
