@@ -52,6 +52,7 @@
 	}
 	onMount(() => {
 		settle();
+		if (filtered) void feed.refresh(); // the stream knows the newest tables, not those of a filter
 		return watchArena({ sync: feed.sync, tile: feed.tile, activity: feed.counts, link: (state) => (feed.link = state) });
 	});
 

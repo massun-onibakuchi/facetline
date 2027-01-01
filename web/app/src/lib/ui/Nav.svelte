@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { refreshAll } from "$app/navigation";
-	import { page } from "$app/state";
+	import { onMount } from "svelte";
+	import { preloadCode, preloadData, refreshAll } from "$app/navigation";
+	import { navigating, page } from "$app/state";
 	import { account, signIn } from "#lib/account.svelte.ts";
 	import { BRAND, MARK } from "#lib/brand.ts";
 	import { words } from "#lib/text.ts";
@@ -18,6 +19,27 @@
 	const links = $derived([["arena", "/arena"], ["standings", "/standings/2p"], ["replays", "/replays"], ["docs", "/docs"]] as const);
 	const home = $derived(path === "/");
 	const staff = $derived(account.me?.role === "staff" || account.me?.role === "admin");
+
+	/**
+	 * Reads the sections ahead, and the code of the pages their lists lead to, so that a tap opens them at once. It
+	 * waits for the page the reader came for and asks for one page at a time: a slow line has room for no more.
+	 */
+	onMount(() => {
+		const line = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+		if (line?.saveData || line?.effectiveType?.endsWith("2g")) return;
+		let gone = false;
+		const ahead = async (): Promise<void> => {
+			for (const [name, href] of links) {
+				while (navigating.to) await new Promise((done) => setTimeout(done, 50));
+				if (gone) return;
+				if (name !== section) await preloadData(href).catch(() => {});
+			}
+			for (const route of ["/games/[id]", "/bots/[id]"] as const) if (!gone) await preloadCode(route).catch(() => {});
+		};
+		if (document.readyState === "complete") void ahead();
+		else addEventListener("load", ahead, { once: true });
+		return () => { gone = true; removeEventListener("load", ahead); };
+	});
 
 	function speak(lang: string) {
 		document.cookie = `lang=${lang}; path=/; max-age=31536000; samesite=lax`;

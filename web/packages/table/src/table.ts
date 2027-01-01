@@ -1,6 +1,6 @@
 import { createArt } from "./art/shop.ts";
 import { DomBoard } from "./dom/board.ts";
-import { GlView } from "./gl/view.ts";
+import type { GlView } from "./gl/view.ts";
 import { readPalette } from "./palette.ts";
 import { Scope } from "./scope.ts";
 import { type Target, inspected } from "./target.ts";
@@ -38,13 +38,17 @@ export function createTable(host: HTMLElement, options: TableOptions): Table {
   dom.setVisual(true);
   options.onRenderer?.(renderer);
 
-  // Let the interactive board paint before allocating the context and compiling shaders.
+  // The interactive board needs no Three.js: it paints before the 3D one is even fetched.
   let attempted = false;
-  const upgrade = (): void => {
+  let gone = false;
+  scope.defer(() => { gone = true; });
+  const upgrade = async (): Promise<void> => {
     if (attempted) return;
     attempted = true;
     const graphics = scope.add(new Scope());
     try {
+      const { GlView } = await import("./gl/view.ts");
+      if (gone) return;
       gl = new GlView(dom.root, options.catalog, art, palette, graphics, {
         lost: () => { use("dom"); art.start(); },
         restored: () => { if (view) gl!.show(view); },
@@ -53,13 +57,13 @@ export function createTable(host: HTMLElement, options: TableOptions): Table {
       }, reduced);
     } catch {
       graphics.dispose();
-      art.start();
+      if (!gone) art.start();
       return;
     }
     if (view) gl.show(view);
   };
   const frame = requestAnimationFrame(() => {
-    const timer = window.setTimeout(upgrade, 0);
+    const timer = window.setTimeout(() => void upgrade(), 0);
     scope.defer(() => clearTimeout(timer));
   });
   scope.defer(() => cancelAnimationFrame(frame));
@@ -67,8 +71,6 @@ export function createTable(host: HTMLElement, options: TableOptions): Table {
   return {
     show(v) { view = v; dom.update(v); gl?.show(v); },
     play(step, v, speed) {
-      // An immediate autoplay must animate from the previous position, not skip it.
-      upgrade();
       view = v; dom.update(v);
       return gl ? gl.play(step, v, speed) : Promise.resolve();
     },

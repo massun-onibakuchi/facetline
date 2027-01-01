@@ -160,7 +160,7 @@ export class Session {
 
   /** Keep the live cursor on adoption unless the reader came for a specific replay position. */
   async #open(detail: GameDetail, query: Query): Promise<void> {
-    void this.#readLadders();
+    void this.#loadCatalog(detail); // most likely the one the replay will name
     const replay = await this.#fetchReplay(detail);
     if (this.#aborter.signal.aborted) return;
     const catalog = this.#loadCatalog(detail, replay);

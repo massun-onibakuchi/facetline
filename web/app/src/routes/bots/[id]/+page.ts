@@ -1,9 +1,12 @@
 import { read } from "@facetline/client";
 import { orFail } from "#lib/load.ts";
+import { remembered } from "#lib/memory.ts";
 import { periodOf, periodStart } from "#lib/rating/types.ts";
 import type { PageLoad } from "./$types";
 
-export const load: PageLoad = async ({ fetch, params, url }) => {
+export const load: PageLoad = async (event) => {
+  const { params, url } = event;
+  const fetch = remembered(event);
   const bot_id = Number(params.id);
   const period = periodOf(url);
   const now = Date.now();

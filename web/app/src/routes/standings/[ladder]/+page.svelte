@@ -95,7 +95,8 @@
 
 	let open = $state<number[]>([]);
 	const toggle = (id: number) => { open = open.includes(id) ? open.filter((x) => x !== id) : [...open, id]; };
-	$effect(() => { void data.current.id; untrack(() => { open = []; }); });
+	const ladderId = $derived(data.current.id);
+	$effect(() => { void ladderId; untrack(() => { open = []; }); });
 
 	export const snapshot: Snapshot<{ open: number[]; focus: string | null }> = {
 		capture: () => ({ open, focus: document.activeElement?.closest("tr[id]")?.id ?? null }),

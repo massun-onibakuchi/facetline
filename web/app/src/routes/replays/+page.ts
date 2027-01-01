@@ -1,10 +1,12 @@
 import { read } from "@facetline/client";
 import { orFail } from "#lib/load.ts";
+import { remembered } from "#lib/memory.ts";
 import { parse, query } from "#lib/arena/search.ts";
 import type { PageLoad } from "./$types";
 
-export const load: PageLoad = async ({ fetch, url }) => {
-  const search = parse(url.searchParams);
+export const load: PageLoad = async (event) => {
+  const fetch = remembered(event);
+  const search = parse(event.url.searchParams);
   const [list, bots, owners, archives] = await Promise.all([
     orFail(read(fetch, "/v1/games", { query: query(search) })),
     Promise.all(search.bots.map((bot_id) => read(fetch, "/v1/bots/{bot_id}", { params: { bot_id } }).then((profile) => profile.bot, () => null))),
