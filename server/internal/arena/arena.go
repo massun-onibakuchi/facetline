@@ -48,10 +48,10 @@ type Config struct {
 
 // Arena is the running process.
 type Arena struct {
-	config  Config
-	store   store
-	feed    *feed.Publisher
-	metrics *metrics
+	config            Config
+	store             store
+	feed              *feed.Publisher
+	metrics           *metrics
 	badKeys, connects *perMinute
 
 	background sync.WaitGroup
