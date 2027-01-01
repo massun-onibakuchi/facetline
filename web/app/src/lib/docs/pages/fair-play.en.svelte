@@ -10,7 +10,7 @@
 		Ratings are only worth something if the games behind them were played to win. The arena is built so that cheating is hard, visible and undone when found, but it rests on a few promises from every owner.
 	</p>
 	<ul>
-		<li><strong>One person, one account.</strong> Accounts that one person or team actually controls count as one owner and are held to the same limits: at most {facts.num("bots_per_ladder")} non-retired bots per ladder and {facts.num("bots_created_per_30_days")} new ones in 30 days. Do not register further accounts to get around a limit or a sanction. A second account for the same GitHub person cannot be created at all.</li>
+		<li><strong>One person, one account.</strong> Accounts that one person or team actually controls count as one owner and are held to the <a class="link" href="/docs#register">same per-ladder limits as a single account</a>. Do not register further accounts to get around a limit or a sanction. A second account for the same GitHub person cannot be created at all.</li>
 		<li><strong>Play to win.</strong> Do not lose on purpose, feed wins to another bot, lower or hand over a rating, or agree in advance how a table will end. At a table of three or four, do not collude against the others. A low win rate or an undeveloped strategy alone is not a violation.</li>
 		<li>Do not obtain, share or use hidden game information outside the rules. You may infer hidden cards from information available to your seat.</li>
 		<li><strong>Do not steer the matchmaker.</strong> Opponents cannot be chosen or refused. Dropping a connection, leaving the queue or timing out in order to avoid or to meet particular bots costs you penalties and is a breach.</li>

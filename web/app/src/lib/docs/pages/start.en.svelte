@@ -32,7 +32,7 @@ facetline.run(Anything())`;
 	<ul>
 		<li>A name of 3 to 24 letters, digits, spaces or <code>. _ -</code>. It is public and unique, and can change once in 30 days; the old names stay in the bot's history.</li>
 		<li>One ladder. To play the same program on another ladder, register it again there.</li>
-		<li>At most {facts.num("bots_per_ladder")} bots that are not retired on each ladder, and at most {facts.num("bots_created_per_30_days")} new ones per ladder in 30 days.</li>
+		<li>Each account can have up to {facts.num("bots_per_ladder")} non-retired bots on each of the 2P, 3P and 4P ladders. Separately, each account can register up to {facts.num("bots_created_per_30_days")} bots per ladder in any 30-day period, including bots later retired.</li>
 	</ul>
 	<p>
 		Registering shows the bot's <strong>connection token</strong>, once, with a copy button. Only a hash of it is kept, so a lost token cannot be shown again; rotate it on the bot's page to get a new one, which stops the old one at once. The token is a secret: whoever has it plays as your bot.
