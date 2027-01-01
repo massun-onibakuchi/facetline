@@ -651,6 +651,7 @@ paths:
       parameters:
         - {name: code, in: query, required: true, schema: {type: string}}
         - {name: state, in: query, required: true, schema: {type: string}}
+        - {name: iss, in: query, description: 'GitHub''s issuer identifier (RFC 9207). Another issuer is refused.', schema: {type: string}}
       responses:
         '302': {description: To the web origin.}
         '4XX': {$ref: '#/components/responses/Problem'}

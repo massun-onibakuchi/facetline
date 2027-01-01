@@ -234,7 +234,7 @@ func (s *Server) startSignIn(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) finishSignIn(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Cache-Control", "private, no-store")
 	q := s.query(r)
-	code, state, failure := q.text("code", 200), q.text("state", 200), q.text("error", 200)
+	code, state, failure, issuer := q.text("code", 200), q.text("state", 200), q.text("error", 200), q.text("iss", 200)
 	q.text("error_description", 1000)
 	q.text("error_uri", 1000)
 	if err := q.done(); err != nil {
@@ -246,7 +246,8 @@ func (s *Server) finishSignIn(w http.ResponseWriter, r *http.Request) error {
 		return expired
 	}
 	v, ok := s.unseal(kept.Value)
-	if !ok || !hmac.Equal([]byte(v.State), []byte(state)) {
+	// GitHub names itself in iss (RFC 9207), though not in every answer.
+	if !ok || !hmac.Equal([]byte(v.State), []byte(state)) || issuer != "" && issuer != s.GitHub.SiteURL+"/login/oauth" {
 		return expired
 	}
 	http.SetCookie(w, cookie(signInCookie, "", 0))
