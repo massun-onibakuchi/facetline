@@ -2,6 +2,7 @@
 	import type { Catalog } from "@facetline/client";
 	import type { Inspected, Table } from "@facetline/table";
 	import type { Hidden, Viewer, ViewerState } from "@facetline/viewer";
+	import { onMount } from "svelte";
 	import { page } from "$app/state";
 	import { text } from "./words.ts";
 
@@ -22,19 +23,24 @@
 
 	const same = (a: Hidden[], b: Hidden[]): boolean => a.length === b.length && a.every((h, i) => h.seat === b[i]!.seat && h.card === b[i]!.card);
 
-	// The table is its own chunk, fetched once the page has been painted.
+	// The table is its own chunk, fetched once the page has been painted, while the cards are on their way.
+	let painted = $state(false);
+	onMount(() => {
+		let gone = false;
+		requestAnimationFrame(() => requestAnimationFrame(() => { if (!gone) { painted = true; void import("@facetline/table").catch(() => {}); } }));
+		return () => { gone = true; };
+	});
 	$effect(() => {
-		if (!host || !catalog) return;
+		if (!host || !catalog || !painted) return;
 		let gone = false, made: Table | null = null;
 		const el = host, cards = catalog;
-		requestAnimationFrame(() => requestAnimationFrame(async () => {
-			const { createTable } = await import("@facetline/table");
+		void import("@facetline/table").then(({ createTable }) => {
 			if (gone) return;
 			made = createTable(el, { catalog: cards, locale: page.data.lang, onInspect: oninspect, onRenderer: (kind) => { renderer = kind; } });
 			table = made;
 			shown = { id: -1, observation: null, hidden: [], rev: -1 };
 			ready = true;
-		}));
+		});
 		return () => { gone = true; ready = false; busy = null; table = null; made?.destroy(); };
 	});
 

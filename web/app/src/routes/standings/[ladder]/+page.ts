@@ -2,6 +2,7 @@ import { read } from "@facetline/client";
 import { error } from "@sveltejs/kit";
 import { SERIES } from "#lib/charts/marker.ts";
 import { orFail } from "#lib/load.ts";
+import { remembered } from "#lib/memory.ts";
 import { periodOf, periodStart } from "#lib/rating/types.ts";
 import { trailOf } from "#lib/rating/url.ts";
 import type { PageLoad } from "./$types";
@@ -9,7 +10,9 @@ import type { PageLoad } from "./$types";
 const SIZE = 50;
 const tabs = ["official", "provisional", "house"] as const;
 
-export const load: PageLoad = async ({ fetch, params, url }) => {
+export const load: PageLoad = async (event) => {
+  const { params, url } = event;
+  const fetch = remembered(event);
   const period = periodOf(url);
   const tab = tabs.find((t) => t === url.searchParams.get("tab")) ?? "official";
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 39);
@@ -19,16 +22,15 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
   const cursor = trail.at(-1);
   const ladder = params.ladder;
 
-  const { ladders } = await orFail(read(fetch, "/v1/ladders"));
-  const current = ladders.find((l) => l.id === ladder);
-  if (!current) error(404, "No such ladder");
-
   const now = Date.now();
-  const [history, official, provisional, house] = await Promise.all([
+  const [{ ladders }, history, official, provisional, house] = await Promise.all([
+    orFail(read(fetch, "/v1/ladders")),
     orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
     tab === "official" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder }, query: { q, top_per_owner: top || undefined, fill: "house", cursor, limit: SIZE } })) : null,
     tab === "provisional" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/provisional", { params: { ladder }, query: { q, cursor, limit: SIZE } })) : null,
     tab === "house" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/house", { params: { ladder } })) : null,
   ]);
+  const current = ladders.find((l) => l.id === ladder);
+  if (!current) error(404, "No such ladder");
   return { size: SIZE, ladders, current, period, tab, q, top, bots, trail, history, official, provisional, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
 };

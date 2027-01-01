@@ -238,7 +238,8 @@
 	.noreports { padding: 0 4px }
 	@media (min-width: 768px) { .seats.one > :global(*) { width: calc(50% - 4px); justify-self: center } }
 	@media (max-width: 767px) {
-		.board { height: auto; aspect-ratio: 360 / 270; margin-inline: calc(var(--gutter) * -1); border-radius: 0 }
+		/* As wide as the screen, 4:3. Not an aspect-ratio: with the seats' container queries it has Chromium lay the stage out hundreds of times over. */
+		.board { height: 75vw; margin-inline: calc(var(--gutter) * -1); border-radius: 0 }
 		.seats { gap: 6px }
 		/* One line for the date and two for the move, whatever they say: nothing below them moves. */
 		.when { flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }

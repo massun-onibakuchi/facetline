@@ -3,7 +3,7 @@
 	import "../app.css";
 	import type { Snippet } from "svelte";
 	import { onMount } from "svelte";
-	import { page } from "$app/state";
+	import { navigating, page } from "$app/state";
 	import { identify } from "#lib/account.svelte.ts";
 	import { SOURCE } from "#lib/brand.ts";
 	import { words } from "#lib/text.ts";
@@ -18,6 +18,7 @@
 	onMount(() => { if (!embedded) void identify().catch(() => {}); });
 </script>
 
+{#if navigating.to}<div class="pending" aria-hidden="true"></div>{/if}
 {#if embedded}
 	{@render children()}
 {:else}
@@ -31,6 +32,10 @@
 {/if}
 
 <style>
+	/* A page that opens at once shows no sign of waiting. */
+	.pending { position: fixed; z-index: 10; inset: 0 0 auto; height: 3px; background: var(--color-primary); transform-origin: left; animation: appear 0s 120ms backwards, advance 8s 120ms cubic-bezier(.1, .7, .2, 1) both }
+	@keyframes appear { from { opacity: 0 } }
+	@keyframes advance { from { transform: scaleX(.08) } to { transform: scaleX(.95) } }
 	.skip { position: absolute; left: -999px }
 	.skip:focus { left: 8px; top: 8px; z-index: 9; background: var(--color-raised); padding: 12px 16px; border-radius: var(--radius-md) }
 	main { min-height: calc(100dvh - var(--space-header) - 64px); outline: none }

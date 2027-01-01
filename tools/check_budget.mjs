@@ -23,5 +23,7 @@ const check = (name, measured, budget) => {
   failed ||= measured > budget;
 };
 check('shell with heaviest page', Math.max(...nodes.map((key) => kilobytes(closure([key], new Set(shell))))), 300);
-check('table', kilobytes([...closure(table)].filter((key) => !shell.has(key))), 250);
+// The table's 3D part is a chunk of its own, fetched after the table.
+const whole = closure([...table, ...(manifest[table[0]].dynamicImports ?? [])]);
+check('table', kilobytes([...whole].filter((key) => !shell.has(key))), 250);
 if (failed) process.exit(1);
