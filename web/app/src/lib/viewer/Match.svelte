@@ -44,8 +44,11 @@
 	const reasonOf = (seat: number) => st?.rows.find((r) => r.kind === "elimination" && r.seat === seat && r.rev <= st.at)?.events[0]?.reason ?? null;
 	const bankFor = (seat: number): number | null => (st?.position ? bankOf(st, seat, session.now) : null);
 
-	const reports = $derived(st?.replay ? seriesOf(st.replay, st.target) : []);
-	const hasReports = $derived(reports.length > 0);
+	const replay = $derived(st?.replay ?? null);
+	const focus = $derived(st?.focus ?? null);
+	const reports = $derived(replay ? seriesOf(replay, focus) : []);
+	const reporters = $derived(replay ? seriesOf(replay, null).map((s) => s.reporter) : []);
+	const hasReports = $derived(reporters.length > 0);
 
 	const query = $derived(st?.mode === "replay" ? (viewer?.query() ?? "") : "");
 	const here = $derived(`${page.url.origin}${page.url.pathname}`);
@@ -195,7 +198,7 @@
 						<!-- The panel is there before the reports are, so that the moves below it stay where they are. -->
 						<section class="panel chartpanel">
 							{#if st?.replay && hasReports}
-								<Chart replay={st.replay} series={reports} {st} label={who} onseek={(at) => viewer?.seek(at)} ontarget={(t) => viewer?.setTarget(t)} />
+								<Chart replay={st.replay} series={reports} {reporters} {st} label={who} onseek={(at) => viewer?.seek(at)} onfocus={(f) => viewer?.setFocus(f)} />
 							{:else if st?.replay}
 								<p class="caption">{text.now.noReports}</p>
 							{/if}

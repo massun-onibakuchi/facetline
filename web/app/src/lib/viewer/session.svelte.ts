@@ -113,7 +113,7 @@ export class Session {
       const replay = await this.#fetchReplay(detail);
       viewer.adopt(replay);
       if (query.decision !== null || query.rev !== null || query.end) viewer.apply(query);
-      else { viewer.setView(query.view); viewer.setTarget(query.target); }
+      else { viewer.setView(query.view); viewer.setFocus(query.focus); }
       await this.#loadCatalog(detail.ruleset, replay.bundle.catalog_sha256, detail.files.replay);
     } catch (problem) {
       if (!this.#aborter.signal.aborted) this.failure = "replay";

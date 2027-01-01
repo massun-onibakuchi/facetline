@@ -62,4 +62,4 @@ export function snapshotAt(bundle: ReplayBundle, rev: number): LiveSnapshot {
   return { rev, open_decision: position.open_decision, observation: position.observation, clocks: position.clocks, game: game(bundle.initial.observation.players.length), history: bundle.steps.slice(0, rev).flatMap((s) => s.events) };
 }
 
-export const reportsOf = (entries: { decision: number; seat: number; first_place?: number[] }[]): GameReports => ({ format: "facetline-reports-v1", game_id: 1, reports: entries.map(({ decision, seat, first_place }) => ({ decision, seat, report: first_place ? { first_place } : { note: "x" } })) });
+export const reportsOf = (entries: { decision: number; seat: number; chances?: number[][] }[]): GameReports => ({ format: "facetline-reports-v1", game_id: 1, reports: entries.map(({ decision, seat, chances }) => ({ decision, seat, report: chances ? { placement_probabilities: chances } : { note: "x" } })) });
