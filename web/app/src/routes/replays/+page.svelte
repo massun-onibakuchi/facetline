@@ -3,8 +3,6 @@
 	import { tick } from "svelte";
 	import { type Game, read } from "@facetline/client";
 	import { goto } from "$app/navigation";
-	import { page } from "$app/state";
-	import { integer } from "#lib/format.ts";
 	import { words } from "#lib/text.ts";
 	import Notice from "#lib/ui/Notice.svelte";
 	import Switch from "#lib/ui/Switch.svelte";
@@ -18,7 +16,7 @@
 	const text = words(
 		{
 			title: `Replays · ${BRAND}`, about: "Finished Splendor AI games: filter by ladder, bot or owner, day, ending and place, and open any one as a replay.",
-			h1: "Replays", intro: "Finished ranked games, newest first. A game that is still being played has no names yet and appears in the Arena.",
+			h1: "Replays",
 			filters: "Filters", ladder: "Ladder", all: "All", highlight: "Highlight", end: "Ended by", place: "Place of the bot or owner", from: "From", to: "To",
 			any: "Any", upset: "Upsets", comeback: "Comebacks", target_score: "Target score", turn_cap: "Turn limit", arena_end: "Arena ended",
 			placeN: (n: number) => (n === 1 ? "1st" : n === 2 ? "2nd" : n === 3 ? "3rd" : "4th"), placeNeeds: "Choose a bot or an owner first.", utc: "Days are UTC days.",
@@ -31,7 +29,7 @@
 		},
 		{
 			title: `リプレイ · ${BRAND}`, about: "終局した Splendor AI の対局を、部門、bot・オーナー、日付、終局の理由、順位で絞り込み、リプレイで開けます。",
-			h1: "リプレイ", intro: "終局したランク戦を新しい順に表示します。進行中の対局は、参加者の名前を伏せて対局一覧に表示します。",
+			h1: "リプレイ",
 			filters: "絞り込み", ladder: "部門", all: "すべて", highlight: "注目局", end: "終局の理由", place: "bot・オーナーの順位", from: "開始日", to: "終了日",
 			any: "指定なし", upset: "番狂わせ", comeback: "逆転", target_score: "目標点に到達", turn_cap: "ターン上限", arena_end: "運営側で対局を終了",
 			placeN: (n: number) => `${n}位`, placeNeeds: "先に bot かオーナーを選んでください。", utc: "日付は UTC です。",
@@ -44,7 +42,7 @@
 		},
 	);
 
-	const lang = $derived(page.data.lang);
+	let expanded = $state(false);
 	const search = $derived(data.search);
 	const go = (by: Partial<Search>): void => void goto(address(change(search, by)), { reset: false });
 
@@ -117,14 +115,17 @@
 <div class="page">
 	<header>
 		<h1>{text.now.h1}</h1>
-		<p class="secondary">{text.now.intro}</p>
+		<button class="button" type="button" aria-expanded={expanded} aria-controls="replay-filters" onclick={() => expanded = !expanded}>
+			{text.now.filters}
+			<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+		</button>
 	</header>
 
-	<section class="panel filters" aria-label={text.now.filters}>
-		<div class="field">
-			<span>{text.now.ladder}</span>
-			<Switch label={text.now.ladder} options={ladders} value={search.ladder ?? ""} href={(l) => without({ ladder: l || null })} />
-		</div>
+	<div class="ladder">
+		<Switch label={text.now.ladder} options={ladders} value={search.ladder ?? ""} href={(l) => without({ ladder: l || null })} />
+	</div>
+	<section id="replay-filters" class="panel filters" aria-label={text.now.filters} hidden={!expanded}>
+		<div class="who"><Picker ladder={search.ladder} pick={picked} /></div>
 		<label class="field">
 			<span>{text.now.highlight}</span>
 			<select class="input" value={search.highlight ?? ""} onchange={(e) => go({ highlight: (HIGHLIGHTS.find((h) => h === e.currentTarget.value) ?? null) })}>
@@ -146,7 +147,6 @@
 				{#each [1, 2, 3, 4] as p (p)}<option value={String(p)}>{text.now.placeN(p)}</option>{/each}
 			</select>
 		</label>
-		<div class="who"><Picker ladder={search.ladder} pick={picked} /></div>
 		<label class="field">
 			<span>{text.now.from}</span>
 			<input class="input" type="date" value={search.from ?? ""} max={search.to ?? undefined} onchange={(e) => go({ from: e.currentTarget.value || null })} />
@@ -191,16 +191,21 @@
 </div>
 
 <style>
-	header { display: grid; gap: 4px; margin-bottom: 16px }
-	.filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 16px; align-items: end; margin-bottom: 16px }
+	header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px }
+	[aria-expanded="true"] svg { transform: rotate(180deg) }
+	.ladder { width: fit-content }
+	.filters { margin-top: 8px }
+	.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: end; margin-bottom: 16px }
 	.filters > :global(*) { min-width: 0 }
 	.filters :global(.field) { grid-template-columns: minmax(0, 1fr) }
 	.filters :global(.input) { min-width: 0 }
-	.who { grid-column: span 2 }
+	.who { grid-column: auto }
 	.note { grid-column: 1 / -1 }
 	select.input { appearance: none; padding-right: 36px; background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23C0C3CC' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center }
 	select.input:disabled { opacity: .5 }
-	.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; min-height: 44px }
+	.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; min-height: 32px }
+	.chips:empty { display: none }
+	.chips, .chips li { min-width: 0; max-width: 100% }
 	.chips { display: flex; flex-wrap: wrap; gap: 8px }
 	.chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; max-width: 100%; padding: 0 12px; background: var(--color-raised); border: 1px solid var(--color-divider); border-radius: var(--radius-md); font: var(--font-data); transition: background-color 120ms ease-out }
 	.chip:hover { background: var(--color-hover) }
@@ -213,5 +218,12 @@
 		.filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 		.who { grid-column: 1 / -1 }
 	}
-	@media (max-width: 767px) { .filters { gap: 12px } .filters > :first-child { grid-column: 1 / -1 } }
+	@media (max-width: 767px) {
+		.page { padding-top: 8px }
+		.ladder { width: 100% }
+		.ladder :global(a) { flex: 1; min-width: 0; padding-inline: 4px }
+		.filters { padding: 12px; gap: 12px }
+		.filters :global(.input) { width: 100% }
+	}
+	@media (max-width: 479px) { .filters { grid-template-columns: minmax(0, 1fr) } }
 </style>
