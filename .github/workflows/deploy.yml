@@ -1,11 +1,8 @@
-# What passed ci on main goes to staging: the host first, then the Worker, then a practice game. Each commit
-# has one image, built once and named after the commit. A commit that came through has the status "staging".
+# Brings staging to a commit that passed ci on main, when somebody asks for it: the host first, then the Worker,
+# then a practice game. The host is billed while it runs, so it runs for this job only. Each commit has one image,
+# built once and named after the commit. A commit that came through has the status "staging".
 name: deploy
 on:
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
       commit: {description: "Full SHA of a commit of main; empty for the newest", type: string, required: false}
@@ -18,10 +15,9 @@ concurrency:
 
 jobs:
   target:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions: {contents: read, actions: read, statuses: read}
+    permissions: {contents: read, actions: read}
     outputs:
       commit: ${{ steps.target.outputs.commit }}
       postgres: ${{ steps.target.outputs.postgres }}
@@ -31,38 +27,18 @@ jobs:
       - id: target
         env:
           GH_TOKEN: ${{ github.token }}
-          COMMIT: ${{ inputs.commit || github.event.workflow_run.head_sha || github.sha }}
+          COMMIT: ${{ inputs.commit || github.sha }}
         run: |
           [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full SHA: $COMMIT"; exit 1; }
           git merge-base --is-ancestor "$COMMIT" origin/main || { echo "$COMMIT is not on main."; exit 1; }
-          if [ "$GITHUB_EVENT_NAME" = workflow_run ] && [ "$COMMIT" != "$(git rev-parse origin/main)" ]; then
-            echo "main has moved on; the run of its newest commit deploys." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
           passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$COMMIT" --status success --json databaseId --jq length)
           [ "$passed" -gt 0 ] || { echo "ci has not passed on main for $COMMIT."; exit 1; }
-          # The host costs money while it runs. Compared with the last commit that came through, and not with the
-          # one before, so that documentation does not hide a change which is still to be deployed.
-          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
-            for base in $(git rev-list --first-parent --max-count 30 "$COMMIT"); do
-              state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$base/status" --jq '.statuses[] | select(.context == "staging") | .state')
-              if [ "$state" != success ]; then continue; fi
-              # Like ci: DESIGN.md is the only Markdown that anything is built from.
-              if git diff --quiet "$base" "$COMMIT" -- . ':(exclude)*.md' ':(exclude).github' ':(exclude).agents' ':(exclude).omp' ':(exclude).pi' &&
-                git diff --quiet "$base" "$COMMIT" -- DESIGN.md; then
-                echo "Nothing that runs has changed since $base." >> "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-              break
-            done
-          fi
           echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
           # PostgreSQL restarts only when its image changes, so its name follows its directory.
           echo "postgres=19-$(git rev-parse "$COMMIT:deploy/postgres")" >> "$GITHUB_OUTPUT"
 
   images:
     needs: target
-    if: needs.target.outputs.commit != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions: {contents: read, packages: write}
