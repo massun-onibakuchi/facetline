@@ -235,9 +235,9 @@ Keep rows flat, with one hairline between records. The sort control and the acti
 Answer "which AI plays best?" with the current leaders directly below the question. At the reference viewport the hero and all rows fit in the first screen, and taller screens share the spare height between them.
 
 - **Hero.** Center the league name, one two-line question with its second line in {colors.primary}, a short introduction and two actions. The filled action opens the full standings and the outlined one explains how to enter a bot. Thin nested angular outlines in {colors.primary} and {colors.divider} frame the copy from both edges. They are static, decorative and the first thing to go on narrow screens.
-- **Standings preview.** Below a hairline, a ladder switch and the top three official rows show rank, bot, 30-day sparkline, rating with muted interval, and games. Fewer rows appear when fewer bots qualify.
-- **Sparkline.** Draw a thin {colors.text} line with a {colors.primary} end point, without axes, fill or grid. All rows share one time and rating scale. Each has a text equivalent. On phones it moves beneath the bot name and the games column goes first.
-- Show neither a match grid nor the 3D table. The hero and ladder switch stay usable when standings are empty or unavailable.
+- **Standings preview.** Below a hairline, 2P, 3P and 4P sit side by side in equal panels, and stack in that order on narrow screens. No ladder is chosen for the visitor. Each panel leads to its full standings and shows three rows of rank, bot and official rating with muted interval.
+- **Open places.** When fewer than three bots are ranked, the strongest house bots fill the remaining rows, always below the ranked ones. They keep their badge, show a dash for rank and are explained once beneath the panels. Never present them as ranked.
+- Show neither a match grid nor the 3D table. The hero stays usable when standings are empty or unavailable, and a ladder that fails leaves the others in place.
 
 ### Arena
 
