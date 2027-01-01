@@ -8,7 +8,7 @@
 	import { task } from "#lib/ui/task.svelte.ts";
 
 	let { ladders, limits, created }: {
-		ladders: { id: LadderId; seats: number }[];
+		ladders: LadderId[];
 		limits: Me["limits"];
 		created: (bot: MyBot, token: string) => void;
 	} = $props();
@@ -17,7 +17,6 @@
 			title: "Register a bot",
 			intro: "A bot belongs to one account and one ladder, and neither can change. Register the same program on another ladder as a second bot.",
 			ladder: "Ladder",
-			seats: (n: number) => `${n} players`,
 			name: "Name",
 			nameHint: "3 to 24 letters, digits, spaces or . _ -. It is public and unique, and can change once in 30 days.",
 			description: "Description",
@@ -36,7 +35,6 @@
 			title: "bot を登録する",
 			intro: "bot は 1 つのアカウントと 1 つの部門に属し、どちらも変えられません。同じプログラムを別の部門に出すときは、別の bot として登録します。",
 			ladder: "部門",
-			seats: (n: number) => `${n} 人`,
 			name: "名前",
 			nameHint: "3〜24 文字の文字、数字、空白、. _ - が使えます。公開され、全体で一意で、30 日に 1 回だけ変更できます。",
 			description: "説明",
@@ -52,13 +50,13 @@
 			full: "この部門の上限に達しています。",
 		},
 	);
-	let ladder = $derived<LadderId>(ladders[0]?.id ?? "2p");
+	let ladder = $derived<LadderId>(ladders[0] ?? "2p");
 	let name = $state("");
 	let description = $state("");
 	let url = $state("");
 	const limit = $derived(limits.find((l) => l.ladder === ladder));
 	const full = $derived(!!limit && (limit.bots >= limit.bots_max || limit.created_30d >= limit.created_30d_max));
-	const options = $derived(ladders.map((l) => ({ value: l.id, label: `${l.id.toUpperCase()} · ${text.now.seats(l.seats)}` })));
+	const options = $derived(ladders.map((value) => ({ value, label: value.toUpperCase() })));
 	const register = task(async () => {
 		const made = await send("post", "/v1/me/bots", { body: { ladder, name: name.trim(), ...(description.trim() ? { description: description.trim() } : {}), ...(url.trim() ? { url: url.trim() } : {}) } });
 		name = description = url = "";
@@ -103,7 +101,8 @@
 </section>
 
 <style>
-	section { display: grid; gap: 12px; align-content: start }
+	section, form, .field { grid-template-columns: minmax(0, 1fr) }
+	section { display: grid; gap: 12px; align-content: start; overflow-wrap: anywhere }
 	form { display: grid; gap: 16px; max-width: 560px }
 	.limits { display: grid; gap: 4px }
 	.limits div { display: flex; justify-content: space-between; gap: 16px }
