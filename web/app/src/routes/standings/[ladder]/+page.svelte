@@ -80,9 +80,11 @@
 			before = t;
 			return { t, y: p.rating, gap, note: p.rank === null ? undefined : `#${p.rank}` };
 		});
-		return { id: s.bot.id, name: s.bot.name, color: SERIES[i]!, shape: i, points, hidden: hidden.includes(s.bot.id) };
+		return { id: s.bot.id, name: s.bot.name, color: SERIES[i]!, shape: i, points, hidden: hidden.includes(s.bot.id), quiet: s.bot.kind === "house" };
 	}));
 	const drawn = $derived(lines.some((l) => l.points.length));
+	// A history shorter than the period fills the chart instead of its last few pixels.
+	const since = $derived(Math.max(data.window.from, Math.min(data.window.to - DAY, ...lines.flatMap((l) => l.points[0]?.t ?? []))));
 	const chosen = $derived(data.bots.length ? data.bots : data.history.series.map((s) => s.bot.id));
 	const compare = (id: number) => {
 		const on = chosen.includes(id);
@@ -115,6 +117,15 @@
 	const ladder = $derived(vocab.now.ladder(data.current.seats));
 	const periodName = $derived(vocab.now.periodName[data.period]);
 	const run = $derived(data.current.run);
+	/** House bots on a ranking too short to stand alone, in their place by rating. */
+	const sought = $derived(data.q.toLowerCase());
+	const fill = $derived(data.tab === "official" && data.house ? data.house.rows.flatMap((r) =>
+		r.official && (r.bot.name.toLowerCase().includes(sought) || r.bot.owner.login.toLowerCase().includes(sought)) ? [{ ...r, official: r.official }] : []) : []);
+	const listed = $derived(fill.length ? [...(data.official?.rows ?? []), ...fill].sort((a, b) => b.official.rating - a.official.rating) : (data.official?.rows ?? []));
+	const domain = $derived.by(() => {
+		const bounds = [data.official?.domain, ...fill.map((r) => ({ min: r.official.low, max: r.official.high }))].filter((d) => !!d);
+		return { min: Math.min(...bounds.map((d) => d.min)), max: Math.max(...bounds.map((d) => d.max)) };
+	});
 	const stale = $derived(run !== null && data.window.to - Date.parse(run.as_of) > 26 * HOUR);
 	const best = $derived(data.official?.rows.find((r) => r.official.rank === 1));
 	const description = $derived(text.now.description(ladder, best ? ` — ${best.bot.name} leads at ${integer(lang, best.official.rating)}` : ""));
@@ -155,7 +166,7 @@
 			{#if data.bots.length}<a class="link reset" href={here({ bot: null })} data-sveltekit-reset="false">{text.now.reset}</a>{/if}
 		</div>
 		{#if drawn}
-			<LineChart {lines} from={data.window.from} to={data.window.to} label={text.now.label(ladder, periodName)} describe={(_, p) => integer(lang, p.y)} height={300} />
+			<LineChart {lines} from={since} to={data.window.to} label={text.now.label(ladder, periodName)} describe={(_, p) => integer(lang, p.y)} height={300} />
 		{:else}
 			<div class="blank"><Notice title={text.now.noHistory}>{text.now.noHistoryWhy}</Notice></div>
 		{/if}
@@ -191,12 +202,12 @@
 						{text.now.asOf} <When at={run.as_of} /> · <When at={run.window_start} as="date" /> {text.now.window}
 					</p>
 					{#if stale}<p class="stale" role="status">{text.now.stale}</p>{/if}
-					{#if data.official && data.official.rows.length && data.official.domain}
+					{#if data.official && listed.length}
 						{#key data.current.id}
-							<OfficialTable rows={data.official.rows} domain={data.official.domain} seats={data.current.seats} {open} {toggle} {compare} />
+							<OfficialTable rows={listed} {domain} seats={data.current.seats} {open} {toggle} {compare} />
 						{/key}
-						<Pager total={data.official.total} size={data.size} trail={data.trail} next={data.official.next} label={text.now.official} href={(t) => here({ after: joinTrail(t) })} />
-					{:else if data.official && data.official.ranked > 0}
+						{#if !fill.length}<Pager total={data.official.total} size={data.size} trail={data.trail} next={data.official.next} label={text.now.official} href={(t) => here({ after: joinTrail(t) })} />{/if}
+					{:else if data.q || (data.official && data.official.ranked > 0)}
 						<Notice title={text.now.noMatch}>
 							{text.now.noMatchWhy}
 							{#snippet action()}<a class="button" href={here({ q: null, top: null, after: null })}>{text.now.clear}</a>{/snippet}

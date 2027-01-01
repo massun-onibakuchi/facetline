@@ -11,7 +11,7 @@
 		note?: string;
 		href?: string;
 	};
-	export type Line = { id: string | number; name: string; color: string; shape: number; points: Point[]; band?: boolean; dots?: boolean; hidden?: boolean };
+	export type Line = { id: string | number; name: string; color: string; shape: number; points: Point[]; band?: boolean; dots?: boolean; hidden?: boolean; /** There to compare the other lines with, so drawn lighter. */ quiet?: boolean };
 </script>
 
 <script lang="ts">
@@ -154,7 +154,7 @@
 		{/each}
 		{#each shown as line (line.id)}
 			{#each stretches(line) as part, i (i)}
-				{#if part.length > 1}<path d={path(part)} fill="none" stroke={line.color} stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />{/if}
+				{#if part.length > 1}<path d={path(part)} fill="none" stroke={line.color} stroke-width={line.quiet ? 1.25 : 2} opacity={line.quiet ? 0.7 : 1} stroke-linejoin="round" stroke-linecap="round" />{/if}
 			{/each}
 			{#if line.dots}
 				{#each line.points as p (p.t)}<circle cx={x(p.t)} cy={y(p.y)} r="2.6" fill={line.color} />{/each}

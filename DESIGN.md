@@ -270,9 +270,10 @@ Each row reads place, name and bold points in fixed columns. A score bar sits be
 
 Start with the title, ladder switch and period switch, defaulting to 2P and 30 days. The period changes only the history window, never the ranking.
 
-1. **Rating history.** Chart official estimates for the top eight bots, which is also the most it compares. A name in the legend hides or shows its line, and the scale follows the visible lines. Draw no fills or interval bands. The chart stays official while other lists are open.
+1. **Rating history.** Chart official estimates for the top eight bots, which is also the most it compares. House bots take the places left, strongest first, in lighter lines. A history shorter than the period fills the chart. A name in the legend hides or shows its line, and the scale follows the visible lines. Draw no fills or interval bands. The chart stays official while other lists are open.
 2. **Lists.** Tabs separate Official, Provisional and House bots, with search and a filter for each owner's top bot where they apply. State when the official ranking was calculated.
 3. **Official rows.** Show rank, bot and owner, bold rating, range mark, rank range, games, placement strip, dropout rate and last played. Expanding a row splits games by opponent type and adds or removes the bot from the chart.
+4. **Short ranking.** While fewer than eight bots are ranked, house bots stand between them by rating, with their badge and a dash for rank. Never present a house bot as ranked. A search of the list finds them too.
 
 ### Bot profile
 

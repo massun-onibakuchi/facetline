@@ -61,7 +61,7 @@
 		<li>The bot is active and its account has no sanction in force.</li>
 	</ol>
 	<p>
-		House bots never hold a rank. They are listed apart, with their official rating and interval, because they only fill seats, give the scale its origin and serve to check conditions 2 and 4.
+		House bots never hold a rank. They are listed apart, with their official rating and interval, because they only fill seats, give the scale its origin and serve to check conditions 2 and 4. While a ladder has fewer than eight ranked bots, they also appear among them, without a rank, to compare with.
 	</p>
 </Section>
 
