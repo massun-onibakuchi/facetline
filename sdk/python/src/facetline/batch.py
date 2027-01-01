@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 
 from . import layout
 from .client import Session
-from .types import GameEnd, GameStart
+from .types import GameEnd, GameStart, Request
 
 __all__ = ["Batch", "BatchBot"]
 
@@ -20,6 +21,17 @@ log = logging.getLogger("facetline")
 Array = NDArray[Any]
 
 ACT = np.dtype([("header", layout.HEADER), ("move", layout.MOVE)])
+STATUS_NAMES = {code: name for name, code in layout.STATUS_CODES.items()}
+
+# Concatenating structured dtypes directly can repack fields or leave padding uninitialized.
+POSITION_RECORD = np.dtype((np.void, layout.POSITION.itemsize))
+MOVE_RECORD = np.dtype((np.void, layout.MOVE.itemsize))
+
+
+class _BinaryRequest(NamedTuple):
+    decision: int
+    position: Array
+    moves: Array
 
 
 @dataclass(slots=True)
@@ -60,7 +72,7 @@ class BatchBot:
 class BatchSession(Session):
     arrays = True
 
-    def read(self, frame: str | bytes, requests: list[Any]) -> None:
+    def read(self, frame: str | bytes, requests: dict[int, Any]) -> None:
         if isinstance(frame, str):
             super().read(frame, requests)
             return
@@ -68,34 +80,54 @@ class BatchSession(Session):
         while at < len(frame):
             header = np.frombuffer(frame, layout.HEADER, 1, at)[0]
             body, end = at + layout.HEADER.itemsize, at + int(header["length"])
-            if header["type"] == layout.MESSAGE_CODES["request"]:
+            if not body <= end <= len(frame) or (end - at) % 8:
+                raise ValueError("invalid binary message length")
+            kind = header["type"]
+            if kind == layout.MESSAGE_CODES["request"]:
+                if body + layout.POSITION.itemsize > end:
+                    raise ValueError("truncated binary request")
                 position = np.frombuffer(frame, layout.POSITION, 1, body)
-                body += layout.POSITION.itemsize + int(position[0]["events"]) * layout.EVENT.itemsize
-                requests.append(
-                    (
-                        header["game"],
-                        header["decision"],
-                        position,
-                        np.frombuffer(frame, layout.MOVE, int(position[0]["legal"]), body),
-                    )
+                count = int(position["legal"][0])
+                body += layout.POSITION.itemsize + int(position["events"][0]) * layout.EVENT.itemsize
+                if body + count * layout.MOVE.itemsize != end:
+                    raise ValueError("invalid binary request length")
+                game = int(header["game"])
+                if game in requests:
+                    self.flush(requests)
+                requests[game] = _BinaryRequest(
+                    int(header["decision"]), position, np.frombuffer(frame, layout.MOVE, count, body)
                 )
-            elif header["type"] == layout.MESSAGE_CODES["ack"]:
-                verdict = np.frombuffer(frame, layout.VERDICT, 1, body)[0]
-                if verdict["status"]:
-                    log.warning(
-                        "move refused in game %s: %s", header["game"], list(layout.STATUS_CODES)[verdict["status"]]
-                    )
+            elif kind == layout.MESSAGE_CODES["ack"]:
+                if body + layout.VERDICT.itemsize != end:
+                    raise ValueError("invalid binary ack length")
+                game = int(header["game"])
+                if game in requests:
+                    self.flush(requests)
+                status = int(np.frombuffer(frame, layout.VERDICT, 1, body)["status"][0])
+                if status:
+                    log.warning("move refused in game %s: %s", game, STATUS_NAMES.get(status, status))
             at = end
 
-    def answer(self, requests: list[Any]) -> None:
-        if not isinstance(requests[0], tuple):  # the line transport has only the JSON form
-            requests = [_binary(r) for r in requests]
-        moves = [r[3] for r in requests]
+    def answer(self, requests: dict[int, Any]) -> None:
+        positions, moves = [], []
+        for request in requests.values():
+            if isinstance(request, Request):
+                position, legal = _binary(request)
+            else:
+                position, legal = request.position, request.moves
+            positions.append(position.view(POSITION_RECORD))
+            moves.append(legal.view(MOVE_RECORD))
+        counts = np.fromiter((len(m) for m in moves), np.intp, len(moves))
+        offsets = np.empty(len(counts) + 1, counts.dtype)
+        offsets[0] = 0
+        np.cumsum(counts, out=offsets[1:])
         batch = Batch(
-            np.array([r[0] for r in requests], "<u8"), np.array([r[1] for r in requests], "<u4"), np.concatenate([r[2] for r in requests]),
-            np.concatenate(moves), np.concatenate([[0], np.cumsum([len(m) for m in moves])]),
-        )  # fmt: skip
-        counts = np.diff(batch.offsets)
+            np.fromiter(requests, layout.HEADER["game"], len(requests)),
+            np.fromiter((r.decision for r in requests.values()), layout.HEADER["decision"], len(requests)),
+            np.concatenate(positions).view(layout.POSITION),
+            np.concatenate(moves).view(layout.MOVE),
+            offsets,
+        )
         try:
             chosen = np.asarray(self.bot.decide(batch), "i8")
             if chosen.shape != counts.shape or (chosen < 0).any() or (chosen >= counts).any():
@@ -105,9 +137,11 @@ class BatchSession(Session):
         except Exception:
             log.exception("the bot failed on %d decisions", len(batch))
             chosen = np.random.default_rng().integers(0, counts)
-        if not isinstance(requests[0][0], np.generic):
-            for i, r in enumerate(requests):
-                self.send({"type": "act", "game_id": r[0], "decision": r[1], "move": r[4][chosen[i]]})
+        if not self.link.binary:
+            for i, (game, request) in enumerate(requests.items()):
+                self.send(
+                    {"type": "act", "game_id": game, "decision": request.decision, "move": request.legal[chosen[i]]}
+                )
             return
         acts = np.zeros(len(batch), ACT)
         acts["header"]["type"] = layout.MESSAGE_CODES["act"]
@@ -117,26 +151,28 @@ class BatchSession(Session):
         self.link.send(acts.tobytes())
 
 
-def _binary(request: Any) -> tuple[Any, ...]:
+def _binary(request: Request) -> tuple[Array, Array]:
     """A request in the JSON form as the arrays of the binary one."""
     position = np.zeros(1, layout.POSITION)
     p, o = position[0], request.observation
     p["kind"] = layout.PENDING_CODES[request.kind]
+    p["events"] = len(request.events)
     p["legal"], p["time_left_ms"] = len(request.legal), request.time_left_ms
     p["clocks_ms"][: len(request.clocks_ms)] = request.clocks_ms
     into = p["observation"]
     into["seats"], into["pending"] = len(o["players"]), layout.PENDING_CODES[o["pending"] or "none"]
-    for name in ("viewer", "to_move"):
-        into[name] = layout.ABSENT if o[name] is None else o[name]
-    for name in ("turn", "turn_cap", "final_round", "bank", "decks"):
-        into[name] = o[name]
+    into["viewer"] = layout.ABSENT if o["viewer"] is None else o["viewer"]
+    into["to_move"] = layout.ABSENT if o["to_move"] is None else o["to_move"]
+    into["turn"], into["turn_cap"] = o["turn"], o["turn_cap"]
+    into["final_round"] = o["final_round"]
+    into["bank"], into["decks"] = o["bank"], o["decks"]
     into["market"] = [layout.ABSENT if card is None else card for card in o["market"]]
     into["nobles"] = (o["nobles"] + [layout.ABSENT] * 5)[:5]
     into["players"]["reserved_card"] = layout.ABSENT
     for seat, player in enumerate(o["players"]):
         to = into["players"][seat]
-        for name in ("tokens", "bonuses", "prestige", "eliminated"):
-            to[name] = player[name]
+        to["tokens"], to["bonuses"] = player["tokens"], player["bonuses"]
+        to["prestige"], to["eliminated"] = player["prestige"], player["eliminated"]
         for i, reserved in enumerate(player["reserved"]):
             to["reserved_tier"][i] = reserved["tier"]
             to["reserved_card"][i] = layout.ABSENT if reserved["card"] is None else reserved["card"]
@@ -146,13 +182,14 @@ def _binary(request: Any) -> tuple[Any, ...]:
     moves = np.zeros(len(request.legal), layout.MOVE)
     moves["arg"] = moves["noble"] = layout.ABSENT
     for i, move in enumerate(request.legal):
-        for main in ("take", "reserve", "reserve_deck", "buy", "buy_reserved"):
-            if main in move:
-                moves["main"][i] = layout.MAIN_CODES[main]
+        fields: Mapping[str, Any] = move
+        for main, code in layout.MAIN_CODES.items():
+            if main in fields and main != "none":
+                moves["main"][i] = code
                 if main != "take":
-                    moves["arg"][i] = move[main]
+                    moves["arg"][i] = fields[main]
         moves["noble"][i] = move.get("noble", layout.ABSENT)
         for gems in ("take", "pay", "discard"):
-            if gems in move:
-                moves["gems"][i] = move[gems]
-    return request.game_id, request.decision, position, moves, request.legal
+            if gems in fields:
+                moves["gems"][i] = fields[gems]
+    return position, moves

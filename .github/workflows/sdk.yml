@@ -29,7 +29,7 @@ jobs:
             ~/.cache/go-build
           key: sdk-linux-${{ hashFiles('go.sum', 'mise.toml') }}
       - run: go build -o bin/ ./server/cmd/facetline
-      - run: uv run --python ${{ matrix.python }} pytest -q
+      - run: uv run --python ${{ matrix.python }} python -m pytest -q
         working-directory: sdk/python
         shell: bash
         env:
