@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -326,18 +327,39 @@ func TestLifeOfABot(t *testing.T) {
 	if none := town.get("/v1/ladders/{ladder}/standings", "/v1/ladders/3p/standings?q=nobody"); none["ranked"] != 1.0 || none["total"] != 0.0 {
 		t.Errorf("a search without a match says %v", none)
 	}
-	// House bots join the history only when asked to, and after every ranked bot.
-	drawn := func(path string) (kinds []string) {
-		for _, line := range town.get("/v1/ladders/{ladder}/rating-history", path)["series"].([]any) {
-			kinds = append(kinds, line.(map[string]any)["bot"].(map[string]any)["kind"].(string))
+	// House bots join the ranking and the history only when asked to, and after every ranked bot.
+	kinds := func(list any) (kinds []string) {
+		for _, item := range list.([]any) {
+			kinds = append(kinds, item.(map[string]any)["bot"].(map[string]any)["kind"].(string))
 		}
 		return kinds
 	}
-	if kinds := drawn("/v1/ladders/3p/rating-history"); !slices.Equal(kinds, []string{"user"}) {
-		t.Errorf("the history draws %v", kinds)
+	filled := func(kinds []string) bool {
+		return len(kinds) > 2 && kinds[0] == "user" && !slices.Contains(kinds[1:], "user")
 	}
-	if kinds := drawn("/v1/ladders/3p/rating-history?fill=house"); len(kinds) < 2 || kinds[0] != "user" || slices.Contains(kinds[1:], "user") {
-		t.Errorf("the filled history draws %v", kinds)
+	const history, ranking = "/v1/ladders/{ladder}/rating-history", "/v1/ladders/{ladder}/standings"
+	if drawn := kinds(town.get(history, "/v1/ladders/3p/rating-history")["series"]); !slices.Equal(drawn, []string{"user"}) {
+		t.Errorf("the history draws %v", drawn)
+	}
+	if drawn := kinds(town.get(history, "/v1/ladders/3p/rating-history?fill=house")["series"]); !filled(drawn) {
+		t.Errorf("the filled history draws %v", drawn)
+	}
+	// All house bots have one owner, whose others the filter would drop if they were ranked.
+	full := town.get(ranking, "/v1/ladders/3p/standings?fill=house&top_per_owner=true")
+	if rows := full["rows"].([]any); !filled(kinds(rows)) || full["ranked"] != 1.0 || full["total"] != float64(len(rows)) {
+		t.Errorf("the filled ranking is %v", full)
+	}
+	var paged []any
+	for path := "/v1/ladders/3p/standings?fill=house&top_per_owner=true&limit=1"; ; {
+		page := town.get(ranking, path)
+		paged = append(paged, page["rows"].([]any)...)
+		if page["next"] == nil || len(paged) > len(full["rows"].([]any)) {
+			break
+		}
+		path = "/v1/ladders/3p/standings?fill=house&top_per_owner=true&limit=1&cursor=" + page["next"].(string)
+	}
+	if !reflect.DeepEqual(paged, full["rows"]) {
+		t.Errorf("page by page the filled ranking is %v, at once %v", paged, full["rows"])
 	}
 	// In Santiago the clocks go forward at midnight: that day begins at one o'clock.
 	days := town.get("/v1/bots/{bot_id}/activity", fmt.Sprintf("/v1/bots/%d/activity?period=1y&tz=America/Santiago", botID))

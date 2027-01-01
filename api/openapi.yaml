@@ -83,16 +83,19 @@ paths:
     get:
       tags: [ladders]
       operationId: getStandings
-      summary: Ranked bots by official rating.
+      summary: Bots by official rating, the ranked ones first.
       description: |
         Rows are general bots that meet every listing condition, from the ladder's current rating
         run. A bot that has been paused, retired or suspended since that run is left out at once,
-        and an extra run then closes the gap in the ranks. `domain` spans the intervals of all
+        and an extra run then closes the gap in the ranks. With `fill`, while fewer than eight bots
+        are ranked, the ladder's house bots follow them, strongest first and without rank. Filters,
+        `total` and `domain` cover them too; `ranked` never does. `domain` spans the intervals of all
         rows matching the filters, before paging, so that range marks share one scale.
       parameters:
         - {$ref: '#/components/parameters/Ladder'}
         - {name: q, in: query, description: Bot or owner name, schema: {type: string, maxLength: 39}}
         - {name: top_per_owner, in: query, description: Keep each owner's best bot only, schema: {type: boolean, default: false}}
+        - {name: fill, in: query, description: Who joins a ranking of fewer than eight bots, schema: {enum: [house]}}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
       responses:
@@ -1656,8 +1659,7 @@ components:
 
     HouseRow:
       type: object
-      description: The counts are those of the run, as in a StandingRow, and zero or empty until one includes the bot.
-      required: [bot, policy, anchor, official, quick, games, placement_credits, eliminations, last_played_at, house_games, general_games, general_owners]
+      required: [bot, policy, anchor, official, quick]
       properties:
         bot: {$ref: '#/components/schemas/BotRef'}
         policy: {type: string}
@@ -1666,13 +1668,6 @@ components:
           description: Null until a run includes the bot.
           oneOf: [{$ref: '#/components/schemas/Official'}, {type: 'null'}]
         quick: {$ref: '#/components/schemas/Quick'}
-        games: {type: integer}
-        placement_credits: {type: array, items: {type: number}}
-        eliminations: {type: integer}
-        last_played_at: {type: [string, 'null'], format: date-time}
-        house_games: {type: integer}
-        general_games: {type: integer}
-        general_owners: {type: integer}
 
     RatingPoint:
       type: object

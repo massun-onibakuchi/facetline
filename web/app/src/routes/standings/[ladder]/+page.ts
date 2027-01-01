@@ -24,14 +24,11 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
   if (!current) error(404, "No such ladder");
 
   const now = Date.now();
-  const official = tab === "official" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder }, query: { q, top_per_owner: top || undefined, cursor, limit: SIZE } })) : null;
-  const houseOf = () => orFail(read(fetch, "/v1/ladders/{ladder}/standings/house", { params: { ladder } }));
-  const [history, ranking, provisional, house] = await Promise.all([
+  const [history, official, provisional, house] = await Promise.all([
     orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
-    official,
+    tab === "official" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder }, query: { q, top_per_owner: top || undefined, fill: "house", cursor, limit: SIZE } })) : null,
     tab === "provisional" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/provisional", { params: { ladder }, query: { q, cursor, limit: SIZE } })) : null,
-    // A ranking shorter than the chart also shows the house bots, and stands without them if they cannot be read.
-    tab === "house" ? houseOf() : official?.then(({ run, ranked }) => (run && ranked < SERIES.length && !cursor ? houseOf().catch(() => null) : null)) ?? null,
+    tab === "house" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/house", { params: { ladder } })) : null,
   ]);
-  return { size: SIZE, ladders, current, period, tab, q, top, bots, trail, history, official: ranking, provisional, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
+  return { size: SIZE, ladders, current, period, tab, q, top, bots, trail, history, official, provisional, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
 };
