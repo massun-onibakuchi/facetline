@@ -1,4 +1,4 @@
-# When people are told (docs/specs/infrastructure.md). Prometheus rules, which every service that takes
+# When people are told (ARCHITECTURE.md, section 10.6). Prometheus rules, which every service that takes
 # the metrics can load.
 groups:
   - name: play

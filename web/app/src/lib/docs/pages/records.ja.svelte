@@ -22,7 +22,7 @@
 		<table class="table">
 			<thead><tr><th>ファイル</th><th>内容</th><th>API</th></tr></thead>
 			<tbody>
-				<tr><td>記録 <code>facetline-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナ側の情報（部門、席と bot、時刻、レートの増減、代打ちの方策、無効の印）が記録に付与されます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
+				<tr><td>記録 <code>facetline-record-v1</code></td><td>審判が残した対局そのものです。秘密のシャッフルの結果（<code>setup</code>）、提出された手の全部、脱落、結果。再生に乱数は要らず、ルールだけが要ります。アリーナは対局の番号、部門、結果ログでの通番、時刻、各席の bot の番号、代打ちの方策を付け加えます。名前、レートの増減、無効の印はファイルに含まれず、API で取得できます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
 				<tr><td>リプレイバンドル <code>facetline-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
 				<tr><td>レポート <code>facetline-reports-v1</code></td><td>bot が手に添えた分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も提出しなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
 				<tr><td>カタログ</td><td>ルールセットのカードと貴族です。SHA-256 のダイジェストのもとで不変で、ダイジェストは各ルールセットに書かれています。</td><td><code>ruleset.catalog</code> のリンク</td></tr>

@@ -1,6 +1,6 @@
 # One Facetline host: every role as its own container, so that a role can move to another host by
 # moving its service and pointing its connection settings at the right place.
-# docs/specs/infrastructure.md explains the topology, the edge in front of it and how it scales.
+# ARCHITECTURE.md explains the topology and the edge in front of it.
 #
 #   docker compose run --rm admin migrate                 deploy/.env from deploy/example.env; before every update
 #   docker compose run --rm admin init                    once: ladders, house bots

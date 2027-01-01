@@ -87,5 +87,5 @@
 </Section>
 
 <Section id="changes" title="Notice of competition changes">
-	<p>We aim to announce changes to time controls, matchmaking, ratings and penalties at least 7 days in advance and new rulesets at least 14 days in advance. See <a class="link" href="/v1/settings" rel="external">settings and history</a> for past values.</p>
+	<p>Changes to time controls, matchmaking, ratings and penalties are announced at least 7 days in advance, and new rulesets at least 14 days in advance. See <a class="link" href="/v1/settings" rel="external">settings and history</a> for past values.</p>
 </Section>
