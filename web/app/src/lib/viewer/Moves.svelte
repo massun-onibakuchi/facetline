@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { Catalog, GameSeat, Move } from "@facetline/client";
 	import type { ViewerState } from "@facetline/viewer";
-	import { summarize } from "@facetline/viewer";
-	import { percent, seconds } from "#lib/format.ts";
+	import { expectedPlace, summarize } from "@facetline/viewer";
+	import { decimal, percent, seconds } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import Act from "./Act.svelte";
 	import Pip from "./Pip.svelte";
@@ -64,8 +64,16 @@
 						{#if row.rev === selected && shownReport && replay}
 							<tr class="detail"><td colspan="4">
 								<p class="caption">{text.now.selfReported} · {text.now.reportFrom(shownReport.seat + 1)}</p>
-								{#if shownReport.first_place}
-									<p class="chips">{#each shownReport.first_place as p, seat (seat)}<span class="badge"><Pip {seat} size={10} />{who(seat)} {percent(lang, p, 1, 0)}</span>{/each}</p>
+								{#if shownReport.placement_probabilities}
+									{#if replay.seats === 2}
+										<p class="chips">{#each shownReport.placement_probabilities as places, seat (seat)}<span class="badge"><Pip {seat} size={10} />{who(seat)} {percent(lang, places[0]!, 1, 0)}</span>{/each}</p>
+									{:else}
+										<table class="table forecast"><thead><tr><th>{text.now.by}</th>{#each shownReport.placement_probabilities as _, i (i)}<th class="num">{text.now.place(i + 1)}</th>{/each}<th class="num">{text.now.expected}</th></tr></thead>
+											<tbody>{#each shownReport.placement_probabilities as places, seat (seat)}
+												<tr><td><span class="who"><Pip {seat} size={10} /><span class="clip">{who(seat)}</span></span></td>{#each places as p, i (i)}<td class="num">{percent(lang, p, 1, 0)}</td>{/each}<td class="num"><b>{decimal(lang, expectedPlace(places), 2)}</b></td></tr>
+											{/each}</tbody>
+										</table>
+									{/if}
 								{/if}
 								{#if shownReport.candidates?.length}
 									<table class="table cands"><thead><tr><th>{text.now.candidates}</th><th class="num">{text.now.value}</th><th class="num">{text.now.visits}</th></tr></thead>
@@ -104,11 +112,14 @@
 		.who { max-width: 10ch; gap: 5px }
 		.pick { min-width: 24px }
 		td, th { padding-inline: 4px !important }
+		.forecast .who { max-width: 7ch }
+		.forecast th:last-child { white-space: normal }
 	}
 	.detail { cursor: default; background: var(--color-selected) }
 	.detail td { height: auto !important; padding: 8px 12px 12px; display: table-cell }
 	.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 }
-	.cands { margin: 6px 0 }
-	.cands td { height: 32px !important }
+	.cands, .forecast { margin: 6px 0 }
+	.cands td, .forecast td { height: 32px !important }
+	.forecast :is(td, th) { padding-inline: 4px !important }
 	.note { margin-top: 6px; overflow-wrap: anywhere }
 </style>

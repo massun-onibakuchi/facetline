@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"math"
 	"slices"
 	"strconv"
 	"unicode/utf8"
@@ -20,6 +21,9 @@ const (
 
 	maxCandidates = 8
 	maxNote       = 280
+
+	// How far the chances of one seat may sum from 1: four of them rounded to two decimals.
+	maxRounding = 0.02 + 1e-9
 )
 
 // Kind tells the messages a bot can send apart.
@@ -351,10 +355,10 @@ func AppendAct(b []byte, form Form, game int64, decision uint32, m engine.Move) 
 
 // report is the schema's Report.
 type report struct {
-	FirstPlace []float64   `json:"first_place,omitempty"`
-	Candidates []candidate `json:"candidates,omitempty"`
-	Nodes      *uint64     `json:"nodes,omitempty"`
-	Note       string      `json:"note,omitempty"`
+	PlacementProbabilities [][]float64 `json:"placement_probabilities,omitempty"`
+	Candidates             []candidate `json:"candidates,omitempty"`
+	Nodes                  *uint64     `json:"nodes,omitempty"`
+	Note                   string      `json:"note,omitempty"`
 }
 
 type candidate struct {
@@ -378,8 +382,8 @@ func CheckReport(raw []byte, seats int) []byte {
 	if decoder.Decode(&r) != nil || decoder.More() {
 		return nil
 	}
-	if r.FirstPlace != nil && len(r.FirstPlace) != seats || len(r.Candidates) > maxCandidates || utf8.RuneCountInString(r.Note) > maxNote ||
-		slices.ContainsFunc(r.FirstPlace, func(p float64) bool { return p < 0 || p > 1 }) ||
+	if r.PlacementProbabilities != nil && len(r.PlacementProbabilities) != seats || len(r.Candidates) > maxCandidates || utf8.RuneCountInString(r.Note) > maxNote ||
+		slices.ContainsFunc(r.PlacementProbabilities, func(places []float64) bool { return !isDistribution(places, seats) }) ||
 		slices.ContainsFunc(r.Candidates, func(c candidate) bool { return c.Move == nil }) {
 		return nil
 	}
@@ -388,4 +392,16 @@ func CheckReport(raw []byte, seats int) []byte {
 		return nil
 	}
 	return kept
+}
+
+// isDistribution says whether places holds a chance for each of n places, and they make a whole.
+func isDistribution(places []float64, n int) bool {
+	sum := 0.0
+	for _, p := range places {
+		if p < 0 || p > 1 {
+			return false
+		}
+		sum += p
+	}
+	return len(places) == n && math.Abs(sum-1) <= maxRounding
 }

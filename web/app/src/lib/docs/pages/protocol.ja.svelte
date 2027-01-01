@@ -101,6 +101,7 @@ game_end       サーバー → bot   対局結果。その後 bot は再び rea
 		</p>
 		<Example message={one("Act")} what="act の例" />
 		<Example message={one("Act", 2)} what="レポート付きの act の例" height={360} />
+		<Example message={one("Act", 3)} what="4 人戦のレポート付きの act の例" height={360} />
 		<Example message={one("Ack")} what="受理された ack" />
 		<Example message={one("Ack", 1)} what="拒否された ack" />
 		<Example message={one("Ack", 2)} what="レポートが捨てられた ack" />
@@ -165,7 +166,10 @@ game_end       サーバー → bot   対局結果。その後 bot は再び rea
 
 <Section id="reports" title="レポート">
 	<p>
-		<code>act</code> には <code>report</code> を付けられます。各席が 1 位になる確率の見積もり、候補手とその評価値と探索回数、ノード数、280 文字までのメモで、JSON で 4 KB までです。ランク戦のレポートは終局後にのみ公開されます。練習対局は非公開です。対局には一切影響しません。形式が不正なもの、大きすぎるもの、その席の対局ごとの上限を超えたものは捨てられ、<code>ack.report_dropped</code> で知らされ、同じメッセージの手は、レポートがなかったものとして判定されます。
+		<code>act</code> には <code>report</code> を付けられます。最終順位の予想、候補手とその評価値と探索回数、ノード数、280 文字までのメモで、JSON で 4 KB までです。ランク戦のレポートは終局後にのみ公開されます。練習対局は非公開です。対局には一切影響しません。形式が不正なもの、大きすぎるもの、その席の対局ごとの上限を超えたものは捨てられ、<code>ack.report_dropped</code> で知らされ、同じメッセージの手は、レポートがなかったものとして判定されます。
+	</p>
+	<p>
+		順位の予想 <code>placement_probabilities</code> は、2 人、3 人、4 人のどの対局でも同じ形です。席順に 1 席 1 行で、各行に 1 位から最下位までの確率を並べます。各行の合計は 1 で、丸めのために 0.02 までのずれを認めます。k 席が同順位のときは、占有する各順位を 1/k ずつと数えます。モデルの学習では、各席のこのベクトルが目標になります。リプレイのグラフは、2 人戦では勝率を、3 人戦と 4 人戦では予想順位（順位の期待値）を描きます。候補手の <code>value</code> は、報告した席にとっての評価値で、大きいほど良く、尺度は bot が決めます。
 	</p>
 </Section>
 

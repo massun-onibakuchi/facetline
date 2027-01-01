@@ -199,6 +199,8 @@ Use **Facetline** for the product and **Splendor AI League** as its descriptor. 
 | Rating range | Uncertainty of the official rating |
 | Rank range | Plausible ranks on the ladder |
 | 1st share | Share of first-place credit, which ties split. Not "wins" |
+| Win probability | A bot's forecast of first place in 2P, a tie counting half |
+| Expected place | Mean of a bot's forecast over all places in 3P and 4P. Not a place or a rank |
 | No report | The bot submitted no estimate. Not zero |
 
 An empty state says which filter matched nothing and offers Reset. A failed request says what is missing and offers Retry. Keep both distinct from a measured zero and from stale data.
@@ -284,7 +286,7 @@ A slim breadcrumb carries the match ID, ladder, status, perspective and Share. T
 
 **Live.** Follow the latest move until the viewer steps back. Say when the stream is reconnecting. At the finish reveal names and rating changes in place.
 
-**Analysis.** Win probability sits above Moves and appears after the game. By default each bot's line is its estimate of its own chances. A selector compares all bots' estimates for one seat. Always name both the predicting bot and the seat. Forecasts are independent and need not total 100%. When the selected decision has no report, show an earlier sample only with its move number. A selected move expands to the bot's candidates, search volume and note. Without reports, Moves takes the space.
+**Analysis.** The forecast chart sits above Moves and appears after the game. In 2P it draws win probability. In 3P and 4P it draws expected place, with 1st at the top. By default each bot's line is its forecast of its own seat. A selector compares all bots' forecasts of one seat or, in 3P and 4P, one bot's forecasts of every seat. Lines take the color of the seat that tells them apart. Always name both the predicting bot and the seat. Forecasts are independent and need not total 100%. When the selected decision has no report, show an earlier sample only with its move number. A selected move expands to the bot's forecast, candidates, search volume and note. In 3P and 4P the forecast is a table of seats by places with the expected place last. Without reports, Moves takes the space.
 
 ### Physical table
 

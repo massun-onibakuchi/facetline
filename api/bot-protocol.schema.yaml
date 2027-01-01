@@ -457,12 +457,23 @@ $defs:
     type: object
     additionalProperties: false
     properties:
-      first_place:
-        description: The bot's estimate of each seat's probability of finishing first.
+      placement_probabilities:
+        description: |
+          The bot's forecast of the final standing. `[seat][place - 1]` is the probability that the
+          seat finishes at that place, so there is one row per seat of the game, the reporter's own
+          and eliminated ones included, and one column per place. Each row sums to 1 within 0.02; a
+          report with any other row is dropped. Columns of a consistent forecast sum to 1 as well,
+          which is not checked. A tie of k seats counts as 1/k for each of the k places they share:
+          the training target of a seat is that vector, one-hot without a tie. With two seats the
+          first column is the win probability, a tie counting half.
         type: array
         minItems: 2
         maxItems: 4
-        items: {type: number, minimum: 0, maximum: 1}
+        items:
+          type: array
+          minItems: 2
+          maxItems: 4
+          items: {type: number, minimum: 0, maximum: 1}
       candidates:
         type: array
         maxItems: 8
@@ -472,7 +483,9 @@ $defs:
           additionalProperties: false
           properties:
             move: {$ref: '#/$defs/Move'}
-            value: {type: number}
+            value:
+              description: How good the move is for the reporting seat, higher being better, on a scale of the bot's own.
+              type: number
             visits: {type: integer, minimum: 0}
       nodes: {type: integer, minimum: 0}
       note: {type: string, maxLength: 280}
@@ -955,9 +968,20 @@ $defs:
         decision: 14
         move: {buy: 2, pay: [0, 0, 1, 0, 2, 1]}
         report:
-          first_place: [0.38, 0.62]
+          placement_probabilities: [[0.38, 0.62], [0.62, 0.38]]
           candidates:
             - {move: {buy: 2, pay: [0, 0, 1, 0, 2, 1]}, value: 0.62, visits: 311}
             - {move: {reserve_deck: 2}, value: 0.55, visits: 120}
           nodes: 512
           note: tempo over denial
+      - type: act
+        game_id: 861
+        decision: 22
+        move: {reserve: 5}
+        report:
+          placement_probabilities:
+            - [0.46, 0.28, 0.17, 0.09]
+            - [0.27, 0.32, 0.25, 0.16]
+            - [0.18, 0.25, 0.31, 0.26]
+            - [0.09, 0.15, 0.27, 0.49]
+          nodes: 2048

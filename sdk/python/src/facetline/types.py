@@ -87,7 +87,9 @@ class Candidate(_Candidate, total=False):
 class Report(TypedDict, total=False):
     """What a bot thinks, published when the game is over. At most 4 KB as JSON."""
 
-    first_place: list[float]
+    placement_probabilities: list[list[float]]
+    """`[seat][place - 1]`: the chance of every seat to finish at every place. Each row sums to 1; a tie
+    of k seats counts as 1/k for each place they share."""
     candidates: list[Candidate]
     nodes: int
     note: str

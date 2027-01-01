@@ -1,6 +1,6 @@
 import type { Clocks, Game, GameDetail, GameWatcher, Link, LiveSnapshot, PublicPosition, Step } from "@facetline/client";
 import { type Anchor, anchor, remaining } from "./clock.ts";
-import { type Perspective, type Query, cursorOf, queryOf } from "./query.ts";
+import { type Focus, type Perspective, type Query, cursorOf, queryOf } from "./query.ts";
 import type { Hidden, Replay } from "./replay.ts";
 import { type Row, group, rowOf } from "./rows.ts";
 
@@ -44,7 +44,7 @@ export interface ViewerState {
   playing: boolean;
   speed: number;
   view: Perspective;
-  target: number | null;
+  focus: Focus | null;
   /** Null until the first position of a live game arrives. */
   position: PublicPosition | null;
   /** The step that led to the position, if it is known. */
@@ -90,7 +90,7 @@ export class Viewer {
   #playing = false;
   #speed = 1;
   #view: Perspective = "public";
-  #target: number | null = null;
+  #focus: Focus | null = null;
   #arrival: Arrival = { id: 0, how: "show" };
   #anchor: Anchor | null = null;
   #stop: (() => void) | null = null;
@@ -170,24 +170,30 @@ export class Viewer {
     this.#publish();
   }
 
-  setTarget(target: number | null): void {
-    this.#target = target !== null && target >= 0 && target < this.#seats() ? target : null;
+  setFocus(focus: Focus | null): void {
+    this.#focus = this.#valid(focus);
     this.#publish();
   }
 
   /** Follows a query: a link, or the back button. */
   apply(query: Query): void {
     this.setView(query.view);
-    this.setTarget(query.target);
+    this.setFocus(query.focus);
     if (this.#mode === "replay") this.seek(cursorOf(this.#rows, query));
   }
 
   /** The query that brings a reader back to this position and view. */
-  query(): string { return this.#mode === "replay" ? queryOf(this.#rows, this.#at, this.#view, this.#target) : ""; }
+  query(): string { return this.#mode === "replay" ? queryOf(this.#rows, this.#at, this.#view, this.#focus) : ""; }
 
   destroy(): void { this.#stop?.(); this.#listeners.clear(); }
 
   #seats(): number { return this.#replay?.seats ?? this.#game.seats; }
+
+  /** In a game of two, one bot's forecasts of both seats are the same line twice, so that focus is for larger games. */
+  #valid(focus: Focus | null): Focus | null {
+    const seats = this.#seats();
+    return focus && focus.seat < seats && (focus.on === "target" || seats > 2) ? focus : null;
+  }
 
   #open(replay: Replay, query?: Query): void {
     this.#mode = "replay";
@@ -200,7 +206,7 @@ export class Viewer {
     this.#anchor = null;
     if (query) {
       this.#view = typeof query.view === "number" && query.view >= replay.seats ? "public" : query.view;
-      this.#target = query.target !== null && query.target < replay.seats ? query.target : null;
+      this.#focus = this.#valid(query.focus);
       this.#at = cursorOf(this.#rows, query);
     }
   }
@@ -298,7 +304,7 @@ export class Viewer {
       mode: this.#mode, link: this.#link, game: this.#game, seats: this.#seats(),
       published: replay !== null || ("published" in this.#game && this.#game.published),
       at: this.#at, first: this.#known[0] ?? 0, last: this.#known.at(-1) ?? 0,
-      following: live && this.#following, playing: this.#playing, speed: this.#speed, view: this.#view, target: this.#target,
+      following: live && this.#following, playing: this.#playing, speed: this.#speed, view: this.#view, focus: this.#focus,
       position, previous: (this.#at > 0 ? this.#stepOf(this.#at) : undefined) ?? null,
       marked: this.#rows[this.#at] ?? null, rows: this.#rows,
       hidden: replay ? replay.hidden(this.#at, this.#view) : [],

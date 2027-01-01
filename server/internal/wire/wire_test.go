@@ -164,17 +164,21 @@ func TestReadBinary(t *testing.T) {
 
 func TestCheckReport(t *testing.T) {
 	for raw, want := range map[string]string{
-		`{ "first_place": [0.38, 0.62], "nodes": 512, "note": "a <b>" }`:       `{"first_place":[0.38,0.62],"nodes":512,"note":"a \u003cb\u003e"}`,
-		`{"candidates":[{"move":{"reserve_deck":2},"value":-0.5,"visits":3}]}`: `{"candidates":[{"move":{"reserve_deck":2},"value":-0.5,"visits":3}]}`,
-		`{"first_place":[0.2,0.3,0.5]}`:                                        "",
-		`{"first_place":[1.2,0]}`:                                              "",
-		`{"candidates":[{"value":1}]}`:                                         "",
-		`{"candidates":[{"move":{"take":[1]}}]}`:                               "",
-		`{"nodes":-1}`:                                                         "",
-		`{"extra":1}`:                                                          "",
-		`null`:                                                                 "",
-		`{"nodes":1} {}`:                                                       "",
-		`{"note":"` + strings.Repeat("あ", 281) + `"}`:                          "",
+		`{ "placement_probabilities": [[0.38, 0.62], [0.62, 0.38]], "nodes": 512, "note": "a <b>" }`: `{"placement_probabilities":[[0.38,0.62],[0.62,0.38]],"nodes":512,"note":"a \u003cb\u003e"}`,
+		`{"candidates":[{"move":{"reserve_deck":2},"value":-0.5,"visits":3}]}`:                       `{"candidates":[{"move":{"reserve_deck":2},"value":-0.5,"visits":3}]}`,
+		`{"placement_probabilities":[[0.38,0.6],[0.62,0.38]]}`:                                       `{"placement_probabilities":[[0.38,0.6],[0.62,0.38]]}`, // rounding
+		`{"placement_probabilities":[[0.38,0.5],[0.62,0.38]]}`:                                       "",
+		`{"placement_probabilities":[[1.2,-0.2],[0,1]]}`:                                             "",
+		`{"placement_probabilities":[[0.38,0.62]]}`:                                                  "",
+		`{"placement_probabilities":[[1],[1]]}`:                                                      "",
+		`{"placement_probabilities":[[1,0,0],[0,1,0],[0,0,1]]}`:                                      "",
+		`{"candidates":[{"value":1}]}`:                                                               "",
+		`{"candidates":[{"move":{"take":[1]}}]}`:                                                     "",
+		`{"nodes":-1}`:                                                                               "",
+		`{"extra":1}`:                                                                                "",
+		`null`:                                                                                       "",
+		`{"nodes":1} {}`:                                                                             "",
+		`{"note":"` + strings.Repeat("あ", 281) + `"}`:                                                "",
 	} {
 		if got := string(CheckReport([]byte(raw), 2)); got != want {
 			t.Errorf("%s: got %q, want %q", raw, got, want)

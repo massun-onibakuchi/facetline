@@ -101,6 +101,7 @@ game_end       arena → bot   the result; then ready again`;
 		</p>
 		<Example message={one("Act")} what="an act example" />
 		<Example message={one("Act", 2)} what="an act example with a report" height={360} />
+		<Example message={one("Act", 3)} what="an act example with a report in a game of four" height={360} />
 		<Example message={one("Ack")} what="an accepted ack" />
 		<Example message={one("Ack", 1)} what="a refused ack" />
 		<Example message={one("Ack", 2)} what="an accepted ack whose report was dropped" />
@@ -165,7 +166,10 @@ game_end       arena → bot   the result; then ready again`;
 
 <Section id="reports" title="Reports">
 	<p>
-		An <code>act</code> may carry a <code>report</code>: the bot's estimate of each seat's chance to finish first, candidate moves with values and visits, a node count and a note of up to 280 characters, at most 4 KB as JSON. Ranked reports become public only after the game ends. Practice games are private. They never touch play: a report that is malformed, too large, or past the seat's total for the game is dropped, <code>ack.report_dropped</code> says so, and the move beside it is judged as if the report had not been sent.
+		An <code>act</code> may carry a <code>report</code>: a forecast of the final standing, candidate moves with values and visits, a node count and a note of up to 280 characters, at most 4 KB as JSON. Ranked reports become public only after the game ends. Practice games are private. They never touch play: a report that is malformed, too large, or past the seat's total for the game is dropped, <code>ack.report_dropped</code> says so, and the move beside it is judged as if the report had not been sent.
+	</p>
+	<p>
+		The forecast, <code>placement_probabilities</code>, has the same form with two, three and four seats: a row for every seat in seat order, and in it the probability of each place from first to last. A row sums to 1, give or take 0.02 for rounding. A tie of k seats counts as 1/k for each place they share, so a model is trained on that vector of each seat. The replay draws the win probability of a game of two, and the expected place of a game of three or four. A candidate's <code>value</code> is for the reporting seat, higher being better, on a scale of the bot's own.
 	</p>
 </Section>
 

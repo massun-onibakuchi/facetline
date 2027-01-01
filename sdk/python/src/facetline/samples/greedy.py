@@ -1,6 +1,7 @@
-"""Values every legal move by what it brings this turn, plays the best, and reports its guess of who wins."""
+"""Values every legal move by what it brings this turn, plays the best, and reports its guess of the standing."""
 
 import math
+from itertools import permutations
 
 import facetline
 from facetline import CARDS, COLORS, NOBLES
@@ -56,11 +57,18 @@ class Greedy(facetline.Bot):
         return max(request.legal, key=lambda move: self.value(move, o, me))
 
     def report(self, request: facetline.Request, move: facetline.Move) -> facetline.Report:
+        # Plackett-Luce: each place goes to one of the seats still without one, in proportion to its strength.
         strength = [
-            math.exp((p["prestige"] + sum(p["bonuses"])) / 4) if not p["eliminated"] else 0
+            math.exp((p["prestige"] + sum(p["bonuses"])) / 4) if not p["eliminated"] else 1e-9
             for p in request.observation["players"]
         ]
-        return {"first_place": [round(s / sum(strength), 3) for s in strength]}
+        seats = range(len(strength))
+        chances = [[0.0 for _ in seats] for _ in seats]
+        for order in permutations(seats):
+            chance = math.prod(strength[seat] / sum(strength[s] for s in order[i:]) for i, seat in enumerate(order))
+            for place, seat in enumerate(order):
+                chances[seat][place] += chance
+        return {"placement_probabilities": [[round(p, 3) for p in row] for row in chances]}
 
 
 if __name__ == "__main__":
