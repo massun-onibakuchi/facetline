@@ -360,20 +360,25 @@ func TestDisqualify(t *testing.T) {
 		<-ctx.Done()
 		return p.Legal[0]
 	}})
-	h.eventually(1, `SELECT count(*) FROM games WHERE status = 'live' AND mode = 'ranked'`)
-	h.arena.mu.Lock()
 	var order struct {
 		GameID int64 `json:"game_id"`
 		Seat   int   `json:"seat"`
 	}
-	for id, g := range h.arena.games {
-		for i, s := range g.opening.Seats {
-			if s.Name == "cheat" {
-				order.GameID, order.Seat = id, i
+	// The row of a game is there before the arena can find the game.
+	for deadline := time.Now().Add(20 * time.Second); order.GameID == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the bot got no game")
+		}
+		h.arena.mu.Lock()
+		for id, g := range h.arena.games {
+			for i, s := range g.opening.Seats {
+				if s.Name == "cheat" {
+					order.GameID, order.Seat = id, i
+				}
 			}
 		}
+		h.arena.mu.Unlock()
 	}
-	h.arena.mu.Unlock()
 	payload, _ := json.Marshal(order)
 	h.exec(`INSERT INTO arena_commands (kind, payload) VALUES ('disqualify', $1)`, payload)
 	h.eventually(1, `SELECT count(*) FROM game_seats WHERE elimination_reason = 'disqualified' AND placement = 2`)

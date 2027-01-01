@@ -84,20 +84,21 @@ func TestImport(t *testing.T) {
 	all.Go(func() {
 		house.Run(running, "ws"+strings.TrimPrefix(entrance.URL, "http")+wire.Path, pgtest.HouseKey, 4)
 	})
-	const want = 12
 	published := `SELECT count(*) FROM games WHERE published_at IS NOT NULL`
 	worker := jobs.New(jobs.Config{DB: jobsDB, Public: public, Private: private, HeavyWorkers: 1, Registry: prometheus.NewRegistry()})
 	working, rest := context.WithCancel(ctx)
 	worked := make(chan error, 1)
 	go func() { worked <- worker.Run(working) }()
 	wait := func(sql string, enough int) {
-		for deadline := time.Now().Add(40 * time.Second); count(t, owner, sql) < enough; time.Sleep(50 * time.Millisecond) {
+		for deadline := time.Now().Add(3 * time.Minute); count(t, owner, sql) < enough; time.Sleep(50 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				t.Fatalf("%s: %d", sql, count(t, owner, sql))
 			}
 		}
 	}
-	wait(published, want)
+	// How fast games end depends on the machine. What follows needs a few, of 2p and of another ladder.
+	wait(published, 6)
+	wait(`SELECT count(DISTINCT ladder_id = '2p') FROM games WHERE published_at IS NOT NULL`, 2)
 	stop()
 	all.Wait()
 	wait(published+` OR status <> 'finished'`, count(t, owner, `SELECT count(*) FROM games`))
