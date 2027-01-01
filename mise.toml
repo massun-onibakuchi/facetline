@@ -90,5 +90,9 @@ depends = ["build"]
 run = ["go test ./...", "pnpm -r test", "cd sdk/python && FACETLINE=\"$PWD/../../bin/facetline\" uv run pytest -q"]
 
 [tasks.dev]
-description = "Run the whole arena from source: http://localhost:5173 is the site, ws://localhost:7000/v1/bot plays"
-run = ["docker-compose up --detach --wait", "node tools/dev.mjs"]
+description = "Run this worktree's arena from source and print its site, API and bot URLs"
+run = "node tools/dev.mjs"
+
+[tasks."dev:down"]
+description = "Remove this worktree's development containers, keeping its data"
+run = "node tools/dev.mjs down"
