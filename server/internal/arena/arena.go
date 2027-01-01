@@ -52,7 +52,7 @@ type Arena struct {
 	store   store
 	feed    *feed.Publisher
 	metrics *metrics
-	badKeys *badKeys
+	badKeys, connects *perMinute
 
 	background sync.WaitGroup
 	ctx        context.Context // ends when the arena stops
@@ -134,7 +134,8 @@ type check struct {
 func New(ctx context.Context, config Config) (*Arena, error) {
 	a := &Arena{
 		config: config, store: store{config.DB}, ctx: ctx,
-		bots: map[int64]*bot{}, games: map[int64]*game{}, rehearsals: map[int64]int{}, perIP: map[string]int{}, badKeys: newBadKeys(),
+		bots: map[int64]*bot{}, games: map[int64]*game{}, rehearsals: map[int64]int{}, perIP: map[string]int{},
+		badKeys: newPerMinute(maxBadKeys), connects: newPerMinute(maxConnects),
 	}
 	a.metrics = newMetrics(config.Registry, a)
 	a.feed = feed.NewPublisher(a.metrics.readersDropped.Inc)
@@ -185,6 +186,7 @@ func (a *Arena) Run() {
 			}
 			a.forgetMeetings(time.Now())
 			a.badKeys.forget(time.Now())
+			a.connects.forget(time.Now())
 		}
 	}
 }

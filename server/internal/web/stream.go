@@ -112,6 +112,13 @@ func (r *relay) leave(a *audience, reader chan *frame) {
 	}
 }
 
+func takesGzip(r *http.Request) bool {
+	return slices.ContainsFunc(strings.Split(r.Header.Get("Accept-Encoding"), ","), func(e string) bool {
+		name, quality, _ := strings.Cut(strings.TrimSpace(e), ";")
+		return name == "gzip" && strings.ReplaceAll(quality, " ", "") != "q=0"
+	})
+}
+
 // stream writes the first frames and then whatever comes, until either side leaves.
 func stream(w http.ResponseWriter, r *http.Request, first []*frame, reader <-chan *frame) error {
 	w.(*recorder).stream = true
@@ -120,10 +127,7 @@ func stream(w http.ResponseWriter, r *http.Request, first []*frame, reader <-cha
 	h.Set("Content-Type", "text/event-stream")
 	h.Set("Cache-Control", "no-store, no-transform")
 	h.Set("X-Accel-Buffering", "no")
-	zipped := slices.ContainsFunc(strings.Split(r.Header.Get("Accept-Encoding"), ","), func(e string) bool {
-		name, quality, _ := strings.Cut(strings.TrimSpace(e), ";")
-		return name == "gzip" && strings.ReplaceAll(quality, " ", "") != "q=0"
-	})
+	zipped := takesGzip(r)
 	var lead []byte
 	if zipped {
 		h.Set("Content-Encoding", "gzip")
