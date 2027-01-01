@@ -1,0 +1,162 @@
+# Every commit of main that passed ci goes to staging: the host first, then the Worker, then a practice game.
+# Each commit has one image, built once and named after the commit.
+name: deploy
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit: {description: "Full SHA of a commit of main; empty for the newest", type: string, required: false}
+permissions:
+  contents: read
+
+jobs:
+  target:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: read, actions: read}
+    outputs:
+      commit: ${{ steps.target.outputs.commit }}
+      postgres: ${{ steps.target.outputs.postgres }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: main, fetch-depth: 0, persist-credentials: false}
+      - id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit || github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "Not a full SHA: $COMMIT"; exit 1; }
+          git merge-base --is-ancestor "$COMMIT" origin/main || { echo "$COMMIT is not on main."; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ] && [ "$COMMIT" != "$(git rev-parse origin/main)" ]; then
+            echo "main has moved on; the run of its newest commit deploys." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          passed=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --commit "$COMMIT" --status success --json databaseId --jq length)
+          [ "$passed" -gt 0 ] || { echo "ci has not passed on main for $COMMIT."; exit 1; }
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
+          # PostgreSQL restarts only when its image changes, so its name follows its directory.
+          echo "postgres=19-$(git rev-parse "$COMMIT:deploy/postgres")" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: target
+    if: needs.target.outputs.commit != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: read, packages: write}
+    concurrency: {group: "images-${{ needs.target.outputs.commit }}", cancel-in-progress: false}
+    env:
+      FACETLINE: ghcr.io/${{ github.repository_owner }}/facetline:${{ needs.target.outputs.commit }}
+      POSTGRES: ghcr.io/${{ github.repository_owner }}/facetline-postgres:${{ needs.target.outputs.postgres }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: "${{ needs.target.outputs.commit }}", persist-credentials: false}
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: known
+        run: |
+          for image in FACETLINE POSTGRES; do
+            if docker buildx imagetools inspect "${!image}" > /dev/null 2>&1; then echo "$image=true" >> "$GITHUB_OUTPUT"; fi
+          done
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: steps.known.outputs.FACETLINE != 'true'
+        with:
+          context: .
+          file: deploy/facetline/Dockerfile
+          platforms: linux/amd64
+          build-args: VERSION=${{ needs.target.outputs.commit }}
+          tags: ${{ env.FACETLINE }}
+          push: true
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: steps.known.outputs.POSTGRES != 'true'
+        with:
+          context: deploy/postgres
+          platforms: linux/amd64
+          tags: ${{ env.POSTGRES }}
+          push: true
+
+  staging:
+    needs: [target, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: {name: staging, url: "https://${{ vars.FACETLINE_DOMAIN }}"}
+    concurrency: {group: facetline-staging, cancel-in-progress: false}
+    permissions: {contents: read, id-token: write}
+    env:
+      COMMIT: ${{ needs.target.outputs.commit }}
+      FACETLINE_DOMAIN: ${{ vars.FACETLINE_DOMAIN }}
+      DATA_URL: ${{ vars.DATA_URL }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      WORKER_CPU_MS: ${{ vars.WORKER_CPU_MS }}
+    steps:
+      - name: Check the settings of the environment
+        env:
+          AWS_ROLE: ${{ vars.AWS_ROLE }}
+          HAS_CLOUDFLARE_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN != '' }}
+          HAS_BOT_TOKEN: ${{ secrets.SMOKE_BOT_TOKEN != '' }}
+        run: |
+          test "$FACETLINE_DOMAIN" = staging.facetline.dev
+          test "$DATA_URL" = https://staging-data.facetline.dev
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$AWS_ROLE" || { echo 'Missing AWS_ROLE: deploy/aws/access.yaml makes it'; exit 1; }
+          test "$HAS_CLOUDFLARE_TOKEN" = true || { echo 'Missing STAGING_CLOUDFLARE_API_TOKEN'; exit 1; }
+          test "$HAS_BOT_TOKEN" = true || { echo 'Missing SMOKE_BOT_TOKEN: the token of a bot on this arena'; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {ref: "${{ env.COMMIT }}", persist-credentials: false}
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with: {install_args: node pnpm uv}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @facetline/app build
+      - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --dry-run
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE }}
+          aws-region: ap-northeast-1
+      - name: Find the host, and start it if it is stopped
+        id: host
+        run: |
+          find() {
+            aws ec2 describe-instances --output text --query 'Reservations[].Instances[].[InstanceId,State.Name]' \
+              --filters Name=tag:Project,Values=facetline Name=tag:Environment,Values=staging \
+                Name=instance-state-name,Values=pending,running,stopping,stopped
+          }
+          hosts=$(find)
+          [ "$(grep -c . <<< "$hosts")" = 1 ] || { echo "Expected one host, found: $hosts"; exit 1; }
+          read -r id state <<< "$hosts"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          if [ "$state" = stopping ]; then aws ec2 wait instance-stopped --instance-ids "$id"; state=stopped; fi
+          if [ "$state" = stopped ]; then
+            echo "started=true" >> "$GITHUB_OUTPUT"
+            aws ec2 start-instances --instance-ids "$id" > /dev/null
+          fi
+          aws ec2 wait instance-running --instance-ids "$id"
+          for _ in {1..60}; do
+            online=$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$id" --query 'InstanceInformationList[].PingStatus' --output text)
+            if [ "$online" = Online ]; then exit 0; fi
+            sleep 5
+          done
+          echo "The host does not answer Session Manager."
+          exit 1
+      # A session does not pass on the exit status. The last line of update.sh says that it came to the end.
+      - name: Update the host
+        run: |
+          aws ssm start-session --target "${{ steps.host.outputs.id }}" --document-name facetline-staging-update --parameters "commit=$COMMIT" | tee "$RUNNER_TEMP/update.log"
+          tr -d '\r' < "$RUNNER_TEMP/update.log" | grep -qx "deployed $COMMIT"
+      - run: pnpm --filter @facetline/app exec cf deploy --prebuilt --tag "${COMMIT:0:12}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+      - run: uv run tools/smoke.py "$FACETLINE_DOMAIN" "$COMMIT"
+        timeout-minutes: 10
+        env:
+          FACETLINE_TOKEN: ${{ secrets.SMOKE_BOT_TOKEN }}
+      - name: Stop the host again
+        if: always() && steps.host.outputs.started == 'true'
+        run: aws ec2 stop-instances --instance-ids "${{ steps.host.outputs.id }}" > /dev/null
