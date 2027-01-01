@@ -104,7 +104,7 @@ jobs:
         env:
           AWS_ROLE: ${{ vars.AWS_ROLE }}
           HAS_CLOUDFLARE_TOKEN: ${{ secrets[inputs.environment == 'production' && 'CLOUDFLARE_API_TOKEN' || 'STAGING_CLOUDFLARE_API_TOKEN'] != '' }}
-          HAS_BOT_TOKEN: ${{ secrets.SMOKE_BOT_TOKEN != '' }}
+          HAS_BOT_TOKEN: ${{ secrets[inputs.environment == 'production' && 'BOT_TOKEN' || 'STAGING_BOT_TOKEN'] != '' }}
         run: |
           case "$ENVIRONMENT" in
             staging) domain=staging.facetline.dev data=https://staging-data.facetline.dev ;;
@@ -116,7 +116,7 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$AWS_ROLE" || { echo 'Missing AWS_ROLE: deploy/aws/access.yaml makes it'; exit 1; }
           test "$HAS_CLOUDFLARE_TOKEN" = true || { echo 'Missing the Cloudflare token'; exit 1; }
-          test "$HAS_BOT_TOKEN" = true || { echo 'Missing SMOKE_BOT_TOKEN: the token of a bot on this arena'; exit 1; }
+          test "$HAS_BOT_TOKEN" = true || { echo 'Missing the token of a bot on this arena'; exit 1; }
       # Without it the Worker, which takes every path, would take the API's too.
       - name: Require a direct API route before publishing the catch-all Worker
         if: inputs.environment == 'production'
@@ -182,7 +182,7 @@ jobs:
       - run: uv run tools/smoke.py "$FACETLINE_DOMAIN" "$COMMIT"
         timeout-minutes: 10
         env:
-          FACETLINE_TOKEN: ${{ secrets.SMOKE_BOT_TOKEN }}
+          FACETLINE_TOKEN: ${{ secrets[inputs.environment == 'production' && 'BOT_TOKEN' || 'STAGING_BOT_TOKEN'] }}
       - run: gh api "repos/$GITHUB_REPOSITORY/statuses/$COMMIT" -f state=success -f context="$ENVIRONMENT" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --silent
         env: {GH_TOKEN: "${{ github.token }}"}
       - name: Stop the host again
