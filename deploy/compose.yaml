@@ -169,11 +169,16 @@ services:
         condition: service_healthy
     networks: [data]
 
-  # Reads the metrics of every process and of the host, and the journal, and sends them away.
+  # Reads the metrics of every process and of the host, and the journal, and sends them away. It sees
+  # no other file of the host: deploy/.env holds every secret.
   monitor:
     image: docker.io/grafana/alloy:v1.13.1
     profiles: [monitoring]
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     command: [run, --disable-reporting, --storage.path=/tmp/alloy, /etc/alloy/config.alloy]
     environment:
       METRICS_URL: ${METRICS_URL}
@@ -186,9 +191,10 @@ services:
       - ./monitor.alloy:/etc/alloy/config.alloy:ro
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
-      - /:/host/root:ro
+      # Only to ask how full the host's disk is: any directory on it answers for the whole.
+      - /var/log/journal:/host/root:ro
       - /var/log/journal:/var/log/journal:ro
-    networks: [data, house]
+    networks: [data]
     cpus: 0.5
     mem_limit: 384m
 
