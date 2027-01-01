@@ -9,7 +9,7 @@ This is a monorepo containing the core SDK packages, frontend and backend.
 
 ## Production environment
 
-- 4~8 vCPU with 4 or 8 GB RAM for initial release
+- 2 vCPU with 8 GB RAM for initial release; move to a larger type when load asks for it
 - Never use GPU instance for backend
 
 ## Spectators environment support

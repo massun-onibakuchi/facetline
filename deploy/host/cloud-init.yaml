@@ -1,5 +1,5 @@
 #cloud-config
-# A new host on EC2: Ubuntu 26.04, 4 vCPU, 8 GB, 100 GB, with the tags Project=facetline and Environment, and the
+# A new host on EC2: Ubuntu 26.04, 2 vCPU, 8 GB, 100 GB, with the tags Project=facetline and Environment, and the
 # instance profile of that environment. It needs a public IPv4 address with ports 80 and 443 open and nothing else.
 # Afterwards deploy/host/update.sh fills /srv/facetline, for the first time as for every other. The first host of
 # all then takes a backup: systemctl start facetline-backup@full
