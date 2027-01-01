@@ -42,6 +42,10 @@ colors:
     red: "#C62732"
     black: "#34343D"
     gold: "#FFBC38"
+  medal:
+    gold: "#E8B93C"
+    silver: "#B9C1CC"
+    bronze: "#C67F4B"
   table:
     felt: "#242226"
     wood: "#75442B"
@@ -112,6 +116,9 @@ components:
   gem-red: {backgroundColor: "{colors.gem.red}", textColor: "{colors.on-action}"}
   gem-black: {backgroundColor: "{colors.gem.black}", textColor: "{colors.on-action}"}
   gem-gold: {backgroundColor: "{colors.gem.gold}", textColor: "{colors.table.ink}"}
+  medal-gold: {backgroundColor: "{colors.medal.gold}", textColor: "{colors.background}"}
+  medal-silver: {backgroundColor: "{colors.medal.silver}", textColor: "{colors.background}"}
+  medal-bronze: {backgroundColor: "{colors.medal.bronze}", textColor: "{colors.background}"}
   table-felt: {backgroundColor: "{colors.table.felt}", textColor: "{colors.table.ivory}"}
   table-rim: {backgroundColor: "{colors.table.wood}", textColor: "{colors.table.ivory}"}
   card-face: {backgroundColor: "{colors.table.ivory}", textColor: "{colors.table.ink}", rounded: "{rounded.sm}"}
@@ -141,6 +148,7 @@ Describe intent here in words. Leave out screenshots, sample data and interface 
 - **Change.** Pair {colors.positive} and {colors.negative} with an explicit sign.
 - **Series.** Assign chart colors in token order from {colors.series.one}, each with its own marker shape. An identity keeps its color and shape across lines, legend and lists. In a match the first four identify the seats.
 - **Places.** The four place tokens mean finishing places in every strip, ring and badge, and nothing else.
+- **Medals.** {colors.medal.gold}, {colors.medal.silver} and {colors.medal.bronze} mark ranks one to three in the landing preview, and nothing else. The number is always printed on them.
 - **Gems.** Always list white, blue, green, red, black, gold. These colors describe pieces, never competitors. Pair each with its own symbol and localized name. Costs and move-list gems are the exception: they print a large figure on the color alone and give the name in details, tooltip and accessible name.
 
 Component tokens pair each fill with the ink that reads on it. Meet WCAG 2.2 AA, and put an opaque plate behind text over textured objects. The {colors.focus} ring stays visible, with a gap, over selected states.
@@ -235,9 +243,10 @@ Keep rows flat, with one hairline between records. The sort control and the acti
 Answer "which AI plays best?" with the current leaders directly below the question. At the reference viewport the hero and all rows fit in the first screen, and taller screens share the spare height between them.
 
 - **Hero.** Center the league name, one two-line question with its second line in {colors.primary}, a short introduction and two actions. The filled action opens the full standings and the outlined one explains how to enter a bot. Thin nested angular outlines in {colors.primary} and {colors.divider} frame the copy from both edges. They are static, decorative and the first thing to go on narrow screens.
-- **Standings preview.** Below a hairline, a ladder switch and the top three official rows show rank, bot, 30-day sparkline, rating with muted interval, and games. Fewer rows appear when fewer bots qualify.
-- **Sparkline.** Draw a thin {colors.text} line with a {colors.primary} end point, without axes, fill or grid. All rows share one time and rating scale. Each has a text equivalent. On phones it moves beneath the bot name and the games column goes first.
-- Show neither a match grid nor the 3D table. The hero and ladder switch stay usable when standings are empty or unavailable.
+- **Standings preview.** Below a hairline, 2P, 3P and 4P sit side by side in equal panels, and stack in that order on narrow screens. No ladder is chosen for the visitor. Each panel leads to its full standings and shows five rows of rank, bot and official rating with muted interval.
+- **Medals.** Ranks one to three sit on a faceted hexagon, the shape of the mark, over a row tint that fades out. Lower ranks are plain numbers, and a house bot never wears a medal.
+- **Open places.** When fewer than five bots are ranked, the strongest house bots fill the remaining rows, always below the ranked ones. They keep their badge and show a dash for rank. Never present them as ranked.
+- Show neither a match grid nor the 3D table. The hero stays usable when standings are empty or unavailable, and a ladder that fails leaves the others in place.
 
 ### Arena
 

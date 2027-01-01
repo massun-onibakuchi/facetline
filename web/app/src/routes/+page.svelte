@@ -1,11 +1,8 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { BRAND, LEAGUE } from "#lib/brand.ts";
-  import Sparkline from "#lib/home/Sparkline.svelte";
-  import { LADDERS, sparkDomain } from "#lib/home/standings.ts";
   import { integer } from "#lib/format.ts";
   import BotName from "#lib/rating/BotName.svelte";
-  import Switch from "#lib/ui/Switch.svelte";
   import { words } from "#lib/text.ts";
 
   let { data } = $props();
@@ -15,24 +12,21 @@
     {
       description: intro,
       enter: "Enter a bot", standings: "Standings", full: "Full standings",
-      ladder: "Ladder", rank: "Rank", bot: "Bot", history: "Last 30 days", rating: "Rating", games: "Games",
-      empty: "No ranked bots yet", emptyWhy: "Bots appear once they meet the official listing conditions.",
-      failed: "Standings are unavailable.", historyFailed: "Rating history is unavailable.", retry: "Retry",
+      players: (seats: number) => `${seats} players`, rank: "Rank", unranked: "Unranked", rating: "Rating",
+      pending: "Standings appear after the first rating calculation.",
+      failed: "Standings are unavailable.", retry: "Retry",
       interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
     },
     {
       description: "Splendor AI が腕を競うオープンな対局サイト",
       enter: "bot を参加させる", standings: "ランキング", full: "ランキングを見る",
-      ladder: "対戦人数", rank: "順位", bot: "bot", history: "直近30日", rating: "レート", games: "対局数",
-      empty: "順位のある bot はまだいません", emptyWhy: "掲載条件を満たすと公式ランキングに表示されます。",
-      failed: "ランキングを取得できませんでした。", historyFailed: "レート履歴を取得できませんでした。", retry: "再試行",
+      players: (seats: number) => `${seats}人対戦`, rank: "順位", unranked: "順位なし", rating: "レート",
+      pending: "最初のレート計算が終わるとランキングを表示します。",
+      failed: "ランキングを取得できませんでした。", retry: "再試行",
       interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
     },
   );
-  const domain = $derived(sparkDomain(data.history));
-  const series = $derived(new Map(data.history.map((s) => [s.bot.id, s.points])));
-  const home = (ladder: string) => ladder === "2p" ? "/" : `/?ladder=${ladder}`;
-  const retry = $derived(home(data.ladder));
+  const MEDALS = ["gold", "silver", "bronze"];
   // Static angular outlines, mirrored at the opposite edge of the hero.
   const outlines = Array.from({ length: 22 }, (_, i) => {
     const t = i / 21;
@@ -61,7 +55,7 @@
     <h1 id="hero-title" lang="en">Which AI<br /><em>plays best?</em></h1>
     <p class="intro" lang="en">{intro}</p>
     <div class="actions">
-      <a class="button primary" href="/standings/{data.ladder}?period=30d">{text.now.full}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg></a>
+      <a class="button primary" href="/standings/2p">{text.now.full}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg></a>
       <a class="button" href="/docs">{text.now.enter}</a>
     </div>
   </div>
@@ -69,57 +63,46 @@
 
 <section class="standings" aria-labelledby="standings-title">
   <div class="wrap">
-    <header class="heading">
-      <h2 id="standings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 5-2 8-5 8s-5-3-5-8V3Zm0 2H3v3c0 3 2 5 5 5m9-8h4v3c0 3-2 5-5 5m-4 3v4m-5 1h10" /></svg>{text.now.standings}</h2>
-      <Switch label={text.now.ladder} options={LADDERS.map((l) => ({ value: l, label: l.toUpperCase() }))} value={data.ladder} href={home} />
-    </header>
-    {#if data.status === "failed"}
-      <p class="message" role="status">{text.now.failed} <a class="link" href={retry} data-sveltekit-reload>{text.now.retry}</a></p>
-    {:else if !data.rows.length}
-      <div class="message"><strong>{text.now.empty}</strong><p>{text.now.emptyWhy}</p></div>
-    {:else}
-      {#if data.historyFailed}
-        <p class="message" role="status">{text.now.historyFailed} <a class="link" href={retry} data-sveltekit-reload>{text.now.retry}</a></p>
-      {/if}
-      <p class="mobileWindow caption">{text.now.history}</p>
-      <table>
-        <thead><tr>
-          <th scope="col">{text.now.rank}</th><th scope="col">{text.now.bot}</th>
-          <th scope="col" class="history">{text.now.history}</th>
-          <th scope="col" class="rating">{text.now.rating}</th><th scope="col" class="games">{text.now.games}</th>
-        </tr></thead>
-        <tbody>
-          {#each data.rows as row (row.bot.id)}
-            <tr>
-              <td class="rank">{row.official.rank}</td>
-              <td class="identity">
-                <BotName bot={row.bot} size={32} owner={false} />
-                <div class="mobilePlot">
-                  {#if !data.historyFailed}<Sparkline points={series.get(row.bot.id) ?? []} from={data.from} to={data.to} {domain} />{/if}
-                </div>
-              </td>
-              <td class="history">
-                {#if !data.historyFailed}<Sparkline points={series.get(row.bot.id) ?? []} from={data.from} to={data.to} {domain} />{:else}—{/if}
-              </td>
-              <td class="rating"><strong>{integer(lang, row.official.rating)}</strong>
-                <span class="interval" title={text.now.interval(integer(lang, row.official.low), integer(lang, row.official.high))}>
-                  <span aria-hidden="true">{integer(lang, row.official.low)}–{integer(lang, row.official.high)}</span>
-                  <span class="sr">{text.now.interval(integer(lang, row.official.low), integer(lang, row.official.high))}</span>
-                </span>
-              </td>
-              <td class="games">{integer(lang, row.games)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    {/if}
+    <h2 id="standings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 5-2 8-5 8s-5-3-5-8V3Zm0 2H3v3c0 3 2 5 5 5m9-8h4v3c0 3-2 5-5 5m-4 3v4m-5 1h10" /></svg>{text.now.standings}</h2>
+    <div class="ladders">
+      {#each data.ladders as ladder (ladder.id)}
+        <section class="panel" aria-labelledby="ladder-{ladder.id}">
+          <h3 id="ladder-{ladder.id}"><a href="/standings/{ladder.id}">{ladder.id.toUpperCase()} <span class="caption">{text.now.players(ladder.seats)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></a></h3>
+          {#if !ladder.leaders}
+            <p class="message" role="status">{text.now.failed} <a class="link" href="/" data-sveltekit-reload>{text.now.retry}</a></p>
+          {:else if !ladder.leaders.length}
+            <p class="message">{text.now.pending}</p>
+          {:else}
+            <ul>
+              {#each ladder.leaders as row (row.bot.id)}
+                {const low = $derived(integer(lang, row.low))}
+                {const high = $derived(integer(lang, row.high))}
+                <li class={row.rank === null ? null : MEDALS[row.rank - 1]}>
+                  <span class="rank">
+                    {#if row.rank === null}<span aria-hidden="true">–</span><span class="sr">{text.now.unranked}</span>
+                    {:else}<span class="sr">{text.now.rank}</span> {row.rank}{/if}
+                  </span>
+                  <BotName bot={row.bot} size={32} owner={false} />
+                  <span class="rating"><span class="sr">{text.now.rating}</span> <strong>{integer(lang, row.rating)}</strong>
+                    <span class="interval" title={text.now.interval(low, high)}>
+                      <span aria-hidden="true">{low}–{high}</span>
+                      <span class="sr">{text.now.interval(low, high)}</span>
+                    </span>
+                  </span>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+      {/each}
+    </div>
   </div>
 </section>
 
 <style>
   :global(main):has(> .hero) { display: flex; flex-direction: column }
   .hero { flex: 2 0 auto; display: grid; align-items: center; position: relative; overflow: hidden; border-bottom: 1px solid var(--color-divider); background: var(--color-background) }
-  .copy { position: relative; z-index: 1; text-align: center; width: 88%; max-width: 1320px; margin: auto; padding: clamp(30px, 3.2vw, 52px) 0 clamp(36px, 4vw, 64px) }
+  .copy { position: relative; z-index: 1; text-align: center; width: 88%; max-width: 1320px; margin: auto; padding: clamp(28px, 2.6vw, 48px) 0 clamp(32px, 3vw, 56px) }
   .eyebrow { font: 700 16px/1.4 var(--sans); letter-spacing: .35em; text-transform: uppercase }
   h1 { font: var(--font-display); font-size: clamp(55px, 7.5vw, 108px); line-height: .96; letter-spacing: -.065em; margin: 16px 0 12px }
   h1 em { font-style: normal; color: var(--color-primary) }
@@ -131,27 +114,33 @@
   .right { right: 0; transform: scaleX(-1) }
   .standings { flex: 1 0 auto; display: grid }
   .wrap { display: flex; flex-direction: column; width: 88%; max-width: 1320px; margin: 0 auto; padding: 18px 0 42px }
-  .heading, h2 { display: flex; align-items: center }
-  .heading { gap: 20px; flex-wrap: wrap; margin-bottom: 12px }
-  h2 { gap: 10px; font-size: 24px }
+  h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 24px }
   h2 svg { color: var(--color-primary); width: 26px; height: 26px }
-  .actions svg, h2 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  .actions svg, h2 svg, h3 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
   .actions svg { width: 19px; height: 19px }
-  table { flex: 1 0 auto; width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums }
-  th { text-align: left; color: var(--color-muted); font: var(--font-caption); padding: 8px 10px; border-bottom: 1px solid var(--color-divider) }
-  th:first-child { width: 12% }
-  th:nth-child(2) { width: 25% }
-  th.history { width: 28% }
-  th.rating { width: 20% }
-  th.games { width: 15% }
-  td { height: 64px; padding: 6px 10px; border-bottom: 1px solid var(--color-divider); vertical-align: middle }
-  .rank, .rating strong { font-size: 22px; font-weight: 700 }
-  .rating, .games { text-align: right }
-  td.games { font: var(--font-data); font-variant-numeric: tabular-nums }
+  .ladders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+  .panel { padding: 4px 16px }
+  h3 a { display: flex; align-items: center; gap: 8px; min-height: var(--space-control); font-size: 18px }
+  h3 a:hover { text-decoration: underline; text-underline-offset: 3px }
+  h3 svg { width: 18px; height: 18px; margin-left: auto; color: var(--color-muted) }
+  li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 50px; padding: 2px 0; border-top: 1px solid var(--color-divider); font-variant-numeric: tabular-nums }
+  .rank, .rating strong { font-size: 20px; line-height: 1.2; font-weight: 700 }
+  .rank { display: grid; place-items: center; height: 34px }
+  .gold { --medal: var(--color-medal-gold) }
+  .silver { --medal: var(--color-medal-silver) }
+  .bronze { --medal: var(--color-medal-bronze) }
+  .gold, .silver, .bronze { background: linear-gradient(90deg, color-mix(in srgb, var(--medal) 16%, transparent), transparent 60%) }
+  :is(.gold, .silver, .bronze) .rank { font-size: 17px; color: var(--color-background); background: linear-gradient(120deg, color-mix(in srgb, var(--medal), white 35%) 50%, var(--medal) 50%); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%) }
+  .rating { text-align: right }
   .interval { display: block; font: var(--font-caption); color: var(--color-muted); white-space: nowrap }
-  .mobilePlot, .mobileWindow { display: none }
-  .message { padding: 24px 0; color: var(--color-secondary) }
-  @media (max-width: 1100px) { .art { width: 17% } }
+  .message { padding: 20px 0; border-top: 1px solid var(--color-divider); color: var(--color-secondary) }
+  @media (max-width: 1100px) {
+    .art { width: 17% }
+    .ladders { gap: 12px }
+    .panel { padding-inline: 12px }
+    li { column-gap: 6px }
+  }
+  @media (max-width: 999px) { .ladders { grid-template-columns: minmax(0, 1fr) } }
   @media (max-width: 779px) {
     .art { display: none }
     .copy, .wrap { width: 90% }
@@ -161,23 +150,6 @@
     .intro { font-size: 16px }
     .actions { gap: 10px; margin-top: 18px }
     .actions .button { padding: 0 18px; font-size: 15px }
-    .heading { gap: 8px; justify-content: space-between; margin-bottom: 4px }
     h2 { font-size: 20px }
-    .history { display: none }
-    .mobilePlot { display: block; margin-top: 4px }
-    .mobileWindow { display: block; margin-bottom: 4px }
-    th:first-child { width: 12% }
-    th:nth-child(2) { width: 49% }
-    th.rating { width: 23% }
-    th.games { width: 16% }
-    th, td { padding-inline: 4px }
-    .rank, .rating strong { font-size: 17px }
-    .interval { font-size: 11px }
-  }
-  @media (max-width: 520px) {
-    .games { display: none }
-    th:first-child { width: 13% }
-    th:nth-child(2) { width: 56% }
-    th.rating { width: 31% }
   }
 </style>
