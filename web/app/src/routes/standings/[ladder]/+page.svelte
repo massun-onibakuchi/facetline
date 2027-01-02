@@ -145,7 +145,7 @@
 	</header>
 
 	<section class="history" aria-labelledby="history">
-		<div class="legendrow">
+		<div class="legendrow dense">
 			<h2 id="history">{text.now.history}</h2>
 			<span class="badge">{text.now.officialOnly}</span>
 			<ul class="legend" data-sveltekit-reset="false">
@@ -157,8 +157,8 @@
 						{#if lines.length > 1}<a class="x" href={here({ bot: chosen.filter((b) => b !== line.id).map(String) })} aria-label={text.now.remove(line.name)}>×</a>{/if}
 					</li>
 				{/each}
+				{#if data.bots.length}<li><a class="link clip reset" href={here({ bot: null })}>{text.now.reset}</a></li>{/if}
 			</ul>
-			{#if data.bots.length}<a class="link reset" href={here({ bot: null })} data-sveltekit-reset="false">{text.now.reset}</a>{/if}
 		</div>
 		{#if drawn}
 			<LineChart {lines} from={since} to={data.window.to} label={text.now.label(ladder, periodName)} describe={(_, p) => integer(lang, p.y)} height={300} />
@@ -241,16 +241,17 @@
 	.page[aria-busy="true"] .body { opacity: .6; transition: opacity 120ms ease-out }
 	.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-bottom: 8px; border-bottom: 1px solid var(--color-divider) }
 	.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px }
-	.legendrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 8px }
-	.legend { display: flex; flex-wrap: wrap; gap: 4px 16px }
-	.legend li { display: inline-flex; align-items: center; max-width: 220px }
-	.legend .name { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; font: var(--font-label); font-weight: 500 }
+	.legendrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-bottom: 8px }
+	.legend { display: flex; flex-wrap: wrap; gap: 0 16px }
+	.legend li { display: flex; align-items: center; min-width: 0 }
+	.legend .name { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--control); font: var(--font-label); font-weight: 500 }
+	.legend .name :global(svg) { flex: none }
 	.legend .name:hover .clip { text-decoration: underline; text-underline-offset: 3px }
 	.legend .off .name { opacity: .5 }
 	.legend .off .clip { text-decoration: line-through }
-	.x { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 44px; color: var(--color-muted); font-size: 18px }
+	.x { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: var(--control); color: var(--color-muted); font-size: 18px }
 	.x:hover { color: var(--color-text) }
-	.reset { padding: 12px 0 }
+	.reset { font: var(--font-label); font-weight: 500; line-height: var(--control) }
 	.history { border-bottom: 1px solid var(--color-divider); padding-bottom: 16px }
 	.blank { min-height: 220px; display: grid; align-items: center }
 	.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
@@ -262,6 +263,6 @@
 		.controls { gap: 8px 12px }
 		.controls > :global(.switch) { flex-basis: 100% }
 		.search { flex: 1 1 130px; margin-left: 0 }
-		.legend li { max-width: 100% }
+		.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; width: 100% }
 	}
 </style>
