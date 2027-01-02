@@ -42,7 +42,9 @@ docker compose up --detach --remove-orphans
 # Compose does not notice that a mounted file changed.
 docker compose exec --no-TTY edge caddy reload --config /etc/caddy/Caddyfile < /dev/null
 if [ -n "$(docker compose ps --quiet --status running monitor 2> /dev/null)" ]; then
-  docker compose kill --signal HUP monitor
+  # From inside, because Docker takes a signal it sends itself for a stop by hand and would not start the monitor
+  # again with the host. A monitor that is only just starting ignores it, and has read the new file anyway.
+  docker compose exec --no-TTY monitor sh -c 'kill -HUP 1' < /dev/null
 fi
 
 sleep 10
