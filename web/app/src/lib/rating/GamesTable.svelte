@@ -31,7 +31,15 @@
 	const lang = $derived(page.data.lang);
 	const sorting: Partial<Record<Column, SortKey>> = { ended: "finished_at", place: "placement", prestige: "prestige", cards: "purchased_cards", delta: "quick_delta" };
 	const has = (c: Column) => columns.includes(c);
-	const anyEliminated = $derived(games.some((g) => g.eliminated));
+	/** Each game with what the bot's own seat came to. */
+	const rows = $derived(games.map(({ game, seat }) => {
+		const own = game.players.find((p) => p.seat === seat)!;
+		return {
+			game, seat, place: own.placement!, shared: game.players.some((p) => p !== own && p.placement === own.placement), prestige: own.prestige, cards: own.purchased_cards!,
+			eliminated: own.eliminated, delta: own.quick ? own.quick.after - own.quick.before : null,
+		};
+	}));
+	const anyEliminated = $derived(rows.some((g) => g.eliminated));
 </script>
 
 <div class="scroll">
@@ -50,7 +58,7 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each games as g (g.game.id)}
+			{#each rows as g (g.game.id)}
 				<tr class={{ void: g.game.void }}>
 					{#each columns as c (c)}
 						{#if c === "game"}
@@ -63,21 +71,21 @@
 							<td class="c-opponents">
 								<Opponents players={g.game.players} seat={g.seat} />
 								<span class="sub caption">
-									{#if has("ended") && g.game.finished_at}<When at={g.game.finished_at} as={sortHref ? "minute" : "ago"} /> · {/if}{vocab.now.seatShort(g.seat)} · {integer(lang, g.prestige)} {text.now.pts}{#if g.eliminated}†{/if} · {integer(lang, g.purchased_cards)} {text.now.cardsUnit}
+									{#if has("ended") && g.game.finished_at}<When at={g.game.finished_at} as={sortHref ? "minute" : "ago"} /> · {/if}{vocab.now.seatShort(g.seat)} · {integer(lang, g.prestige)} {text.now.pts}{#if g.eliminated}†{/if} · {integer(lang, g.cards)} {text.now.cardsUnit}
 								</span>
 							</td>
 						{:else if c === "seat"}
 							<td class="c-seat">{vocab.now.seatShort(g.seat)}</td>
 						{:else if c === "place"}
-							<td class="c-place"><PlaceBadge place={g.placement} shared={g.shared_place} /></td>
+							<td class="c-place"><PlaceBadge place={g.place} shared={g.shared} /></td>
 						{:else if c === "prestige"}
 							<td class="c-prestige num">
 								{integer(lang, g.prestige)}{#if g.eliminated}<abbr class="dagger" title={vocab.now.eliminated} aria-label="{text.now.eliminated}: {g.eliminated}">†</abbr>{/if}
 							</td>
 						{:else if c === "cards"}
-							<td class="c-cards num">{integer(lang, g.purchased_cards)}</td>
+							<td class="c-cards num">{integer(lang, g.cards)}</td>
 						{:else if c === "delta"}
-							<td class="c-delta num">{#if g.game.void}<span class="muted" title={vocab.now.voidNote}>–</span>{:else}<Delta value={g.quick_delta} />{/if}</td>
+							<td class="c-delta num">{#if g.game.void}<span class="muted" title={vocab.now.voidNote}>–</span>{:else}<Delta value={g.delta} />{/if}</td>
 						{:else}
 							<td class="c-replay">
 								<a class="play" href="/games/{g.game.id}" aria-label={vocab.now.replayOf(g.game.id)}>

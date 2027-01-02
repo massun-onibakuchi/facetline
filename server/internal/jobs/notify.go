@@ -93,7 +93,7 @@ func (w *Worker) webhook(ctx context.Context, j *job) error {
 	if !ok {
 		return fmt.Errorf("%w: the secret of webhook %d does not open with this key", errGiveUp, hook)
 	}
-	body, err := json.Marshal(map[string]any{"id": note, "kind": kind, "created_at": at.UTC(), "read": false, "payload": payload})
+	body, err := json.Marshal(map[string]any{"id": note, "kind": kind, "created_at": at.UTC(), "payload": payload})
 	if err != nil {
 		return err
 	}

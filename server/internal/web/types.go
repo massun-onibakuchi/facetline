@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 	"time"
 
@@ -45,7 +46,6 @@ type (
 		Rank     *int      `json:"rank"`
 		RankLow  *int      `json:"rank_low"`
 		RankHigh *int      `json:"rank_high"`
-		Listing  string    `json:"listing"`
 		AsOf     time.Time `json:"as_of"`
 	}
 	ratingRun struct {
@@ -101,7 +101,7 @@ type (
 	}
 	gameDetail struct {
 		game
-		Ruleset       string             `json:"ruleset"`
+		Ruleset       wire.Ruleset       `json:"ruleset"`
 		TimeControl   engine.TimeControl `json:"time_control"`
 		Result        json.RawMessage    `json:"result"`
 		Published     bool               `json:"published"`
@@ -118,8 +118,8 @@ func bandOf(low *int16) *band {
 }
 
 // quickOf makes the public form of a quick rating as it is now: idle time widens it.
-func quickOf(c *rating.QuickConstants, q rating.Quick, now time.Time) quickRating {
-	sigma := c.Idle(q, now)
+func quickOf(c *rating.QuickConstants, class rating.Class, q rating.Quick, now time.Time) quickRating {
+	sigma := c.Idle(class, q, now)
 	return quickRating{Rating: q.Mu, Sigma: sigma, Low: q.Mu - 2*sigma, High: q.Mu + 2*sigma, Provisional: sigma > c.Provisional}
 }
 
@@ -141,6 +141,13 @@ const botStatusSQL = `CASE WHEN b.status <> 'retired' AND ` + accountSuspended +
 // eligible is the condition that a bot b of account a may be ranked right now. A run is up to an hour
 // old; whoever has lost the right since is left out at once.
 const eligible = ` (b.status = 'active' AND a.deleted_at IS NULL AND NOT ` + accountSuspended + `) `
+
+// rankedSQL is the condition that a row o of a run, of bot b of account a, has a rank right now.
+const rankedSQL = ` (o.rank IS NOT NULL AND ` + eligible + `) `
+
+// unmetSQL selects why bot b of account a has no rank, from its row o of the current run, which is
+// missing until a run has seen a game of the bot.
+const unmetSQL = ` CASE WHEN b.kind = 'house' THEN '{}' WHEN NOT ` + eligible + ` THEN '{inactive}' ELSE coalesce(o.unmet, '{games}') END `
 
 const refsSQL = `SELECT` + refSQL + `FROM bots b JOIN accounts a ON a.id = b.account_id WHERE b.id = ANY($1)`
 
@@ -181,9 +188,13 @@ func (s *Server) run(ctx context.Context, id int64) (*ratingRun, error) {
 	return &r, err
 }
 
-// contracts is the ruleset of a ladder in the form of the protocol.
-func (s *Server) contracts(seats int) wire.Ruleset {
-	return wire.Contracts(seats, s.DataURL+"/"+objects.CatalogKey(engine.CatalogSHA256))
+// ruleset describes a ruleset by its id, in the form of the protocol.
+func (s *Server) ruleset(id string) (wire.Ruleset, error) {
+	rules, ok := engine.LookupRuleset(id)
+	if !ok {
+		return wire.Ruleset{}, errors.New("web: the engine does not know ruleset " + id)
+	}
+	return wire.Contracts(rules, s.DataURL+"/"+objects.CatalogKey(engine.CatalogSHA256)), nil
 }
 
 // cached keeps the settings for a minute.

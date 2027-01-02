@@ -5,7 +5,7 @@
 	import Section from "../Section.svelte";
 
 	const origin = $derived(page.url.origin);
-	const fetchRecord = $derived(`curl -L ${origin}/v1/games/123/record -o 123.json\nfacetline replay 123.json\nfacetline replay -seat 0 123.json > seat0.jsonl\nFACETLINE_LINES=1 python bot.py < seat0.jsonl   # あなたの bot が選ぶ手`);
+	const fetchRecord = $derived(`curl -L ${origin}/v1/games/123/files/record -o 123.json\nfacetline replay 123.json\nfacetline replay -seat 0 123.json > seat0.jsonl\nFACETLINE_LINES=1 python bot.py < seat0.jsonl   # あなたの bot が選ぶ手`);
 	const standings = $derived(`curl ${origin}/v1/ladders/2p/standings`);
 	const games = $derived(`curl "${origin}/v1/games?ladder=2p&limit=10"`);
 	const personal = $derived(`curl -H "Authorization: Bearer $FACETLINE_API_TOKEN" ${origin}/v1/me/bots`);
@@ -22,9 +22,9 @@
 		<table class="table">
 			<thead><tr><th>ファイル</th><th>内容</th><th>API</th></tr></thead>
 			<tbody>
-				<tr><td>記録 <code>facetline-record-v1</code></td><td>エンジンが記録した対局データです。非公開のシャッフル結果（<code>setup</code>）、提出されたすべての手、脱落、結果を含みます。再生にはルールが必要ですが、乱数は不要です。サーバーは対局 ID、部門、結果ログの通し番号、時刻、各席の bot ID、代打ちの方策を追加します。名前、レートの増減、無効かどうかは、ファイルではなく API で確認できます。</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
-				<tr><td>リプレイバンドル <code>facetline-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
-				<tr><td>レポート <code>facetline-reports-v1</code></td><td>bot が手に添えた分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も提出しなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
+				<tr><td>記録 <code>facetline-record-v1</code></td><td>エンジンが記録した対局データです。非公開のシャッフル結果（<code>setup</code>）、提出されたすべての手、脱落、結果を含みます。再生にはルールが必要ですが、乱数は不要です。サーバーは対局 ID、部門、結果ログの通し番号、時刻、各席の bot ID、代打ちの方策を追加します。名前、レートの増減、無効かどうかは、ファイルではなく API で確認できます。</td><td><code>GET /v1/games/{"{id}"}/files/record</code></td></tr>
+				<tr><td>リプレイバンドル <code>facetline-replay-v1</code></td><td>ルールを知らなくてもリプレイできるよう、必要なものをすべて含みます。最初の手の前の局面、各公開ステップのイベントと時計、伏せて予約されたカード、結果です。名前は含みません。</td><td><code>GET /v1/games/{"{id}"}/files/replay</code></td></tr>
+				<tr><td>レポート <code>facetline-reports-v1</code></td><td>bot が手に添えた分析です。終局後にだけ公開され、400 日保持されます。対局が進行中のとき、期間を過ぎたあと、どの席も提出しなかったときは見つかりません。</td><td><code>GET /v1/games/{"{id}"}/files/reports</code></td></tr>
 				<tr><td>カタログ</td><td>ルールセットのカードと貴族です。SHA-256 のダイジェストのもとで不変で、ダイジェストは各ルールセットに書かれています。</td><td><code>ruleset.catalog</code> のリンク</td></tr>
 				<tr><td>日次アーカイブ</td><td>部門ごと、1 日分の記録と事実です。ダイジェストと大きさが付きます。</td><td><code>GET /v1/archives</code></td></tr>
 			</tbody>
@@ -56,9 +56,9 @@
 				<tr><td>稼働状況、待機数とライブの数</td><td><code>/v1/status</code></td></tr>
 				<tr><td>部門：ルールセット、時間設定、基準方策、現在の計算</td><td><code>/v1/ladders</code></td></tr>
 				<tr><td>ランキング、速報レート、ハウス bot</td><td><code>/v1/ladders/{"{ladder}"}/standings</code>、<code>…/standings/quick</code>、<code>…/standings/house</code></td></tr>
-				<tr><td>レートの推移、対戦成績、レートの健全性、再計算</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>、<code>…/quick-rating-history</code>、<code>…/head-to-head</code>、<code>…/rating-health</code>、<code>…/recomputations</code></td></tr>
+				<tr><td>レートの推移、対戦成績、レートの健全性、再計算</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>、<code>…/rating-history/quick</code>、<code>…/head-to-head</code>、<code>…/rating-health</code>、<code>…/recomputations</code></td></tr>
 				<tr><td>終局した対局（絞り込みつき）</td><td><code>/v1/games</code></td></tr>
-				<tr><td>対局、そのファイルと局面</td><td><code>/v1/games/{"{id}"}</code>、<code>…/record</code>、<code>…/replay</code>、<code>…/reports</code>、<code>…/snapshot</code></td></tr>
+				<tr><td>対局、そのファイルと局面</td><td><code>/v1/games/{"{id}"}</code>、<code>…/files/{"{file}"}</code>、<code>…/snapshot</code></td></tr>
 				<tr><td>bot：プロフィール、対局、レート、アクティビティ、統計、スタイル</td><td><code>/v1/bots/{"{id}"}</code>、<code>…/games</code>、<code>…/ratings</code>、<code>…/activity</code>、<code>…/stats</code>、<code>…/style</code></td></tr>
 				<tr><td>オーナーとその bot、名前での検索</td><td><code>/v1/owners/{"{id}"}</code>、<code>/v1/search</code></td></tr>
 				<tr><td>有効な設定とその履歴、お知らせ、アーカイブ</td><td><code>/v1/settings</code>、<code>/v1/announcements</code>、<code>/v1/archives</code></td></tr>

@@ -299,6 +299,10 @@ func TestLifeOfABot(t *testing.T) {
 	nobody.call(town, "GET", "/v1/games/{game_id}", "/v1/games/"+secret, nil, 404)
 	bob := town.signIn(2, "bob")
 	bob.call(town, "GET", "/v1/me/games/{game_id}", "/v1/me/games/"+secret, nil, 404)
+	ann.call(town, "GET", "/v1/me/bots/{bot_id}", mine, nil, 200)
+	bob.call(town, "GET", "/v1/me/bots/{bot_id}", mine, nil, 404)
+	bob.call(town, "GET", "/v1/me/games/{game_id}/files/{file}", "/v1/me/games/"+secret+"/files/replay", nil, 404)
+	nobody.call(town, "GET", "/v1/games/{game_id}/files/{file}", "/v1/games/"+secret+"/files/replay", nil, 404)
 	bob.call(town, "PATCH", "/v1/me/bots/{bot_id}", mine, map[string]any{"paused": true}, 404)
 
 	// A ranked game, watched live.
@@ -319,7 +323,7 @@ func TestLifeOfABot(t *testing.T) {
 	<-watched
 	town.eventually(3, `SELECT count(*) FROM games WHERE mode = 'ranked' AND published_at IS NOT NULL`)
 	town.exec(`INSERT INTO jobs (kind, key) VALUES ('official', '3p') ON CONFLICT (kind, key) DO UPDATE SET requested_at = now()`)
-	town.eventually(1, `SELECT count(*) FROM official_ratings o JOIN ladders l ON l.current_run_id = o.run_id WHERE o.listing = 'listed'`)
+	town.eventually(1, `SELECT count(*) FROM official_ratings o JOIN ladders l ON l.current_run_id = o.run_id WHERE o.rank IS NOT NULL`)
 
 	standings := town.get("/v1/ladders/{ladder}/standings", "/v1/ladders/3p/standings?q=RUBEL")
 	if rows := standings["rows"].([]any); len(rows) != 1 || standings["ranked"] != 1.0 {
@@ -346,12 +350,12 @@ func TestLifeOfABot(t *testing.T) {
 		t.Errorf("the filled history draws %v", drawn)
 	}
 	// The quick ratings are of every bot, with the official rank of a listed one.
-	const quick, quickList = "/v1/ladders/{ladder}/quick-rating-history", "/v1/ladders/{ladder}/standings/quick"
+	const quick, quickList = "/v1/ladders/{ladder}/rating-history/quick", "/v1/ladders/{ladder}/standings/quick"
 	if rows := town.get(quickList, "/v1/ladders/3p/standings/quick")["rows"].([]any); len(rows) != 1 || rows[0].(map[string]any)["rank"] != 1.0 {
 		t.Errorf("the quick ratings are %v", rows)
 	}
 	latest := town.get("/v1/bots/{bot_id}", fmt.Sprintf("/v1/bots/%d", botID))["quick"].(map[string]any)["rating"].(float64)
-	line := town.get(quick, "/v1/ladders/3p/quick-rating-history")["series"].([]any)[0].(map[string]any)["points"].([]any)
+	line := town.get(quick, "/v1/ladders/3p/rating-history/quick")["series"].([]any)[0].(map[string]any)["points"].([]any)
 	if last := line[len(line)-1].(map[string]any)["rating"].(float64); math.Abs(last-latest) > 0.001 {
 		t.Errorf("the line ends at %v, the quick rating is %v", last, latest)
 	}
@@ -386,7 +390,7 @@ func TestLifeOfABot(t *testing.T) {
 		"/v1/status": {"/v1/status"}, "/v1/ladders": {"/v1/ladders"},
 		"/v1/ladders/{ladder}/standings":            {"/v1/ladders/2p/standings", "/v1/ladders/3p/standings?top_per_owner=true&limit=1"},
 		"/v1/ladders/{ladder}/standings/quick":      {"/v1/ladders/2p/standings/quick?q=x"},
-		"/v1/ladders/{ladder}/quick-rating-history": {fmt.Sprintf("/v1/ladders/3p/quick-rating-history?bot=%d&period=1y", botID)},
+		"/v1/ladders/{ladder}/rating-history/quick": {fmt.Sprintf("/v1/ladders/3p/rating-history/quick?bot=%d&period=1y", botID)},
 		"/v1/ladders/{ladder}/standings/house":      {"/v1/ladders/3p/standings/house", "/v1/ladders/4p/standings/house"},
 		"/v1/ladders/{ladder}/rating-history":       {"/v1/ladders/3p/rating-history?period=7d", fmt.Sprintf("/v1/ladders/3p/rating-history?bot=%d&bot=1", botID)},
 		"/v1/ladders/{ladder}/head-to-head":         {"/v1/ladders/3p/head-to-head", fmt.Sprintf("/v1/ladders/3p/head-to-head?bot=%d&bot=10", botID)},
@@ -395,7 +399,7 @@ func TestLifeOfABot(t *testing.T) {
 		"/v1/arena":                                 {"/v1/arena", "/v1/arena?status=live&seats=3", "/v1/arena?status=finished&q=ann&limit=1"},
 		"/v1/games":                                 {"/v1/games", "/v1/games?limit=1", fmt.Sprintf("/v1/games?bot=%d&placement=1&ladder=3p", botID), "/v1/games?q=rubel&highlight=upset", "/v1/games?mode=calibration&void=only", "/v1/games?termination=target_score&from=2020-01-01T00:00:00Z"},
 		"/v1/games/{game_id}":                       {fmt.Sprintf("/v1/games/%d", game)},
-		"/v1/bots/{bot_id}/games": {fmt.Sprintf("/v1/bots/%d/games?limit=2", botID), fmt.Sprintf("/v1/bots/%d/games?sort=quick_delta&order=asc&opponent_class=house&credited_place=1&eliminated=false", botID),
+		"/v1/bots/{bot_id}/games": {fmt.Sprintf("/v1/bots/%d/games?limit=2", botID), "/v1/bots/1/games", fmt.Sprintf("/v1/bots/%d/games?sort=quick_delta&order=asc&opponent_class=house&credited_place=1&eliminated=false", botID),
 			fmt.Sprintf("/v1/bots/%d/games?opponent=1&opponent_owner=1&seat=0", botID)},
 		"/v1/bots/{bot_id}/ratings":  {fmt.Sprintf("/v1/bots/%d/ratings", botID)},
 		"/v1/bots/{bot_id}/activity": {fmt.Sprintf("/v1/bots/%d/activity?tz=Asia/Tokyo&period=7d", botID), fmt.Sprintf("/v1/bots/%d/activity?tz=America/New_York&period=1y", botID)},
@@ -413,7 +417,7 @@ func TestLifeOfABot(t *testing.T) {
 		if file == "reports" {
 			want = http.StatusNotFound // the bot made none
 		}
-		nobody.call(town, "GET", "/v1/games/{game_id}/"+file, fmt.Sprintf("/v1/games/%d/%s", game, file), nil, want)
+		nobody.call(town, "GET", "/v1/games/{game_id}/files/{file}", fmt.Sprintf("/v1/games/%d/files/%s", game, file), nil, want)
 	}
 	town.exec(`
 		INSERT INTO bot_style_profiles (bot_id, run_id, games, turns, features, neighbours)
@@ -440,6 +444,9 @@ func TestLifeOfABot(t *testing.T) {
 	ann.call(town, "GET", "/v1/me/bots/{bot_id}/conduct", mine+"/conduct", nil, 200)
 	ann.call(town, "GET", "/v1/me/notifications", "/v1/me/notifications", nil, 200)
 	ann.call(town, "PUT", "/v1/me/notifications/read", "/v1/me/notifications/read", map[string]any{"up_to": 1 << 40}, 204)
+	for _, address := range []string{"https://10.0.0.1/", "https://example.com:8443/"} {
+		ann.call(town, "POST", "/v1/me/webhooks", "/v1/me/webhooks", map[string]any{"url": address, "kinds": []string{"bot_listed"}}, 400)
+	}
 	hook := ann.call(town, "POST", "/v1/me/webhooks", "/v1/me/webhooks", map[string]any{"url": "https://example.com/hook", "kinds": []string{"bot_listed"}}, 201)
 	ann.call(town, "GET", "/v1/me/webhooks", "/v1/me/webhooks", nil, 200)
 	ann.call(town, "DELETE", "/v1/me/webhooks/{webhook_id}", fmt.Sprintf("/v1/me/webhooks/%d", id(hook["id"])), nil, 204)

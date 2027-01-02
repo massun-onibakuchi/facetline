@@ -81,7 +81,7 @@ func (s *Server) listLadders(r *http.Request, q *query) (any, error) {
 		Anchor      *botRef            `json:"anchor"`
 		Run         *ratingRun         `json:"run"`
 	}
-	rows, err := s.db.Query(r.Context(), `SELECT id, seats, initial_ms, increment_ms, coalesce(anchor_bot_id, 0) FROM ladders ORDER BY id`)
+	rows, err := s.db.Query(r.Context(), `SELECT id, seats, ruleset_id, initial_ms, increment_ms, coalesce(anchor_bot_id, 0) FROM ladders ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -89,10 +89,12 @@ func (s *Server) listLadders(r *http.Request, q *query) (any, error) {
 	var anchors []int64
 	var l ladder
 	var anchor int64
-	if _, err := pgx.ForEachRow(rows, []any{&l.ID, &l.Seats, &l.TimeControl.InitialMS, &l.TimeControl.IncrementMS, &anchor}, func() error {
-		l.Ruleset, l.Counts = s.contracts(l.Seats), counts[len(ladders)]
+	var rules string
+	if _, err := pgx.ForEachRow(rows, []any{&l.ID, &l.Seats, &rules, &l.TimeControl.InitialMS, &l.TimeControl.IncrementMS, &anchor}, func() (err error) {
+		l.Counts = counts[len(ladders)]
+		l.Ruleset, err = s.ruleset(rules)
 		ladders, anchors = append(ladders, l), append(anchors, anchor)
-		return nil
+		return err
 	}); err != nil {
 		return nil, err
 	}
@@ -112,10 +114,10 @@ func (s *Server) listLadders(r *http.Request, q *query) (any, error) {
 }
 
 // officialSQL selects the columns of an officialRating, of a row o of a run r. official scans them.
-const officialSQL = ` o.rating, o.ci_low, o.ci_high, o.rank, o.rank_low, o.rank_high, o.listing::text, r.as_of `
+const officialSQL = ` o.rating, o.ci_low, o.ci_high, o.rank, o.rank_low, o.rank_high, r.as_of `
 
 func (o *officialRating) official() []any {
-	return []any{&o.Rating, &o.Low, &o.High, &o.Rank, &o.RankLow, &o.RankHigh, &o.Listing, &o.AsOf}
+	return []any{&o.Rating, &o.Low, &o.High, &o.Rank, &o.RankLow, &o.RankHigh, &o.AsOf}
 }
 
 // fullRanking is how many ranked bots a ladder needs to do without house bots (PRD [RAT-6]), and the
@@ -125,7 +127,7 @@ const fullRanking = 8
 // standingSQL is the condition that a row o of a run, of bot b of account a, stands in the official
 // ranking: as a ranked bot or, where the parameter named fill is true, as a house bot without rank.
 func standingSQL(fill string) string {
-	return ` (o.listing = 'listed' AND ` + eligible + ` OR ` + fill + ` AND o.listing = 'house' AND b.status <> 'retired') `
+	return ` (` + rankedSQL + ` OR ` + fill + ` AND b.kind = 'house' AND b.status <> 'retired') `
 }
 
 func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
@@ -214,7 +216,7 @@ func (s *Server) getStandings(r *http.Request, q *query) (any, error) {
 	if len(answer.Rows) == 0 { // so the rows could not say how many are ranked
 		return answer, s.db.QueryRow(ctx, `
 			SELECT count(*) FROM official_ratings o JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id
-			WHERE o.run_id = $1 AND o.listing = 'listed' AND `+eligible, run.ID).Scan(&answer.Ranked)
+			WHERE o.run_id = $1 AND`+rankedSQL, run.ID).Scan(&answer.Ranked)
 	}
 	if len(answer.Rows) > limit {
 		answer.Rows = answer.Rows[:limit]
@@ -231,35 +233,6 @@ func pattern(text string) string {
 		return ""
 	}
 	return like(names.Key(text))
-}
-
-// volumeSQL selects the columns behind the volume conditions, of a bot b and its row o in the run $1,
-// which may be missing. The last is how many other owners have a bot that meets the first condition,
-// which needs $2 games and $3 recent ones.
-const volumeSQL = ` coalesce(o.games, 0), coalesce(o.games_7d, 0), coalesce(o.house_games, 0), coalesce(o.general_games, 0), coalesce(o.general_owners, 0),
-	(SELECT count(DISTINCT y.account_id) FROM official_ratings x JOIN bots y ON y.id = x.bot_id
-	 WHERE x.run_id = $1 AND x.listing <> 'house' AND x.games >= $2 AND x.games_7d >= $3 AND y.account_id <> b.account_id) `
-
-type volume struct {
-	estimate rating.Estimate
-	rivals   int
-}
-
-func (v *volume) columns() []any {
-	return []any{&v.estimate.Games, &v.estimate.Recent, &v.estimate.House, &v.estimate.General, &v.estimate.Owners, &v.rivals}
-}
-
-// unmet says why a bot has no rank.
-func (v *volume) unmet(c *rating.ListingConditions, eligible bool, listing string) (string, []string) {
-	switch {
-	case !eligible:
-		return "inactive", []string{"inactive"}
-	case listing == "review":
-		return "review", []string{"review"}
-	case listing == "listed":
-		return "listed", []string{}
-	}
-	return "few_games", c.Volume(&v.estimate, v.rivals)
 }
 
 func (s *Server) getQuickStandings(r *http.Request, q *query) (any, error) {
@@ -282,25 +255,20 @@ func (s *Server) getQuickStandings(r *http.Request, q *query) (any, error) {
 		return nil, err
 	}
 	type row struct {
-		Bot     botRef      `json:"bot"`
-		Quick   quickRating `json:"quick"`
-		Games   int         `json:"games"`
-		Rank    *int        `json:"rank"`
-		Listing string      `json:"listing"`
-		Unmet   []string    `json:"unmet"`
-	}
-	var id int64
-	if run != nil {
-		id = run.ID
+		Bot   botRef      `json:"bot"`
+		Quick quickRating `json:"quick"`
+		Games int         `json:"games"`
+		Rank  *int        `json:"rank"`
+		Unmet []string    `json:"unmet"`
 	}
 	rows, err := s.db.Query(ctx, `
-		SELECT `+refSQL+`, q.mu, q.sigma, q.last_game_at,`+eligible+`, coalesce(o.listing::text, ''), o.rank,`+volumeSQL+`
-		FROM bots b JOIN accounts a ON a.id = b.account_id JOIN quick_ratings q ON q.bot_id = b.id
-		LEFT JOIN official_ratings o ON o.run_id = $1 AND o.bot_id = b.id
-		WHERE b.ladder_id = $4 AND b.kind = 'user' AND b.status <> 'retired'
-			AND ($5 = '' OR b.name_key LIKE $5 OR a.login_key LIKE $5) AND (NOT $6 OR (q.mu, b.id) < ($7, $8))
-		ORDER BY q.mu DESC, b.id DESC LIMIT $9`,
-		id, settings.Listing.Games, settings.Listing.RecentGames, ladder, pattern(search), follows, after.Mu, after.Bot, limit+1)
+		SELECT `+refSQL+`, q.mu, q.sigma, q.last_game_at, coalesce(o.games, 0), CASE WHEN `+eligible+` THEN o.rank END,`+unmetSQL+`
+		FROM bots b JOIN accounts a ON a.id = b.account_id JOIN ladders l ON l.id = b.ladder_id JOIN quick_ratings q ON q.bot_id = b.id
+		LEFT JOIN official_ratings o ON o.run_id = l.current_run_id AND o.bot_id = b.id
+		WHERE b.ladder_id = $1 AND b.kind = 'user' AND b.status <> 'retired'
+			AND ($2 = '' OR b.name_key LIKE $2 OR a.login_key LIKE $2) AND (NOT $3 OR (q.mu, b.id) < ($4, $5))
+		ORDER BY q.mu DESC, b.id DESC LIMIT $6`,
+		ladder, pattern(search), follows, after.Mu, after.Bot, limit+1)
 	if err != nil {
 		return nil, err
 	}
@@ -308,25 +276,15 @@ func (s *Server) getQuickStandings(r *http.Request, q *query) (any, error) {
 	var x row
 	var mu rating.Quick
 	var last *time.Time
-	var may bool
-	var listing string
-	var rank *int
-	var v volume
-	into := append(append(x.Bot.ref(), &mu.Mu, &mu.Sigma, &last, &may, &listing, &rank), v.columns()...)
 	now := time.Now()
-	if _, err := pgx.ForEachRow(rows, into, func() error {
+	if _, err := pgx.ForEachRow(rows, append(x.Bot.ref(), &mu.Mu, &mu.Sigma, &last, &x.Games, &x.Rank, &x.Unmet), func() error {
 		mu.LastGame = time.Time{}
 		if last != nil {
 			mu.LastGame = *last
 		}
-		x.Quick, x.Games = quickOf(&settings.Quick, mu, now), v.estimate.Games
-		x.Listing, x.Unmet = v.unmet(&settings.Listing, may, listing)
-		x.Rank = nil
-		if x.Listing == "listed" {
-			x.Rank = rank
-		}
-		rank = nil
+		x.Quick = quickOf(&settings.Quick, rating.General, mu, now)
 		all = append(all, x)
+		x.Rank, x.Unmet = nil, nil
 		return nil
 	}); err != nil {
 		return nil, err
@@ -373,13 +331,14 @@ func (s *Server) getHouseStandings(r *http.Request, q *query) (any, error) {
 	var mu, sigma, rated, low, high *float64
 	var asOf *time.Time
 	if _, err := pgx.ForEachRow(rows, append(x.Bot.ref(), &x.Policy, &x.Anchor, &mu, &sigma, &rated, &low, &high, &asOf), func() error {
-		quick := settings.Quick.Start(rating.ClassOf(true, x.Anchor))
+		class := rating.ClassOf(true, x.Anchor)
+		quick := settings.Quick.Start(class)
 		if mu != nil {
 			quick.Mu, quick.Sigma = *mu, *sigma
 		}
-		x.Quick, x.Official = quickOf(&settings.Quick, quick, time.Now()), nil
+		x.Quick, x.Official = quickOf(&settings.Quick, class, quick, time.Now()), nil
 		if rated != nil {
-			x.Official = &officialRating{Rating: *rated, Low: *low, High: *high, Listing: "house", AsOf: *asOf}
+			x.Official = &officialRating{Rating: *rated, Low: *low, High: *high, AsOf: *asOf}
 		}
 		all = append(all, x)
 		return nil
@@ -446,26 +405,32 @@ func (s *Server) getRatingHistory(r *http.Request, q *query) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	type series struct {
-		Bot    botRef        `json:"bot"`
-		Points []ratingPoint `json:"points"`
-	}
-	all := []series{}
+	return lines(ladder, period, bots, refs, points), nil
+}
+
+type line[P any] struct {
+	Bot    botRef `json:"bot"`
+	Points []P    `json:"points"`
+}
+
+// lines is the history of the bots asked for that play on the ladder, in the order asked for.
+func lines[P any](ladder, period string, bots []int64, refs map[int64]botRef, points map[int64][]P) map[string]any {
+	all := []line[P]{}
 	for _, id := range bots {
 		if b, ok := refs[id]; ok && b.Ladder == ladder {
-			all = append(all, series{b, append([]ratingPoint{}, points[id]...)})
+			all = append(all, line[P]{b, append([]P{}, points[id]...)})
 		}
 	}
-	return map[string]any{"ladder": ladder, "period": period, "series": all}, nil
+	return map[string]any{"ladder": ladder, "period": period, "series": all}
 }
 
 // quickSteps are the distances there can be between the points of a quick rating's line.
-var quickSteps = []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour, 6 * time.Hour, 24 * time.Hour, 48 * time.Hour}
+var quickSteps = []time.Duration{5 * time.Minute, 15 * time.Minute, time.Hour, 3 * time.Hour, 6 * time.Hour, 12 * time.Hour, 24 * time.Hour, 48 * time.Hour}
 
-// quickStep returns the shortest step that gives a line over a span at most 200 points.
-func quickStep(span time.Duration) time.Duration {
+// quickStep returns the shortest step that gives a line over a span at most so many points.
+func quickStep(span time.Duration, most int) time.Duration {
 	for _, step := range quickSteps {
-		if span <= 200*step {
+		if span <= time.Duration(most)*step {
 			return step
 		}
 	}
@@ -498,26 +463,23 @@ func (s *Server) getQuickRatingHistory(r *http.Request, q *query) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	points, err := s.quickPoints(ctx, ladder, bots, from, now)
+	points, err := s.quickPoints(ctx, ladder, bots, from, now, 200)
 	if err != nil {
 		return nil, err
 	}
-	type series struct {
-		Bot    botRef       `json:"bot"`
-		Points []quickPoint `json:"points"`
-	}
-	all := []series{}
-	for _, id := range bots {
-		if b, ok := refs[id]; ok && b.Ladder == ladder {
-			all = append(all, series{b, append([]quickPoint{}, points[id]...)})
-		}
-	}
-	return map[string]any{"ladder": ladder, "period": period, "series": all}, nil
+	return lines(ladder, period, bots, refs, points), nil
+}
+
+type quickPoint struct {
+	GameID     int64     `json:"game_id"`
+	FinishedAt time.Time `json:"finished_at"`
+	Rating     float64   `json:"rating"`
+	Sigma      float64   `json:"sigma"`
 }
 
 // quickPoints reads the quick ratings of bots over time, oldest first: of every step, the one after the
 // last game. The step fits the time since the first game, so that the line of a new bot has its detail.
-func (s *Server) quickPoints(ctx context.Context, ladder string, bots []int64, from, to time.Time) (map[int64][]quickPoint, error) {
+func (s *Server) quickPoints(ctx context.Context, ladder string, bots []int64, from, to time.Time, most int) (map[int64][]quickPoint, error) {
 	var first *time.Time
 	if err := s.db.QueryRow(ctx, `
 		SELECT min(x.finished_at) FROM unnest($1::bigint[]) AS b (id) CROSS JOIN LATERAL (
@@ -530,18 +492,18 @@ func (s *Server) quickPoints(ctx context.Context, ladder string, bots []int64, f
 		SELECT b.id, p.* FROM bots b
 		CROSS JOIN generate_series(date_bin($4, $3, 'epoch'), $5, $4) AS step (start)
 		CROSS JOIN LATERAL (
-			SELECT s.game_id, l.seq, s.finished_at, round(l.mu_after::numeric, 3)::float8, round(l.sigma_after::numeric, 3)::float8
+			SELECT s.game_id, s.finished_at, round(l.mu_after::numeric, 3)::float8, round(l.sigma_after::numeric, 3)::float8
 			FROM game_seats s JOIN games g ON g.id = s.game_id JOIN quick_rating_log l ON l.ladder_id = g.ladder_id AND l.seq = g.seq AND l.seat = s.seat
 			WHERE s.bot_id = b.id AND s.finished_at >= greatest(step.start, $3) AND s.finished_at < step.start + $4
 			ORDER BY s.finished_at DESC, s.game_id DESC LIMIT 1) p
-		WHERE b.id = ANY($1) AND b.ladder_id = $2 ORDER BY b.id, step.start`, bots, ladder, *first, quickStep(to.Sub(*first)), to)
+		WHERE b.id = ANY($1) AND b.ladder_id = $2 ORDER BY b.id, step.start`, bots, ladder, *first, quickStep(to.Sub(*first), most), to)
 	if err != nil {
 		return nil, err
 	}
 	points := map[int64][]quickPoint{}
 	var bot int64
 	var p quickPoint
-	_, err = pgx.ForEachRow(rows, []any{&bot, &p.GameID, &p.Seq, &p.FinishedAt, &p.Rating, &p.Sigma}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&bot, &p.GameID, &p.FinishedAt, &p.Rating, &p.Sigma}, func() error {
 		points[bot] = append(points[bot], p)
 		return nil
 	})

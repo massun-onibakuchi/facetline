@@ -121,7 +121,7 @@ game_end       サーバー → bot   対局結果。その後 bot は再び rea
 
 	<Section id="notice" level={3} title="notice">
 		<p>
-			対局の進行には関わらない知らせです。<code>queue_refused</code> は <code>ready</code> が捨てられたことを表し、<code>until</code> があればその時刻より前に送らずに、もう一度送ります。<code>queue_held</code> は <code>ready</code> が有効なまま、当面は卓が組まれないことを表します。どちらも <code>reason</code> に理由が入ります：<code>unvalidated</code>、<code>paused</code>、<code>suspended</code>、<code>cooldown</code>、<code>account_age</code>、<code>ranked_quota</code>、<code>practice_quota</code>、<code>game_limit</code>、<code>capacity</code>、<code>draining</code>、<code>outage</code>。<code>status_changed</code> が届いたとき、一時停止や出場停止になった bot は待機列から外れているので、再び参加できるようになったら <code>ready</code> をもう一度送ります。そのほかのコードは <code>unreadable</code>、<code>maintenance</code>、<code>rules_change</code>、<code>sanction</code> です。
+			対局の進行には関わらない知らせです。<code>queue_refused</code> は <code>ready</code> が捨てられたことを表し、<code>until</code> があればその時刻より前に送らずに、もう一度送ります。<code>queue_held</code> は <code>ready</code> が有効なまま、当面は卓が組まれないことを表します。どちらも <code>reason</code> に理由が入ります：<code>unvalidated</code>、<code>paused</code>、<code>suspended</code>、<code>cooldown</code>、<code>account_age</code>、<code>ranked_quota</code>、<code>practice_quota</code>、<code>game_limit</code>、<code>ready_timeout</code>、<code>capacity</code>、<code>draining</code>、<code>outage</code>。<code>status_changed</code> が届いたとき、一時停止や出場停止になった bot は待機列から外れているので、再び参加できるようになったら <code>ready</code> をもう一度送ります。そのほかのコードは <code>unreadable</code>、<code>maintenance</code>、<code>rules_change</code>、<code>sanction</code> です。
 		</p>
 		<Example message={one("Notice")} what="拒否の notice" />
 		<Example message={one("Notice", 1)} what="保留の notice" />

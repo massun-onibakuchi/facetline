@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
@@ -32,6 +33,7 @@ func (s *Server) accountRoutes() {
 	s.personal("DELETE /v1/me/tokens/{token_id}", "revokeApiToken", browserSession, s.revokeAPIToken)
 	s.personal("GET /v1/me/bots", "listMyBots", accountRead, s.listMyBots)
 	s.personal("POST /v1/me/bots", "createBot", accountWrite, s.createBot)
+	s.personal("GET /v1/me/bots/{bot_id}", "getMyBot", accountRead, s.getMyBot)
 	s.personal("PATCH /v1/me/bots/{bot_id}", "updateBot", accountWrite, s.updateBot)
 	s.personal("POST /v1/me/bots/{bot_id}/token", "rotateBotToken", accountWrite, s.rotateBotToken)
 	s.personal("PUT /v1/me/bots/{bot_id}/retirement", "retireBot", browserSession, s.retireBot)
@@ -199,14 +201,6 @@ func (s *Server) revokeAPIToken(r *http.Request, q *query, v *visitor) (any, err
 	return nil, changed(s.db.Exec(r.Context(), `UPDATE api_tokens SET revoked_at = now() WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL`, id, v.id))
 }
 
-type myBot struct {
-	*botProfile
-	QueueAfter    *time.Time `json:"queue_after"`
-	TokenIssuedAt time.Time  `json:"token_issued_at"`
-	RenameAfter   *time.Time `json:"rename_after"`
-	ValidatedAt   *time.Time `json:"validated_at"`
-}
-
 const renameEvery = 30 * 24 * time.Hour
 
 // queueAfterSQL is when a bot b's active penalties let it queue again.
@@ -214,43 +208,30 @@ const queueAfterSQL = `(SELECT max(until) FROM bot_penalties WHERE bot_id = b.id
 
 // mine reads one of the account's bots.
 func (s *Server) mine(ctx context.Context, v *visitor, id int64) (*myBot, error) {
-	b := &myBot{}
-	var renamed *time.Time
-	err := s.db.QueryRow(ctx, `
-		SELECT `+queueAfterSQL+`, b.token_issued_at, b.renamed_at, b.validated_at
-		FROM bots b WHERE b.id = $1 AND b.account_id = $2`, id, v.id).Scan(&b.QueueAfter, &b.TokenIssuedAt, &renamed, &b.ValidatedAt)
+	found, err := s.profiles(ctx, `WHERE b.id = $1 AND b.account_id = $2`, id, v.id)
 	if err != nil {
 		return nil, err
 	}
-	if renamed != nil && time.Since(*renamed) < renameEvery {
-		b.RenameAfter = new(renamed.Add(renameEvery))
+	if len(found) == 0 {
+		return nil, errNotFound
 	}
-	b.botProfile, err = s.profile(ctx, id)
-	return b, err
+	return found[0], nil
 }
 
 func (s *Server) listMyBots(r *http.Request, q *query, v *visitor) (any, error) {
-	ctx := r.Context()
 	if err := q.done(); err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `SELECT id FROM bots WHERE account_id = $1 ORDER BY status = 'retired', ladder_id, id`, v.id)
-	if err != nil {
+	all, err := s.profiles(r.Context(), `WHERE b.account_id = $1 ORDER BY b.status = 'retired', b.ladder_id, b.id`, v.id)
+	return map[string]any{"bots": append([]*myBot{}, all...)}, err
+}
+
+func (s *Server) getMyBot(r *http.Request, q *query, v *visitor) (any, error) {
+	id, err := pathID(r, "bot_id")
+	if err = errors.Join(err, q.done()); err != nil {
 		return nil, err
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
-		return nil, err
-	}
-	all := []*myBot{}
-	for _, id := range ids {
-		b, err := s.mine(ctx, v, id)
-		if err != nil {
-			return nil, err
-		}
-		all = append(all, b)
-	}
-	return map[string]any{"bots": all}, nil
+	return s.mine(r.Context(), v, id)
 }
 
 func checkDescription(text string) error {
@@ -264,6 +245,18 @@ func checkURL(text string) error {
 	u, err := url.Parse(text)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || len(text) > 500 {
 		return refuse(http.StatusBadRequest, "bad_url", "Want an https address.")
+	}
+	return nil
+}
+
+// checkHook refuses at once what the sender of webhooks would refuse every time.
+func checkHook(text string) error {
+	if err := checkURL(text); err != nil {
+		return err
+	}
+	u, _ := url.Parse(text)
+	if _, err := netip.ParseAddr(u.Hostname()); err == nil || u.Port() != "" && u.Port() != "443" {
+		return refuse(http.StatusBadRequest, "bad_url", "Want a host name, and no port but 443.")
 	}
 	return nil
 }
@@ -560,43 +553,24 @@ func (s *Server) listPracticeGames(r *http.Request, q *query, v *visitor) (any, 
 	return map[string]any{"games": games, "next": next}, nil
 }
 
-// practice reads a practice game that one of the account's bots sat in.
-func (s *Server) practice(r *http.Request, v *visitor) (*gameDetail, error) {
-	id, err := pathID(r, "game_id")
-	if err != nil {
-		return nil, err
-	}
-	var mine bool
-	if err := s.db.QueryRow(r.Context(), `
-		SELECT EXISTS (SELECT FROM game_seats s JOIN bots b ON b.id = s.bot_id WHERE s.game_id = $1 AND s.mode = 'practice' AND b.account_id = $2)`, id, v.id).Scan(&mine); err != nil {
-		return nil, err
-	}
-	if !mine {
-		return nil, errNotFound
-	}
-	return s.stored(r.Context(), id, `g.mode = 'practice'`)
-}
+// practiceSQL is the condition that g is a practice game in which a bot of the account $2 sat.
+const practiceSQL = `g.mode = 'practice' AND EXISTS (SELECT FROM game_seats s JOIN bots b ON b.id = s.bot_id WHERE s.game_id = g.id AND b.account_id = $2)`
 
 func (s *Server) getMyPracticeGame(r *http.Request, q *query, v *visitor) (any, error) {
-	if err := q.done(); err != nil {
+	id, err := pathID(r, "game_id")
+	if err = errors.Join(err, q.done()); err != nil {
 		return nil, err
 	}
-	return s.practice(r, v)
+	return s.stored(r.Context(), practiceSQL, id, v.id)
 }
 
 func (s *Server) getMyPracticeGameFile(r *http.Request, q *query, v *visitor) (any, error) {
-	if err := q.done(); err != nil {
+	id, err := pathID(r, "game_id")
+	if err = errors.Join(err, q.done()); err != nil {
 		return nil, err
 	}
-	g, err := s.practice(r, v)
-	if err != nil {
-		return nil, err
-	}
-	file := r.PathValue("file")
-	if map[string]string{"record": g.Files.Record, "replay": g.Files.Replay, "reports": g.Files.Reports}[file] == "" {
-		return nil, errNotFound
-	}
-	return redirect(s.Private.Link(objects.Practice+fileKeys[file](g.ID), 5*time.Minute, time.Now())), nil
+	key, err := s.fileOf(r.Context(), r.PathValue("file"), practiceSQL, id, v.id)
+	return redirect(s.Private.Link(objects.Practice+key, 5*time.Minute, time.Now())), err
 }
 
 type notification struct {
@@ -676,7 +650,7 @@ func (s *Server) createWebhook(r *http.Request, q *query, v *visitor) (any, erro
 	if err := errors.Join(q.done(), body(r, &wanted)); err != nil {
 		return nil, err
 	}
-	if err := checkURL(wanted.URL); err != nil {
+	if err := checkHook(wanted.URL); err != nil {
 		return nil, err
 	}
 	if len(wanted.Kinds) == 0 || slices.ContainsFunc(wanted.Kinds, func(k string) bool { return !slices.Contains(notificationKinds, k) }) {
@@ -778,11 +752,19 @@ func (s *Server) createReport(r *http.Request, q *query, v *visitor) (any, error
 		if err := lock(ctx, tx, v.id); err != nil {
 			return err
 		}
+		var sent int
+		var first time.Time
+		if err := tx.QueryRow(ctx, `SELECT count(*), coalesce(min(created_at), now()) FROM user_reports WHERE reporter_account_id = $1 AND created_at > now() - interval '1 day'`, v.id).
+			Scan(&sent, &first); err != nil {
+			return err
+		}
+		if sent >= mostPerDay {
+			return refusal(time.Until(first.AddDate(0, 0, 1)))
+		}
 		return changed(tx.Exec(ctx, `
-		INSERT INTO user_reports (reporter_account_id, target_kind, target_id, category, body)
-		SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT FROM `+target+` id = $3)
-			AND (SELECT count(*) FROM user_reports WHERE reporter_account_id = $1 AND created_at > now() - interval '1 day') < $6`,
-			v.id, report.Target.Kind, report.Target.ID, report.Category, report.Body, mostPerDay))
+			INSERT INTO user_reports (reporter_account_id, target_kind, target_id, category, body)
+			SELECT $1, $2, $3, $4, $5 WHERE EXISTS (SELECT FROM `+target+` id = $3)`,
+			v.id, report.Target.Kind, report.Target.ID, report.Category, report.Body))
 	})
 	if err != nil {
 		return nil, err

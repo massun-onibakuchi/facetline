@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -305,22 +306,21 @@ func TestOfficial(t *testing.T) {
 	o.exec(`INSERT INTO jobs (kind, key) VALUES ('official', '2p')`)
 	o.work("official", "detect", "style")
 
-	listing := map[int64]string{}
+	unmet := map[int64][]string{}
 	rows, err := o.owner.Query(t.Context(), `
-		SELECT o.bot_id, o.listing::text FROM official_ratings o JOIN ladders l ON l.current_run_id = o.run_id WHERE o.ci_low <= o.rating AND o.rating <= o.ci_high`)
+		SELECT o.bot_id, o.unmet FROM official_ratings o JOIN ladders l ON l.current_run_id = o.run_id
+		WHERE o.ci_low <= o.rating AND o.rating <= o.ci_high AND (o.rank IS NOT NULL) = (o.unmet = '{}' AND o.bot_id <> $1)`, anchor)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var id int64
-	var l string
-	if _, err := pgx.ForEachRow(rows, []any{&id, &l}, func() error { listing[id] = l; return nil }); err != nil {
+	var why []string
+	if _, err := pgx.ForEachRow(rows, []any{&id, &why}, func() error { unmet[id], why = why, nil; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	want := map[int64]string{strong: "listed", weak: "listed", faker: "review", rare: "few_games", anchor: "house"}
-	for id, l := range want {
-		if listing[id] != l {
-			t.Errorf("bot %d is %q, want %q", id, listing[id], l)
-		}
+	want := map[int64][]string{strong: {}, weak: {}, faker: {"review"}, rare: {"games", "recent_games", "house_games", "general_games"}, anchor: {}}
+	if !reflect.DeepEqual(unmet, want) {
+		t.Errorf("unmet conditions are %v, want %v", unmet, want)
 	}
 	if o.one(`SELECT count(*) FROM listing_reviews WHERE bot_id = $1 AND outcome IS NULL`, faker) != 1 {
 		t.Error("nobody was asked to look at the contradiction")
@@ -329,16 +329,28 @@ func TestOfficial(t *testing.T) {
 		WHERE x.games <> y.games OR x.ahead + y.ahead + x.tied <> x.games`) != 0 || o.one(`SELECT count(*) FROM head_to_head`) == 0 {
 		t.Error("the pairwise results do not add up")
 	}
+	again := func() {
+		time.Sleep(1100 * time.Millisecond) // one run a second
+		o.exec(`INSERT INTO jobs (kind, key) VALUES ('official', '2p')`)
+		o.work("official")
+	}
+	const isRanked = `SELECT count(*) FROM official_ratings o JOIN ladders l ON l.current_run_id = o.run_id WHERE o.bot_id = $1 AND o.rank IS NOT NULL`
 	// Staff clear it: the next run lists it.
 	o.exec(`UPDATE listing_reviews SET outcome = 'cleared', decided_at = now(), decided_by = (SELECT id FROM accounts WHERE role = 'system')`)
-	time.Sleep(1100 * time.Millisecond) // one run a second
-	o.exec(`INSERT INTO jobs (kind, key) VALUES ('official', '2p')`)
-	o.work("official")
-	if o.one(`SELECT count(*) FROM official_ratings o JOIN ladders l ON l.current_run_id = o.run_id WHERE o.bot_id = $1 AND o.listing = 'listed' AND o.rank IS NOT NULL`, faker) != 1 {
+	again()
+	if o.one(isRanked, faker) != 1 {
 		t.Error("a cleared bot is not listed")
 	}
 	if o.one(`SELECT count(*) FROM jobs WHERE kind = 'notify' AND payload->>'kind' = 'bot_listed'`) != 1 {
 		t.Error("its owner was not told")
+	}
+	// Staff uphold it: the bot goes off, even when its results no longer stand out.
+	o.exec(`UPDATE listing_reviews SET outcome = 'upheld', decided_at = now(), decided_by = (SELECT id FROM accounts WHERE role = 'system')`)
+	o.exec(`INSERT INTO settings_changes (key, value, announced_at, effective_at) VALUES
+		('rating_listing', '{"games": 20, "recent_games": 5, "house_games": 5, "general_games": 5, "general_owners": 1, "house_z": -100}', now(), now())`)
+	again()
+	if o.one(isRanked, faker) != 0 {
+		t.Error("a bot is ranked against the decision of staff")
 	}
 }
 

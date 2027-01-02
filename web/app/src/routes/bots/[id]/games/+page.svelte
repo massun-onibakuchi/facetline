@@ -151,7 +151,7 @@
 		<Notice title={text.now.busyTitle}>{text.now.busyWhy}</Notice>
 	{:else if rows.length}
 		<GamesTable games={rows} columns={["game", "ended", "opponents", "seat", "place", "prestige", "cards", "delta", "replay"]} caption={text.now.list} sort={f.sort} order={f.order} {sortHref} />
-		<Pager {total} size={data.size} trail={data.trail} next={data.listing.next} label={text.now.other} href={(t) => here({ after: t.length ? joinTrail([String(data.began), ...t]) : null })} />
+		<Pager {total} shown={rows.length} size={data.size} trail={data.trail} next={data.listing.next} label={text.now.other} href={(t) => here({ after: t.length ? joinTrail([data.span, ...t]) : null })} />
 	{:else}
 		<Notice title={text.now.noneTitle}>
 			{text.now.noneWhy}

@@ -135,7 +135,8 @@
 
 	const ladder = $derived(vocab.now.ladder(data.current.seats));
 	const periodName = $derived(vocab.now.periodName[data.period]);
-	const run = $derived(data.current.run);
+	/** The run the table shows, which a later page keeps to although there is a newer one. */
+	const run = $derived(data.official?.run ?? null);
 	/** House bots, which the API puts after the ranked ones, take their place by rating. */
 	const listed = $derived([...(data.official?.rows ?? [])].sort((a, b) => b.official.rating - a.official.rating));
 	const stale = $derived(run !== null && data.window.to - Date.parse(run.as_of) > 26 * HOUR);
@@ -215,7 +216,7 @@
 						{#key data.current.id}
 							<OfficialTable rows={listed} domain={data.official.domain} seats={data.current.seats} {open} {toggle} {compare} />
 						{/key}
-						<Pager total={data.official.total} size={data.size} trail={data.trail} next={data.official.next} label={text.now.official} href={(t) => here({ after: joinTrail(t) })} />
+						<Pager total={data.official.total} shown={listed.length} size={data.size} trail={data.trail} next={data.official.next} label={text.now.official} href={(t) => here({ after: joinTrail(t) })} />
 					{:else if data.q || (data.official && data.official.ranked > 0)}
 						<Notice title={text.now.noMatch}>
 							{text.now.noMatchWhy}
@@ -232,7 +233,7 @@
 				{#if data.quick.rows.length}
 					<p class="caption asof">{text.now.quickNote} <a class="link" href="/docs/ratings#two">{text.now.ratingsHelp}</a></p>
 					<QuickTable rows={data.quick.rows} {compare} />
-					<Pager total={data.trail.length * data.size + data.quick.rows.length + (data.quick.next ? 1 : 0)} size={data.size} trail={data.trail} next={data.quick.next} label={text.now.quick} href={(t) => here({ after: joinTrail(t) })} />
+					<Pager shown={data.quick.rows.length} size={data.size} trail={data.trail} next={data.quick.next} label={text.now.quick} href={(t) => here({ after: joinTrail(t) })} />
 				{:else if data.q}
 					<Notice title={text.now.noMatch}>
 						{text.now.noMatchWhy}

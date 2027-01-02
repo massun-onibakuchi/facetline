@@ -3,6 +3,7 @@
 package replay
 
 import (
+	"errors"
 	"strconv"
 	"time"
 
@@ -90,6 +91,8 @@ type concealment struct {
 	from, to   uint32 // to is 0 if the card was never bought
 }
 
+var errUnfinished = errors.New("replay: the record ends in the middle of the game")
+
 // Bundle replays a finished game's record and returns its referee and its replay bundle. A record
 // that does not replay to its own result has no bundle. watch, if not nil, sees the steps as well.
 func Bundle(record engine.Record, gameID int64, startedAt time.Time, watch func([]engine.Step)) (*engine.Referee, []byte, error) {
@@ -135,6 +138,9 @@ func Bundle(record engine.Record, gameID int64, startedAt time.Time, watch func(
 	})
 	if err != nil {
 		return nil, nil, err
+	}
+	if !r.Over() {
+		return nil, nil, errUnfinished
 	}
 	b = append(b, `],"concealed":[`...)
 	for i, h := range hidden {

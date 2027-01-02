@@ -63,10 +63,13 @@ func TestQuickFixedPoliciesAndIdleTime(t *testing.T) {
 	if after[1] != after[2] || after[1].Sigma != c.HouseFloor {
 		t.Errorf("one policy, two ratings: %+v and %+v", after[1], after[2])
 	}
-	if got := c.Idle(Quick{Sigma: 60, LastGame: day}, day.AddDate(0, 0, 30)); got != 60 {
+	if got := c.Idle(General, Quick{Sigma: 60, LastGame: day}, day.AddDate(0, 0, 30)); got != 60 {
 		t.Errorf("a month of rest makes sigma %v", got)
 	}
-	if got := c.Idle(Quick{Sigma: 60, LastGame: day}, day.AddDate(2, 0, 0)); got != c.Sigma0 {
+	if got := c.Idle(General, Quick{Sigma: 60, LastGame: day}, day.AddDate(2, 0, 0)); got != c.Sigma0 {
 		t.Errorf("two years of rest make sigma %v", got)
+	}
+	if got := c.Idle(House, Quick{Sigma: 60, LastGame: day}, day.AddDate(2, 0, 0)); got != 60 {
+		t.Errorf("rest changes a fixed policy's sigma to %v", got)
 	}
 }

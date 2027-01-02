@@ -26,7 +26,7 @@ export const load: PageLoad = async (event) => {
   const [{ ladders }, history, quickHistory, official, quick, house] = await Promise.all([
     orFail(read(fetch, "/v1/ladders")),
     tab === "quick" ? null : orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
-    tab === "quick" ? orFail(read(fetch, "/v1/ladders/{ladder}/quick-rating-history", { params: { ladder }, query: { bot: bots, period } })) : null,
+    tab === "quick" ? orFail(read(fetch, "/v1/ladders/{ladder}/rating-history/quick", { params: { ladder }, query: { bot: bots, period } })) : null,
     tab === "official" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder }, query: { q, top_per_owner: top || undefined, fill: "house", cursor, limit: SIZE } })) : null,
     tab === "quick" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/quick", { params: { ladder }, query: { q, cursor, limit: SIZE } })) : null,
     tab === "house" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/house", { params: { ladder } })) : null,

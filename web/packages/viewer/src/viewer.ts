@@ -275,7 +275,8 @@ export class Viewer {
     if (this.#mode === "live") this.#game = s.game;
     this.#rows = group(s.history);
     if (s.rev === newest) { this.#clocks(s.clocks); return; }
-    this.#remember(s.rev, { position: s });
+    const { rev, open_decision, observation, clocks } = s;
+    this.#remember(rev, { position: { rev, open_decision, observation, clocks } }); // without the history, which every snapshot brings whole
     if (this.#following) { this.#at = s.rev; this.#arrive("show"); }
     this.#publish();
   }

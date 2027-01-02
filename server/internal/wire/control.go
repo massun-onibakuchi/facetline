@@ -128,11 +128,10 @@ type (
 	}
 )
 
-// Contracts describes the engine's ruleset for a number of seats.
-func Contracts(seats int, catalogURL string) Ruleset {
-	rules := engine.RulesetFor(seats)
+// Contracts describes a ruleset of the engine.
+func Contracts(rules engine.Ruleset, catalogURL string) Ruleset {
 	return Ruleset{
-		ID: rules.ID, Seats: seats, TurnCap: rules.TurnCap,
+		ID: rules.ID, Seats: rules.Seats, TurnCap: rules.TurnCap,
 		ActionContract: engine.ActionContract, ObservationContract: engine.ObservationContract, RecordContract: engine.RecordContract,
 		Catalog: Catalog{SHA256: engine.CatalogSHA256, URL: catalogURL},
 	}

@@ -1,4 +1,4 @@
-import { type AnswerOf, type Catalog, type GameDetail, type GameReports, Problem, type ReplayBundle, read, watchGame } from "@facetline/client";
+import { type Catalog, type GameDetail, type GameReports, Problem, type ReplayBundle, read, watchGame } from "@facetline/client";
 import { type Query, type Replay, Viewer, type ViewerState, makeReplay } from "@facetline/viewer";
 
 export type Source = "public" | "mine";
@@ -36,9 +36,6 @@ export class Session {
   #viewer: Viewer | null = null;
   #stops: (() => void)[] = [];
   #aborter = new AbortController();
-  #ladders: Promise<AnswerOf<"/v1/ladders">> | null = null;
-  #catalogSha: string | null = null;
-  #catalogLoad = 0;
 
   constructor(game: GameDetail, source: Source) {
     this.game = game;
@@ -63,15 +60,17 @@ export class Session {
   }
 
   async retry(query: Query): Promise<void> {
-    if (!this.failure) return;
+    const failed = this.failure;
+    if (!failed) return;
     this.failure = null;
-    await this.#run(query);
+    await (failed === "catalog" && this.#viewer ? this.#loadCatalog() : this.#run(query));
   }
 
   async #run(query: Query): Promise<void> {
     const signal = this.#aborter.signal;
+    if (signal.aborted) return;
+    void this.#loadCatalog();
     try {
-      if (signal.aborted) return;
       const game = this.#source === "mine" && !this.game.published && this.game.status !== "aborted"
         ? await this.#waitPractice(signal) : this.game;
       if (!game || signal.aborted) return;
@@ -79,12 +78,9 @@ export class Session {
       if (game.status === "aborted") { this.failure = "gone"; return; }
       if (game.status === "live") { this.#watch(game, query); return; }
 
-      const replay = this.#viewer?.state.replay;
-      if (replay) { await this.#loadCatalog(game, replay); return; }
       if (!game.published && !this.#viewer) {
         const viewer = new Viewer({ game });
         this.#publish(viewer);
-        void this.#loadCatalog(game);
         void read(fetch, "/v1/games/{game_id}/snapshot", { params: { game_id: this.#id }, signal })
           .then((s) => { if (!signal.aborted) viewer.watcher.snapshot(s); }, () => {});
       }
@@ -113,7 +109,6 @@ export class Session {
         void this.#run(query);
       },
     }));
-    void this.#loadCatalog(game);
   }
 
   async #waitPublic(signal: AbortSignal): Promise<GameDetail | null> {
@@ -147,67 +142,33 @@ export class Session {
 
   async #fetchReplay(detail: GameDetail): Promise<Replay> {
     const signal = this.#aborter.signal;
-    const mine = this.#source === "mine";
-    const replayUrl = mine ? `/v1/me/games/${this.#id}/files/replay` : detail.files.replay;
-    const reportsUrl = mine ? `/v1/me/games/${this.#id}/files/reports` : detail.files.reports;
-    if (!replayUrl) throw new Problem(404, "not_found", "no replay", null);
+    const files = detail.files;
+    if (!files.replay) throw new Problem(404, "not_found", "no replay", null);
     const [bundle, reports] = await Promise.all([
-      file<ReplayBundle>(replayUrl, signal),
-      reportsUrl ? file<GameReports>(reportsUrl, signal).catch((e) => { if (e instanceof Problem && e.status === 404) return null; throw e; }) : null,
+      file<ReplayBundle>(files.replay, signal),
+      files.reports ? file<GameReports>(files.reports, signal).catch((e) => { if (e instanceof Problem && e.status === 404) return null; throw e; }) : null,
     ]);
     return makeReplay(bundle, reports);
   }
 
   /** Keep the live cursor on adoption unless the reader came for a specific replay position. */
   async #open(detail: GameDetail, query: Query): Promise<void> {
-    void this.#loadCatalog(detail); // most likely the one the replay will name
     const replay = await this.#fetchReplay(detail);
     if (this.#aborter.signal.aborted) return;
-    const catalog = this.#loadCatalog(detail, replay);
     const viewer = this.#viewer;
     if (viewer) viewer.adopt(replay, query);
     else this.#publish(new Viewer({ game: detail, replay, query }));
-    await catalog;
   }
 
-  #readLadders(): Promise<AnswerOf<"/v1/ladders">> {
-    if (this.#ladders) return this.#ladders;
-    const request = read(fetch, "/v1/ladders", { signal: this.#aborter.signal });
-    this.#ladders = request;
-    void request.catch(() => { this.#ladders = null; });
-    return request;
-  }
-
-  /** A replay names its exact catalog; only a live game needs the current catalog for its ruleset. */
-  async #loadCatalog(detail: GameDetail, replay?: Replay): Promise<void> {
+  /** The cards of the game's ruleset, which never change. */
+  async #loadCatalog(): Promise<void> {
     const signal = this.#aborter.signal;
-    const load = ++this.#catalogLoad;
-    const sha = replay?.bundle.catalog_sha256;
-    if (sha !== undefined) {
-      if (this.#catalogSha === sha) return;
-      this.catalog = null;
-      this.#catalogSha = null;
-    }
+    if (this.catalog) return;
     try {
-      const ladders = await this.#readLadders();
-      if (signal.aborted || load !== this.#catalogLoad) return;
-      const exact = ladders.ladders.find((l) => (sha === undefined ? l.ruleset.id === detail.ruleset : l.ruleset.catalog.sha256 === sha))?.ruleset.catalog;
-      let url = exact?.url;
-      if (!url && sha && /^[0-9a-f]{64}$/.test(sha)) {
-        const from = this.#source === "public" && detail.files.replay;
-        if (from) url = new URL(`../../catalogs/${sha}.json`, from).href;
-        else {
-          const current = ladders.ladders.find((l) => l.ruleset.id === detail.ruleset)?.ruleset.catalog;
-          if (current) url = new URL(`${sha}.json`, current.url).href;
-        }
-      }
-      if (!url) throw new Problem(404, "not_found", "no catalog", null);
-      const catalog = await file<Catalog>(url, signal);
-      if (signal.aborted || load !== this.#catalogLoad) return;
-      this.catalog = catalog;
-      this.#catalogSha = exact?.sha256 ?? sha ?? null;
+      const catalog = await file<Catalog>(this.game.ruleset.catalog.url, signal);
+      if (!signal.aborted) this.catalog = catalog;
     } catch {
-      if (!signal.aborted && load === this.#catalogLoad && sha !== undefined) this.failure = "catalog";
+      if (!signal.aborted) this.failure ??= "catalog";
     }
   }
 }
