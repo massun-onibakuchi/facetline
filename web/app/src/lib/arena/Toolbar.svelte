@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
-	import { goto } from "$app/navigation";
+	import { beforeNavigate, goto } from "$app/navigation";
 	import { words } from "#lib/text.ts";
 	import Search from "#lib/ui/Search.svelte";
 	import Switch from "#lib/ui/Switch.svelte";
@@ -34,6 +34,10 @@
 	let pushed = "";
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onDestroy(() => clearTimeout(timer));
+	beforeNavigate(() => {
+		clearTimeout(timer);
+		query = pushed;
+	});
 	$effect(() => {
 		if (filter.q !== pushed) { query = filter.q; pushed = filter.q; }
 	});

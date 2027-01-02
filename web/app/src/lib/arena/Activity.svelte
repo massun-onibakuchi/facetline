@@ -4,6 +4,7 @@
 	import { integer } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";
+	import { address, LADDERS } from "./filter.ts";
 
 	let { ladders }: { ladders: LadderCounts[] } = $props();
 

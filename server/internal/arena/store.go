@@ -23,6 +23,7 @@ type profile struct {
 	status        string
 	owner         int64
 	house, anchor bool
+	added         bool // registered after its ladder had opened
 	concurrent    int
 	githubSince   time.Time
 	gone          bool       // retired, or its account deleted or banned for good
@@ -44,7 +45,7 @@ func (p *profile) shownStatus() string {
 
 const selectProfile = `
 	SELECT b.id, b.name, b.ladder_id, b.status::text, b.account_id, b.kind = 'house', l.anchor_bot_id IS NOT DISTINCT FROM b.id,
-	       b.concurrent_games, coalesce(a.github_created_at, '-infinity'), b.validated_at,
+	       b.created_at > l.opened_at, b.concurrent_games, coalesce(a.github_created_at, '-infinity'), b.validated_at,
 	       b.status = 'retired' OR a.deleted_at IS NOT NULL OR EXISTS (
 	           SELECT FROM sanctions s WHERE s.account_id = a.id AND s.level = 'permanent_ban' AND s.revoked_at IS NULL),
 	       (SELECT max(s.ends_at) FROM sanctions s WHERE s.account_id = a.id AND s.level = 'ranked_ban'
@@ -61,7 +62,7 @@ func (s store) profile(ctx context.Context, quick *rating.QuickConstants, where 
 	var mu, sigma *float64
 	var last *time.Time
 	err := s.db.QueryRow(ctx, selectProfile+where, args...).Scan(&p.id, &p.name, &p.ladder, &p.status, &p.owner, &p.house, &p.anchor,
-		&p.concurrent, (*infinite)(&p.githubSince), &p.validatedAt, &p.gone, &p.bannedUntil, &p.queueAfter, &p.unproven, &mu, &sigma, &last, &p.provisional)
+		&p.added, &p.concurrent, (*infinite)(&p.githubSince), &p.validatedAt, &p.gone, &p.bannedUntil, &p.queueAfter, &p.unproven, &mu, &sigma, &last, &p.provisional)
 	if err != nil {
 		return nil, err
 	}
@@ -191,22 +192,28 @@ type quota struct {
 	again *time.Time
 }
 
-func (s store) quotas(ctx context.Context, p *profile, rankedPerDay, practicePerHour int) (ranked, practice quota, err error) {
+func (s store) rankedQuota(ctx context.Context, p *profile, perDay int) (ranked quota, err error) {
 	err = s.db.QueryRow(ctx, `
 		SELECT count(*), max(finished_at) FILTER (WHERE n = $2) + interval '1 day' FROM (
 			SELECT finished_at, row_number() OVER (ORDER BY finished_at DESC) AS n FROM game_seats
 			WHERE bot_id = $1 AND mode = 'ranked' AND finished_at > now() - interval '1 day') day`,
-		p.id, rankedPerDay).Scan(&ranked.used, &ranked.again)
+		p.id, perDay).Scan(&ranked.used, &ranked.again)
+	return ranked, err
+}
+
+// rehearsed reads when the practice games of the last hour ended, per owner.
+func (s store) rehearsed(ctx context.Context) (map[int64][]time.Time, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT b.account_id, g.finished_at FROM games g JOIN game_seats s ON s.game_id = g.id JOIN bots b ON b.id = s.bot_id AND b.kind = 'user'
+		WHERE g.mode = 'practice' AND g.finished_at > now() - interval '1 hour' ORDER BY g.finished_at`)
 	if err != nil {
-		return ranked, practice, err
+		return nil, err
 	}
-	err = s.db.QueryRow(ctx, `
-		SELECT count(*), max(finished_at) FILTER (WHERE n = $2) + interval '1 hour' FROM (
-			SELECT s.finished_at, row_number() OVER (ORDER BY s.finished_at DESC) AS n
-			FROM game_seats s JOIN bots b ON b.id = s.bot_id
-			WHERE b.account_id = $1 AND s.mode = 'practice' AND s.finished_at > now() - interval '1 hour') hour`,
-		p.owner, practicePerHour).Scan(&practice.used, &practice.again)
-	return ranked, practice, err
+	all := map[int64][]time.Time{}
+	var owner int64
+	var at time.Time
+	_, err = pgx.ForEachRow(rows, []any{&owner, &at}, func() error { all[owner] = append(all[owner], at); return nil })
+	return all, err
 }
 
 func (s store) ladders(ctx context.Context) ([]*ladder, error) {

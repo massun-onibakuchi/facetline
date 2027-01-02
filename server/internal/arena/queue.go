@@ -31,9 +31,9 @@ func (a *Arena) ready(b *bot, l *link.WebSocket, r wire.Ready) {
 		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
 		p, err := a.store.byID(ctx, &s.Quick, id)
-		var rankedGames, practiceGames quota
-		if err == nil && !p.house {
-			rankedGames, practiceGames, err = a.store.quotas(ctx, p, s.RankedPerDay, s.PracticePerHour)
+		var rankedGames quota
+		if err == nil && !p.house && !r.Practice {
+			rankedGames, err = a.store.rankedQuota(ctx, p, s.RankedPerDay)
 		}
 		if err != nil {
 			slog.Warn("ready not looked up", "bot", id, "error", err)
@@ -46,7 +46,7 @@ func (a *Arena) ready(b *bot, l *link.WebSocket, r wire.Ready) {
 			return
 		}
 		b.adopt(p)
-		if refusal := a.refusal(b, r, rankedGames, practiceGames); refusal != nil {
+		if refusal := a.refusal(b, r, rankedGames); refusal != nil {
 			b.wait = nil
 			a.mu.Unlock()
 			a.metrics.refused.WithLabelValues(refusal.Reason).Inc()
@@ -69,7 +69,7 @@ func (a *Arena) ready(b *bot, l *link.WebSocket, r wire.Ready) {
 }
 
 // refusal says why a bot may not queue, or returns nil.
-func (a *Arena) refusal(b *bot, r wire.Ready, rankedGames, practiceGames quota) *wire.Notice {
+func (a *Arena) refusal(b *bot, r wire.Ready, rankedGames quota) *wire.Notice {
 	refuse := func(reason, message string, until *time.Time) *wire.Notice {
 		return &wire.Notice{Code: "queue_refused", Reason: reason, Message: message, Until: until}
 	}
@@ -82,24 +82,19 @@ func (a *Arena) refusal(b *bot, r wire.Ready, rankedGames, practiceGames quota) 
 	if b.house {
 		return nil
 	}
-	live, hour := 0, 0
+	now := time.Now()
+	if r.Practice {
+		_, running := a.practiceGames()
+		return a.rehearsalRefusal(b.owner, running[b.owner], now)
+	}
+	live := 0
 	for _, g := range a.games {
 		for _, s := range g.opening.Seats {
-			if g.opening.Mode == practice && s.Owner == b.owner {
-				hour++
-			}
 			if g.opening.Mode == ranked && s.Bot == b.id {
 				live++
 			}
 		}
 	}
-	if r.Practice {
-		if practiceGames.used+hour >= a.settings.PracticePerHour {
-			return refuse("practice_quota", "The account's practice games of the last hour are used up.", practiceGames.again)
-		}
-		return nil
-	}
-	now := time.Now()
 	oldEnough := b.githubSince.AddDate(0, 0, a.settings.AccountAgeDays)
 	switch {
 	case b.bannedUntil != nil:
@@ -116,6 +111,33 @@ func (a *Arena) refusal(b *bot, r wire.Ready, rankedGames, practiceGames quota) 
 		return refuse("ranked_quota", "The bot's ranked games of the last 24 hours are used up.", rankedGames.again)
 	}
 	return nil
+}
+
+// rehearsalRefusal says why an account gets no further practice game, or returns nil. running is how
+// many it has in progress or about to start: they count against the hour as those that have ended do.
+func (a *Arena) rehearsalRefusal(owner int64, running int, now time.Time) *wire.Notice {
+	recent := a.lastRehearsals(owner, now)
+	over := len(recent) + running - a.settings.PracticePerHour
+	if over < 0 {
+		return nil
+	}
+	n := &wire.Notice{Code: "queue_refused", Reason: "practice_quota", Message: "The account's practice games of the last hour are used up."}
+	if over < len(recent) {
+		n.Until = new(recent[over].Add(time.Hour)) // by then enough of them are older than an hour
+	}
+	return n
+}
+
+// lastRehearsals returns when an owner's practice games of the last hour ended, and forgets older ones.
+func (a *Arena) lastRehearsals(owner int64, now time.Time) []time.Time {
+	recent := a.rehearsed[owner]
+	for len(recent) > 0 && now.Sub(recent[0]) >= time.Hour {
+		recent = recent[1:]
+	}
+	if len(recent) < len(a.rehearsed[owner]) {
+		a.rehearsed[owner] = recent
+	}
+	return recent
 }
 
 // refresh reads a bot again after the web tier has changed it, and takes it out of the queue if it
@@ -135,7 +157,7 @@ func (a *Arena) refresh(ctx context.Context, id int64) error {
 	a.mu.Lock()
 	before := b.shownStatus()
 	b.adopt(p)
-	if b.wait != nil && !b.wait.practice && a.refusal(b, wire.Ready{}, quota{}, quota{}) != nil {
+	if b.wait != nil && !b.wait.practice && a.refusal(b, wire.Ready{}, quota{}) != nil {
 		b.wait = nil
 	}
 	l, status := b.link, b.shownStatus()
@@ -197,7 +219,7 @@ func (a *Arena) match(now time.Time) {
 			continue
 		}
 		met := func(x, y int64) int { return len(l.met[pair(x, y)]) }
-		for _, p := range form(now, l.rules.Seats, queue, a.policies(l), met, &a.settings) {
+		for _, p := range form(now, l.rules.Seats, queue, a.policies(l, false), met, &a.settings) {
 			if a.room() <= 0 {
 				break
 			}
@@ -247,10 +269,15 @@ func (a *Arena) entrant(b *bot) entrant {
 	return e
 }
 
-// policies lists a ladder's house bots that have room for more games.
-func (a *Arena) policies(l *ladder) []policy {
+// policies lists a ladder's house bots that have room for more games. A policy that joined an open
+// ladder meets house bots only, until its rating has stopped being provisional (PRD [RAT-15]): its
+// strength is not known, and others' ratings would suffer from it.
+func (a *Arena) policies(l *ladder, calibrating bool) []policy {
 	var all []policy
 	for _, b := range a.bots {
+		if b.added && b.provisional && !b.anchor && !calibrating {
+			continue
+		}
 		if b.house && b.ladder == l.id && b.link != nil && b.wait != nil && b.wait.left > 0 {
 			all = append(all, policy{b.id, b.rating.Mu, b.wait.left})
 		}
@@ -387,6 +414,7 @@ func (a *Arena) practice(now time.Time) {
 	}
 	var starts []start
 	var held []*link.WebSocket
+	refused := map[*link.WebSocket]*wire.Notice{}
 	a.mu.Lock()
 	running, perOwner := a.practiceGames()
 	for _, b := range a.bots {
@@ -395,7 +423,12 @@ func (a *Arena) practice(now time.Time) {
 		}
 		l := a.ladder(b.ladder)
 		for b.wait != nil && a.closed() == "" && running < a.settings.PracticeMax && perOwner[b.owner] < a.settings.PracticePerAccount {
-			house := a.policies(l)
+			// Since its ready was accepted, the account's other bots may have used up the hour.
+			if refusal := a.rehearsalRefusal(b.owner, perOwner[b.owner], now); refusal != nil {
+				b.wait, refused[b.link] = nil, refusal
+				break
+			}
+			house := a.policies(l, false)
 			filled := fill(house, l.rules.Seats-1, b.rating.Mu)
 			if filled == nil {
 				break
@@ -421,6 +454,10 @@ func (a *Arena) practice(now time.Time) {
 	a.mu.Unlock()
 	for _, l := range held {
 		notify(l, wire.Notice{Code: "queue_held", Reason: "capacity", Message: "No practice table is free. You keep your place."})
+	}
+	for l, refusal := range refused {
+		a.metrics.refused.WithLabelValues(refusal.Reason).Inc()
+		notify(l, *refusal)
 	}
 	for _, s := range starts {
 		a.launch(s.ladder, practice, s.bots)
@@ -462,7 +499,7 @@ func (a *Arena) calibrate(now time.Time) {
 		if a.room() < a.settings.GamesMax/4 {
 			continue
 		}
-		house := a.policies(l)
+		house := a.policies(l, true)
 		if len(house) < 2 {
 			continue
 		}

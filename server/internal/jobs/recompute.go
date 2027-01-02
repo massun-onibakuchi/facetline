@@ -2,11 +2,15 @@ package jobs
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"maps"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/massun-onibakuchi/facetline/server/internal/rating"
 	"github.com/massun-onibakuchi/facetline/server/internal/settings"
@@ -16,10 +20,16 @@ const (
 	// rowsAtOnce is how many rows of the rating log one transaction rewrites. The job rests as long as
 	// it took after each, so that it never takes more than half of the disk.
 	rowsAtOnce = 10_000
-	// lockedGames is how many new games may be left to rate while the ladder is locked: well under the
-	// 200 ms that a finishing game may have to wait.
+	// lockedGames is how many new games may be left to rate while the ladder is locked, and lockedFor
+	// how long a statement may take there: a finishing game waits for all of it.
 	lockedGames = 200
+	lockedFor   = 200 * time.Millisecond
+	// lockings is how often the lock is tried before the job starts over later.
+	lockings = 5
 )
+
+// errBehind says that too many games have finished to rate them under the lock.
+var errBehind = errors.New("jobs: too many new games to rate under the lock")
 
 // standing is a bot's quick rating while the log is read again.
 type standing struct {
@@ -65,6 +75,37 @@ func (w *Worker) replayLog(ctx context.Context, ladder string, ids []int64, from
 		return false, err
 	}
 	next, replayed := from, 0
+	for try := 1; ; try++ {
+		var games int
+		if next, games, err = w.catchUp(ctx, ladder, next, quick, at); err != nil {
+			return false, err
+		}
+		replayed += games
+		done, err = w.settle(ctx, ladder, ids, next, replayed, quick, at)
+		var refused *pgconn.PgError
+		const canceled = "57014"
+		if slow := errors.As(err, &refused) && refused.Code == canceled; try == lockings || !slow && !errors.Is(err, errBehind) {
+			return done, err
+		}
+		slog.Warn("ladder not locked any longer: the recomputation catches up first", "ladder", ladder, "try", try, "error", err)
+		if err := rest(ctx, time.Duration(try)*lockedFor); err != nil {
+			return false, err
+		}
+	}
+}
+
+func rest(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+// catchUp rates the log from next on, without a lock, until few games are left. It returns where to go
+// on and how many games it rated.
+func (w *Worker) catchUp(ctx context.Context, ladder string, next int64, quick settings.QuickHistory, at map[int64]*standing) (_ int64, rated int, err error) {
 	for {
 		started := time.Now()
 		var games int
@@ -73,20 +114,30 @@ func (w *Worker) replayLog(ctx context.Context, ladder string, ids []int64, from
 			return err
 		})
 		if err != nil {
-			return false, err
+			return next, rated, err
 		}
-		if replayed += games; games <= lockedGames {
-			break
+		if rated += games; games <= lockedGames {
+			return next, rated, nil
 		}
-		select {
-		case <-ctx.Done():
-			return false, ctx.Err()
-		case <-time.After(time.Since(started)):
+		if err := rest(ctx, time.Since(started)); err != nil {
+			return next, rated, err
 		}
+	}
+}
+
+// settle locks the ladder, rates the games that are left and puts the new ratings in force. If that
+// takes too long nothing has changed, at included. It returns false if another recomputation came up.
+func (w *Worker) settle(ctx context.Context, ladder string, ids []int64, next int64, replayed int, quick settings.QuickHistory, at map[int64]*standing) (done bool, err error) {
+	trial := make(map[int64]*standing, len(at))
+	for id, s := range at {
+		trial[id] = new(*s)
 	}
 	err = pgx.BeginFunc(ctx, w.db, func(tx pgx.Tx) error {
 		// From here on no game of the ladder can finish.
 		if _, err := tx.Exec(ctx, `SELECT FROM ladders WHERE id = $1 FOR UPDATE`, ladder); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SELECT set_config('statement_timeout', $1, true)`, strconv.FormatInt(lockedFor.Milliseconds(), 10)); err != nil {
 			return err
 		}
 		var others int
@@ -97,23 +148,21 @@ func (w *Worker) replayLog(ctx context.Context, ladder string, ids []int64, from
 		if others > 0 {
 			return nil
 		}
-		for {
-			var games int
-			if next, games, err = rate(ctx, tx, ladder, next, rowsAtOnce/4, quick, at); err != nil {
-				return err
-			}
-			if replayed += games; games == 0 {
-				break
-			}
-		}
-		if err := putStandings(ctx, tx, quick.At(time.Now()), at); err != nil {
+		_, games, err := rate(ctx, tx, ladder, next, lockedGames+1, quick, trial)
+		if err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `UPDATE rating_recomputations SET games_replayed = $2, finished_at = now() WHERE id = ANY($1)`, ids, replayed)
+		if games > lockedGames {
+			return errBehind
+		}
+		if err := putStandings(ctx, tx, quick.At(time.Now()), trial); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE rating_recomputations SET games_replayed = $2, finished_at = now() WHERE id = ANY($1)`, ids, replayed+games)
 		done = err == nil
 		return err
 	})
-	return done, err
+	return done && err == nil, err
 }
 
 // standings returns every bot's quick rating as it was before a game of the log. A bot that had not
@@ -215,20 +264,33 @@ func rate(ctx context.Context, tx pgx.Tx, ladder string, next int64, limit int, 
 	return next, games, err
 }
 
-// putStandings replaces the current quick ratings of a ladder.
+// putStandings replaces the current quick ratings of a ladder where they differ.
 func putStandings(ctx context.Context, tx pgx.Tx, quick *rating.QuickConstants, at map[int64]*standing) error {
-	batch := &pgx.Batch{}
+	var without, bots, seqs []int64
+	var mus, sigmas []float64
+	var provisional []bool
+	var games, eliminations []int
+	var last []time.Time
 	for _, id := range slices.Sorted(maps.Keys(at)) {
 		s := at[id]
 		if s.lastSeq == 0 {
-			batch.Queue(`DELETE FROM quick_ratings WHERE bot_id = $1`, id)
+			without = append(without, id)
 			continue
 		}
-		batch.Queue(`
-			INSERT INTO quick_ratings (bot_id, mu, sigma, provisional, games, eliminations, last_seq, last_game_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-			ON CONFLICT (bot_id) DO UPDATE SET mu = excluded.mu, sigma = excluded.sigma, provisional = excluded.provisional, games = excluded.games,
-				eliminations = excluded.eliminations, last_seq = excluded.last_seq, last_game_at = excluded.last_game_at`,
-			id, s.Mu, s.Sigma, s.Sigma > quick.Provisional, s.games, s.eliminations, s.lastSeq, s.LastGame)
+		bots, seqs, last = append(bots, id), append(seqs, s.lastSeq), append(last, s.LastGame)
+		mus, sigmas, provisional = append(mus, s.Mu), append(sigmas, s.Sigma), append(provisional, s.Sigma > quick.Provisional)
+		games, eliminations = append(games, s.games), append(eliminations, s.eliminations)
 	}
-	return tx.SendBatch(ctx, batch).Close()
+	if _, err := tx.Exec(ctx, `DELETE FROM quick_ratings WHERE bot_id = ANY($1)`, without); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO quick_ratings AS q (bot_id, mu, sigma, provisional, games, eliminations, last_seq, last_game_at)
+		SELECT * FROM unnest($1::bigint[], $2::float8[], $3::float8[], $4::boolean[], $5::int[], $6::int[], $7::bigint[], $8::timestamptz[])
+		ON CONFLICT (bot_id) DO UPDATE SET mu = excluded.mu, sigma = excluded.sigma, provisional = excluded.provisional, games = excluded.games,
+			eliminations = excluded.eliminations, last_seq = excluded.last_seq, last_game_at = excluded.last_game_at
+		WHERE (q.mu, q.sigma, q.provisional, q.games, q.eliminations, q.last_seq, q.last_game_at) IS DISTINCT FROM
+			(excluded.mu, excluded.sigma, excluded.provisional, excluded.games, excluded.eliminations, excluded.last_seq, excluded.last_game_at)`,
+		bots, mus, sigmas, provisional, games, eliminations, seqs, last)
+	return err
 }

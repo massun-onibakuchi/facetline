@@ -78,4 +78,12 @@
 		nav { order: 9; width: calc(100% + 2 * var(--gutter)); margin: 0 calc(-1 * var(--gutter)); gap: 0; min-height: 44px }
 		nav a { flex: 1 1 auto; justify-content: center; padding-inline: 4px; font-size: 14px; white-space: nowrap }
 	}
+	@media (max-width: 420px) {
+		.bar { gap: 0 4px }
+		.home { gap: 4px }
+		.home svg { width: 26px }
+		.button { padding-inline: 7px; font-size: 14px }
+		select { padding: 0; font-size: 14px }
+		.bar:has(a[href="/admin"]) .home span { display: none }
+	}
 </style>

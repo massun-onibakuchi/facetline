@@ -1,8 +1,7 @@
 import { read } from "@facetline/client";
+import { LADDERS } from "#lib/arena/filter.ts";
 import { remembered } from "#lib/memory.ts";
 import type { PageLoad } from "./$types";
-
-const LADDERS = [{ id: "2p", seats: 2 }, { id: "3p", seats: 3 }, { id: "4p", seats: 4 }] as const;
 
 /** The leaders of every ladder, cut down to what the page prints. One that cannot be read is null and leaves the others standing. */
 export const load: PageLoad = async (event) => {
