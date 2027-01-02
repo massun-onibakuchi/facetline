@@ -236,7 +236,7 @@ Keep rows flat, with one hairline between records. The sort control and the acti
 
 - Draw thin lines on faint horizontal gridlines, with the latest value labeled at the line's end. Pointer, touch and keyboard share one readout, and every chart has a table equivalent.
 - A missing value leaves a gap. A lone sample is a point. Never interpolate or substitute zero.
-- Bars that are compared share a zero baseline and print their values. Show the sample size beside every aggregate and a dash for a zero denominator.
+- Bars that are compared share a zero baseline and print their values with units. Bars of shares run from 0 to 100%, and a share with its count reads percentage first. Show the sample size beside every aggregate and a dash for a zero denominator.
 - **Range mark.** A capped {colors.primary} segment spans the 95% interval with a {colors.text} point at the estimate, beside both printed endpoints. Rows of one list share one scale across all pages, so marks compare by eye. An info control explains the mark.
 - **Placement strip.** One segment per place in finish order, equally long in every row.
 - **Placement ring.** A flat ring starts at twelve o'clock and runs clockwise in finish order, with game count and scope in the center. The legend lists every place, including zeros, with count and share. Each place opens the games behind it. When ties split credit, add a credit column and say how many results were shared.
@@ -290,7 +290,7 @@ The rank links to the bot's row in Standings. Every aggregate opens Game history
 
 - **Overview.** Rating history takes two thirds of the width, with the placement ring and first-place share by seat beside it. The official line is {colors.primary} with a muted interval band, and the quick line is {colors.series.two}. Below are recent games, then disclosures for bot details and past sanctions.
 - **Activity.** Columns count games per day, or per week over long periods. Outline partial buckets and mark unrecorded time apart from zero. Selecting a column lists its games. Totals show active days, games and last finish.
-- **Statistics.** Filter by period, seat, opponent type or one opponent. Results pair a seat table with the placement ring, then dropout causes and head-to-head records: wins, draws and losses in 2P, share ahead and tied in 3P/4P. Playing style uses aligned bars for actions, purchase tiers and reserve conversion, with its own coverage in games and turns.
+- **Statistics.** Filter by period, seat, opponent type or one opponent. Results pair a seat table with the placement ring, then dropout causes and head-to-head records: wins, draws and losses in 2P, share ahead and tied in 3P/4P. Playing style uses aligned bars for actions as a share of turns, purchase tiers and reserve conversion, each with its percentage and count, and has its own coverage in games and turns. Token flow is in tokens per 100 turns, and prestige in points per game. The comparison with the ladder prints each value with its unit, and its bars show the percentile.
 - **Game history.** Newest first. The count, sort order, opponent search and period stay in view. Rows show every opponent, seat, place, prestige, cards, signed quick-rating change and Replay. On phones the game number opens the replay. Mark shared places and scores that include stand-in play.
 
 ### Match viewer

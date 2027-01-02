@@ -28,12 +28,17 @@
 			versus: "Against each opponent", opp: "Opponent", ahead: "Ahead", tied: "Tied", behind: "Behind", wins: "Wins", draws: "Draws", losses: "Losses", shared: "Games shared", oppNote: "Share of the games two bots played together in which this bot finished strictly ahead; ties are counted separately and stay in the denominator.",
 			elim: "Dropouts", elimOf: (n: number, g: number) => `${n} of ${g} games`, timeout: "Timeout", disconnect: "Disconnect", other: "Other referee causes", noElim: "No eliminations",
 			style: "Playing style", styleNote: "Bot turns only · excludes stand-ins", styleNone: "Not enough recorded turns for these filters", styleNoneWhy: "Play facts are recorded for games finished after the feature began, and may be missing for older games.",
-			coverage: (games: string, turns: string) => `${games} · ${turns} turns`, perTurns: "Actions per 100 turns", takeDistinct: "Take three gems", takeDouble: "Take two of one color", buyMarket: "Buy from market", buyReserved: "Buy reserved",
+			coverage: (games: string, turns: string) => `${games} · ${turns} turns`, actions: "Actions", ofTurns: "share of turns", takeDistinct: "Take three gems", takeDouble: "Take two of one color", buyMarket: "Buy from market", buyReserved: "Buy reserved",
 			reserveUp: "Reserve face up", reserveBlind: "Reserve blind", pass: "Pass (forced)", purchases: "Purchases & prestige", tier: (n: number) => `Tier ${n}`, tierNote: "Share of purchased cards by printed tier, reserved purchases included.",
-			cardPrestige: "Avg card prestige", noblePrestige: "Avg noble prestige", prestigeSample: (n: string) => `Target-score finishes without elimination · ${n} games`,
+			cardPrestige: "Card prestige per game", noblePrestige: "Noble prestige per game", prestigeSample: (n: string) => `Target-score finishes without elimination · ${n} games`,
 			conversion: "Reserve conversion", convUp: "Face-up reserves bought", convBlind: "Blind reserves bought", convSample: (n: string) => `Games finished without elimination · ${n} games`,
-			tokens: "Tokens", taken: "Gems taken", returned: "Gems returned", goldIn: "Gold received", goldOut: "Gold spent", goldBack: "Gold returned", per100: "per 100 turns",
+			tokens: "Tokens", taken: "Gems taken", returned: "Gems returned", goldIn: "Gold received", goldOut: "Gold spent", goldBack: "Gold returned", per100: "average per 100 turns",
+			unit: {
+				turns: (n: string) => `${n} ${n === "1" ? "turn" : "turns"}`, cards: (n: string) => `${n} ${n === "1" ? "card" : "cards"}`, tokens: (n: string) => `${n} tokens`,
+				times: (n: string) => `${n} times`, seconds: (n: string) => `${n} s`, points: (n: string) => `${n} points`,
+			},
 			ladderStyle: "Compared with the ladder", ladderNote: (games: string, turns: string) => `Rating window of the ladder · ${games} · ${turns} turns`, percentile: (p: number) => `P${p}`,
+			percentileNote: "Bars show the percentile (P) within the ladder: at P80, the value is higher than that of about 80% of its bots.",
 			alike: "Plays most alike", styleMissing: "No style profile yet", styleMissingWhy: "A style profile needs at least 30 games in the ladder's rating window.",
 			features: {
 				turns_per_game: "Turns per game", seconds_per_turn: "Seconds per turn", double_takes_per_100_turns: "Double takes per 100 turns", reserves_per_100_turns: "Reserves per 100 turns",
@@ -51,12 +56,17 @@
 			versus: "相手別の成績", opp: "対戦相手", ahead: "上位", tied: "同順", behind: "下位", wins: "勝ち", draws: "引き分け", losses: "負け", shared: "同卓した対局", oppNote: "二つのbotが同卓した対局のうち、このbotが厳密に上の順位で終えた割合です。同順位は別に数え、分母に含みます。",
 			elim: "脱落", elimOf: (n: number, g: number) => `${g}局中${n}局`, timeout: "時間切れ", disconnect: "切断", other: "その他の審判判定", noElim: "脱落なし",
 			style: "プレースタイル", styleNote: "botの手番のみ・代打ちを除く", styleNone: "この条件では記録された手番が足りません", styleNoneWhy: "プレーの記録は、機能の開始後に終了した対局にあります。古い対局には含まれない場合があります。",
-			coverage: (games: string, turns: string) => `${games}・${turns}手番`, perTurns: "100手番あたりの行動", takeDistinct: "3色を1枚ずつ取る", takeDouble: "同色を2枚取る", buyMarket: "場から購入", buyReserved: "予約から購入",
+			coverage: (games: string, turns: string) => `${games}・${turns}手番`, actions: "行動", ofTurns: "手番に占める割合", takeDistinct: "3色を1枚ずつ取る", takeDouble: "同色を2枚取る", buyMarket: "場から購入", buyReserved: "予約から購入",
 			reserveUp: "公開カードを予約", reserveBlind: "伏せて予約", pass: "パス（強制）", purchases: "購入と威信点", tier: (n: number) => `Tier ${n}`, tierNote: "購入したカードのTierごとの割合です。予約からの購入を含みます。",
-			cardPrestige: "カードの平均威信点", noblePrestige: "貴族の平均威信点", prestigeSample: (n: string) => `脱落なしの目標点到達による終局・${n}局`,
+			cardPrestige: "1局あたりのカードの威信点", noblePrestige: "1局あたりの貴族の威信点", prestigeSample: (n: string) => `脱落なしの目標点到達による終局・${n}局`,
 			conversion: "予約の購入率", convUp: "公開予約の購入", convBlind: "伏せ予約の購入", convSample: (n: string) => `脱落せずに終えた対局・${n}局`,
-			tokens: "トークン", taken: "取った宝石", returned: "返した宝石", goldIn: "受け取った金", goldOut: "使った金", goldBack: "返した金", per100: "100手番あたり",
+			tokens: "トークン", taken: "取った宝石", returned: "返した宝石", goldIn: "受け取った金", goldOut: "使った金", goldBack: "返した金", per100: "100手番あたりの平均",
+			unit: {
+				turns: (n: string) => `${n}手番`, cards: (n: string) => `${n}枚`, tokens: (n: string) => `${n}枚`,
+				times: (n: string) => `${n}回`, seconds: (n: string) => `${n}秒`, points: (n: string) => `${n}点`,
+			},
 			ladderStyle: "部門との比較", ladderNote: (games: string, turns: string) => `部門のレート算出期間・${games}・${turns}手番`, percentile: (p: number) => `${p}パーセンタイル`,
+			percentileNote: "バーは部門内のパーセンタイルです。80パーセンタイルなら、部門の約80%のbotより値が高いことを示します。",
 			alike: "プレーが近いbot", styleMissing: "スタイルの集計はまだありません", styleMissingWhy: "スタイルの集計には、部門のレート算出期間に30局以上が必要です。",
 			features: {
 				turns_per_game: "1局あたりの手番数", seconds_per_turn: "1手番あたりの秒数", double_takes_per_100_turns: "同色2枚取り（100手番あたり）", reserves_per_100_turns: "予約（100手番あたり）",
@@ -81,7 +91,6 @@
 	const meanPlace = $derived(s.games ? s.placements.credits.reduce((sum, c, i) => sum + c * (i + 1), 0) / s.games : null);
 	const oppName = $derived(data.opponent === undefined ? null : (s.opponents.find((o) => o.bot.id === data.opponent)?.bot ?? null));
 	const seatRows = $derived(Array.from({ length: seatCount }, (_, i) => ({ seat: i, row: s.seats.find((x) => x.seat === i) })));
-	const maxSeatShare = $derived(Math.max(0, ...s.seats.map((x) => x.first_credits / x.games)));
 
 	const e = $derived(s.eliminations);
 	const elimTotal = $derived(e.timeout + e.disconnect + e.violation + e.disqualified);
@@ -90,19 +99,22 @@
 	const actionBars = $derived<Bar[]>(!a ? [] : ([
 		["takeDistinct", a.mix.takes_distinct], ["takeDouble", a.mix.takes_double], ["buyMarket", a.mix.buys_market], ["buyReserved", a.mix.buys_reserved],
 		["reserveUp", a.mix.reserves_visible], ["reserveBlind", a.mix.reserves_blind], ["pass", a.mix.forced_passes],
-	] as const).map(([key, n]) => ({ label: text.now[key], value: per100(n), text: `${decimal(lang, per100(n) ?? 0, 1)} · ${integer(lang, n)}` })));
+	] as const).map(([key, n]) => ({ label: text.now[key], value: a.mix.turns ? n / a.mix.turns : null, text: `${percent(lang, n, a.mix.turns)} · ${text.now.unit.turns(integer(lang, n))}` })));
 	const tiers = $derived(a ? a.mix.purchases_by_tier : [0, 0, 0]);
 	const tierSum = $derived(tiers.reduce((x, y) => x + y, 0));
-	const tierBars = $derived<Bar[]>(tiers.map((n, i) => ({ label: text.now.tier(i + 1), value: tierSum ? n / tierSum : null, text: `${percent(lang, n, tierSum, 0)} · ${integer(lang, n)}`, color: ["var(--color-series-one)", "var(--color-series-two)", "var(--color-gem-white)"][i] })));
+	const tierBars = $derived<Bar[]>(tiers.map((n, i) => ({ label: text.now.tier(i + 1), value: tierSum ? n / tierSum : null, text: `${percent(lang, n, tierSum, 0)} · ${text.now.unit.cards(integer(lang, n))}`, color: ["var(--color-series-one)", "var(--color-series-two)", "var(--color-gem-white)"][i] })));
 	const conversion = $derived<Bar[]>(!a ? [] : [
-		{ label: text.now.convUp, value: a.reserves.reserves_visible ? a.reserves.reserves_visible_bought / a.reserves.reserves_visible : null, text: `${percent(lang, a.reserves.reserves_visible_bought, a.reserves.reserves_visible, 0)} · ${integer(lang, a.reserves.reserves_visible_bought)}/${integer(lang, a.reserves.reserves_visible)}` },
-		{ label: text.now.convBlind, value: a.reserves.reserves_blind ? a.reserves.reserves_blind_bought / a.reserves.reserves_blind : null, text: `${percent(lang, a.reserves.reserves_blind_bought, a.reserves.reserves_blind, 0)} · ${integer(lang, a.reserves.reserves_blind_bought)}/${integer(lang, a.reserves.reserves_blind)}` },
+		{ label: text.now.convUp, value: a.reserves.reserves_visible ? a.reserves.reserves_visible_bought / a.reserves.reserves_visible : null, text: `${percent(lang, a.reserves.reserves_visible_bought, a.reserves.reserves_visible, 0)} · ${text.now.unit.cards(`${integer(lang, a.reserves.reserves_visible_bought)}/${integer(lang, a.reserves.reserves_visible)}`)}` },
+		{ label: text.now.convBlind, value: a.reserves.reserves_blind ? a.reserves.reserves_blind_bought / a.reserves.reserves_blind : null, text: `${percent(lang, a.reserves.reserves_blind_bought, a.reserves.reserves_blind, 0)} · ${text.now.unit.cards(`${integer(lang, a.reserves.reserves_blind_bought)}/${integer(lang, a.reserves.reserves_blind)}`)}` },
 	]);
 	const tokenRows = $derived(!a ? [] : ([["taken", a.mix.gems_taken], ["returned", a.mix.gems_returned], ["goldIn", a.mix.gold_received], ["goldOut", a.mix.gold_spent], ["goldBack", a.mix.gold_returned]] as const));
 
+	const featureUnit: Record<string, "turns" | "seconds" | "times" | "tokens"> = {
+		turns_per_game: "turns", seconds_per_turn: "seconds", double_takes_per_100_turns: "times", reserves_per_100_turns: "times", gold_per_purchase: "tokens", gems_returned_per_100_turns: "tokens",
+	};
 	const featureText = (key: string, v: number) => {
-		const share = ["blind_reserve_share", "reserves_bought_share", "tier1_share", "tier3_share", "noble_prestige_share"].includes(key);
-		return share ? percent(lang, v, 1, 0) : decimal(lang, v, key === "gold_per_purchase" ? 2 : 1);
+		const unit = featureUnit[key];
+		return unit ? text.now.unit[unit](decimal(lang, v, key === "gold_per_purchase" ? 2 : 1)) : percent(lang, v, 1, 0);
 	};
 	const label = (key: string) => (text.now.features as Record<string, string>)[key] ?? key;
 </script>
@@ -110,6 +122,10 @@
 <svelte:head>
 	<title>{bot.name} · {text.now.title} · {BRAND}</title>
 </svelte:head>
+
+{#snippet share(part: number, whole: number)}
+	{percent(lang, part, whole)} <span class="count muted"><span class="between">{"· "}</span>{vocab.now.games(part)}</span>
+{/snippet}
 
 <section class="stats" aria-labelledby="results">
 	<div class="head dense">
@@ -168,10 +184,10 @@
 									<td class="num">{integer(lang, row?.games ?? 0)}</td>
 									<td class="num share">{row ? percent(lang, row.first_credits, row.games) : "–"}</td>
 									<td class="bar" aria-hidden="true">
-										<svg height="8" width="100%"><rect width="100%" height="8" rx="4" fill="var(--color-divider)" /><rect width="{row && maxSeatShare ? (100 * (row.first_credits / row.games)) / Math.max(maxSeatShare, 0.0001) * 0.9 : 0}%" height="8" rx="4" fill="var(--color-primary)" /></svg>
+										<svg height="8" width="100%"><rect width="100%" height="8" rx="4" fill="var(--color-divider)" /><rect width="{row ? (100 * row.first_credits) / row.games : 0}%" height="8" rx="4" fill="var(--color-primary)" /></svg>
 									</td>
 									<td class="num">{row ? decimal(lang, row.place_sum / row.games, 2) : "–"}</td>
-									<td class="num">{row ? `${percent(lang, row.eliminations, row.games)} · ${integer(lang, row.eliminations)}` : "–"}</td>
+									<td class="num">{#if row}{@render share(row.eliminations, row.games)}{:else}–{/if}</td>
 								</tr>
 							{/each}
 						</tbody>
@@ -182,7 +198,7 @@
 								<td class="num share">{percent(lang, s.placements.credits[0] ?? 0, s.games)}</td>
 								<td></td>
 								<td class="num">{meanPlace === null ? "–" : decimal(lang, meanPlace, 2)}</td>
-								<td class="num">{percent(lang, elimTotal, s.games)} · {integer(lang, elimTotal)}</td>
+								<td class="num">{@render share(elimTotal, s.games)}</td>
 							</tr>
 						</tfoot>
 					</table>
@@ -191,9 +207,9 @@
 				<h3 class="sub">{text.now.elim}</h3>
 				{#if elimTotal}
 					<ul class="reasons">
-						<li><span>{text.now.timeout}</span><strong class="num">{integer(lang, e.timeout)}</strong></li>
-						<li><span>{text.now.disconnect}</span><strong class="num">{integer(lang, e.disconnect)}</strong></li>
-						<li><span>{text.now.other}</span><strong class="num">{integer(lang, e.violation + e.disqualified)}</strong></li>
+						<li><span>{text.now.timeout}</span><strong class="num">{vocab.now.games(e.timeout)}</strong></li>
+						<li><span>{text.now.disconnect}</span><strong class="num">{vocab.now.games(e.disconnect)}</strong></li>
+						<li><span>{text.now.other}</span><strong class="num">{vocab.now.games(e.violation + e.disqualified)}</strong></li>
 					</ul>
 					<p class="caption">{text.now.elimOf(elimTotal, s.games)}</p>
 				{:else}
@@ -215,7 +231,7 @@
 					<thead>
 						<tr>
 							<th scope="col">{text.now.opp}</th>
-							<th scope="col" class="num">{text.now.shared}</th>
+							<th scope="col" class="num shared">{text.now.shared}</th>
 							<th scope="col" class="num">{two ? text.now.wins : text.now.ahead}</th>
 							<th scope="col" class="num">{two ? text.now.draws : text.now.tied}</th>
 							<th scope="col" class="num">{two ? text.now.losses : text.now.behind}</th>
@@ -228,9 +244,9 @@
 									<span class="oppname"><Emblem bot={o.bot} size={20} /><a class="clip" href={gamesHref({ opponent: String(o.bot.id) })}>{o.bot.name}</a>{#if o.bot.kind === "house"}<span class="badge">{vocab.now.house}</span>{/if}</span>
 								</th>
 								<td class="num">{integer(lang, o.games)}</td>
-								<td class="num">{percent(lang, o.ahead, o.games)} <span class="muted">{integer(lang, o.ahead)}</span></td>
-								<td class="num">{percent(lang, o.tied, o.games)} <span class="muted">{integer(lang, o.tied)}</span></td>
-								<td class="num">{percent(lang, o.games - o.ahead - o.tied, o.games)} <span class="muted">{integer(lang, o.games - o.ahead - o.tied)}</span></td>
+								<td class="num">{@render share(o.ahead, o.games)}</td>
+								<td class="num">{@render share(o.tied, o.games)}</td>
+								<td class="num">{@render share(o.games - o.ahead - o.tied, o.games)}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -249,12 +265,12 @@
 			{:else}
 				<div class="mixgrid">
 					<div>
-						<h3>{text.now.perTurns}</h3>
-						<Bars bars={actionBars} label={text.now.perTurns} />
+						<h3>{text.now.actions} <span class="caption">· {text.now.ofTurns}</span></h3>
+						<Bars bars={actionBars} max={1} label={text.now.actions} />
 						<h3 class="sub">{text.now.tokens} <span class="caption">· {text.now.per100}</span></h3>
 						<ul class="reasons">
 							{#each tokenRows as [key, n] (key)}
-								<li><span>{text.now[key]}</span><strong class="num">{decimal(lang, per100(n) ?? 0, 1)}</strong></li>
+								<li><span>{text.now[key]}</span><strong class="num">{text.now.unit.tokens(decimal(lang, per100(n) ?? 0, 1))}</strong></li>
 							{/each}
 						</ul>
 					</div>
@@ -263,8 +279,8 @@
 						<Bars bars={tierBars} max={1} label={text.now.purchases} />
 						<p class="caption">{text.now.tierNote}</p>
 						<dl class="prestige">
-							<div><dt>{text.now.cardPrestige}</dt><dd class="num">{a.prestige.games ? decimal(lang, a.prestige.card_prestige / a.prestige.games, 1) : "–"}</dd></div>
-							<div><dt>{text.now.noblePrestige}</dt><dd class="num">{a.prestige.games ? decimal(lang, a.prestige.noble_prestige / a.prestige.games, 1) : "–"}</dd></div>
+							<div><dt>{text.now.cardPrestige}</dt><dd class="num">{a.prestige.games ? text.now.unit.points(decimal(lang, a.prestige.card_prestige / a.prestige.games, 1)) : "–"}</dd></div>
+							<div><dt>{text.now.noblePrestige}</dt><dd class="num">{a.prestige.games ? text.now.unit.points(decimal(lang, a.prestige.noble_prestige / a.prestige.games, 1)) : "–"}</dd></div>
 						</dl>
 						<p class="caption">{text.now.prestigeSample(integer(lang, a.prestige.games))}</p>
 						<h3 class="sub">{text.now.conversion}</h3>
@@ -277,6 +293,7 @@
 			<h3 class="sub">{text.now.ladderStyle}</h3>
 			{#if data.style}
 				<p class="caption">{text.now.ladderNote(vocab.now.games(data.style.games), integer(lang, data.style.turns))}</p>
+				<p class="caption">{text.now.percentileNote}</p>
 				<div class="mixgrid">
 					<Bars
 						label={text.now.ladderStyle} max={100}
@@ -333,6 +350,23 @@
 	.alike { display: grid; gap: 4px }
 	.alike li { display: flex; align-items: center; gap: 10px; min-height: 44px }
 	.alike a:hover { text-decoration: underline; text-underline-offset: 3px }
+	.table td.num { white-space: nowrap }
 	@media (max-width: 1199px) { .results, .mixgrid { grid-template-columns: minmax(0, 1fr) } .ring { border-left: 0; padding-left: 0; border-top: 1px solid var(--color-divider); padding-top: 16px } }
-	@media (max-width: 767px) { .picks { flex: 1 1 100% } .find { flex: 1 1 120px } .reasons { grid-template-columns: 1fr } td.bar { min-width: 64px } }
+	@media (max-width: 767px) {
+		.picks { flex: 1 1 100% }
+		.find { flex: 1 1 120px }
+		.reasons { grid-template-columns: 1fr }
+		.table th, .table td { padding-inline: 4px }
+		.seats thead th, .seats tfoot th { white-space: normal; word-break: keep-all }
+		td.bar { min-width: 40px }
+		.share { width: auto }
+		.count { display: block; font: var(--font-caption) }
+		.between { display: none }
+		.shared { min-width: 62px; white-space: normal }
+		.versus th[scope="row"] { width: 40%; max-width: 0 }
+		.oppname { display: grid; justify-items: start; gap: 2px }
+		.oppname > :global(:first-child) { display: none }
+		.oppname a { white-space: normal; overflow-wrap: anywhere }
+		.oppname .badge { white-space: normal }
+	}
 </style>

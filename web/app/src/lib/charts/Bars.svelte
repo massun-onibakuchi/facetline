@@ -30,11 +30,11 @@
 </ul>
 
 <style>
-	.bars { display: grid }
-	li { display: grid; grid-template-columns: minmax(96px, 30%) minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--color-divider) }
+	.bars { display: grid; grid-template-columns: minmax(96px, 30%) minmax(0, 1fr) auto; column-gap: 12px }
+	li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 40px; border-bottom: 1px solid var(--color-divider) }
 	li:last-child { border-bottom: 0 }
 	.name { color: var(--color-secondary); min-width: 0; overflow-wrap: anywhere }
 	.track { width: 100%; display: block }
-	.value { font: var(--font-data); min-width: 3ch; white-space: nowrap }
-	@media (max-width: 767px) { li { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; padding: 6px 0 } .track { grid-column: 1 / -1; grid-row: 2 } }
+	.value { font: var(--font-data); min-width: 3ch; white-space: nowrap; text-align: right }
+	@media (max-width: 767px) { li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 6px 0 } .track { grid-column: 1 / -1; grid-row: 2 } }
 </style>
