@@ -1,13 +1,14 @@
 <script lang="ts">
-	import { refreshAll } from "$app/navigation";
-	import { page } from "$app/state";
+	import { onMount } from "svelte";
+	import { preloadCode, preloadData, refreshAll } from "$app/navigation";
+	import { navigating, page } from "$app/state";
 	import { account, signIn } from "#lib/account.svelte.ts";
 	import { BRAND, MARK } from "#lib/brand.ts";
 	import { words } from "#lib/text.ts";
 
 	const text = words(
-		{ main: "Main", arena: "Arena", standings: "Standings", replays: "Replays", docs: "Docs", signIn: "Sign in", mine: "My bots", language: "Language", staff: "Staff" },
-		{ main: "メイン", arena: "対局一覧", standings: "ランキング", replays: "リプレイ", docs: "ガイド", signIn: "サインイン", mine: "自分のbot", language: "言語", staff: "運営" },
+		{ main: "Main", arena: "Arena", standings: "Standings", replays: "Replays", docs: "Docs", signIn: "Sign in", mine: "My bots", guide: "Enter a bot", language: "Language", staff: "Staff" },
+		{ main: "メイン", arena: "対局一覧", standings: "ランキング", replays: "リプレイ", docs: "ドキュメント", signIn: "サインイン", mine: "My bot", guide: "bot を参加させる", language: "言語", staff: "運営" },
 	);
 	const path = $derived(page.url.pathname);
 	/** A page belongs to the section a reader comes from: a bot to the standings, a finished game to the replays. */
@@ -18,6 +19,27 @@
 	const links = $derived([["arena", "/arena"], ["standings", "/standings/2p"], ["replays", "/replays"], ["docs", "/docs"]] as const);
 	const home = $derived(path === "/");
 	const staff = $derived(account.me?.role === "staff" || account.me?.role === "admin");
+
+	/**
+	 * Reads the sections ahead, and the code of the pages their lists lead to, so that a tap opens them at once. It
+	 * waits for the page the reader came for and asks for one page at a time: a slow line has room for no more.
+	 */
+	onMount(() => {
+		const line = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+		if (line?.saveData || line?.effectiveType?.endsWith("2g")) return;
+		let gone = false;
+		const ahead = async (): Promise<void> => {
+			for (const [name, href] of links) {
+				while (navigating.to) await new Promise((done) => setTimeout(done, 50));
+				if (gone) return;
+				if (name !== section) await preloadData(href).catch(() => {});
+			}
+			for (const route of ["/games/[id]", "/bots/[id]"] as const) if (!gone) await preloadCode(route).catch(() => {});
+		};
+		if (document.readyState === "complete") void ahead();
+		else addEventListener("load", ahead, { once: true });
+		return () => { gone = true; removeEventListener("load", ahead); };
+	});
 
 	function speak(lang: string) {
 		document.cookie = `lang=${lang}; path=/; max-age=31536000; samesite=lax`;
@@ -48,7 +70,11 @@
 			{#if staff}<a class="button quiet" href="/admin">{text.now.staff}</a>{/if}
 			<a class="button" href="/me" aria-current={path.startsWith("/me") ? "page" : undefined}>{text.now.mine}</a>
 		{:else}
-			<a class="button" href={signIn(path)} rel="external">{text.now.signIn}</a>
+			{#if home}
+				<a class="button guide" href="/docs">{text.now.guide}</a>
+			{:else}
+				<a class="button" href={signIn(path)} rel="external">{text.now.signIn}</a>
+			{/if}
 		{/if}
 	</div>
 </header>
@@ -64,7 +90,8 @@
 	select { min-height: 44px; background: var(--color-background); border: 0; font: var(--font-label); color: var(--color-secondary); padding: 0 4px }
 	.button { min-height: 36px }
 	.wide .bar { min-height: var(--space-landing-header); width: 88%; max-width: 1320px; padding: 0 }
-	@media (max-width: 960px) {
+	.guide { min-height: 44px }
+	@media (max-width: 767px) {
 		.wide .bar { width: 100%; padding: 4px var(--gutter) 0 }
 		.bar { flex-wrap: wrap; gap: 0 8px; padding-top: 4px }
 		.home { margin-right: auto }
@@ -72,13 +99,5 @@
 		.button { padding: 0 12px }
 		nav { order: 9; width: calc(100% + 2 * var(--gutter)); margin: 0 calc(-1 * var(--gutter)); gap: 0; min-height: 44px }
 		nav a { flex: 1 1 auto; justify-content: center; padding-inline: 4px; font-size: 14px; white-space: nowrap }
-	}
-	@media (max-width: 420px) {
-		.bar { gap: 0 4px }
-		.home { gap: 4px }
-		.home svg { width: 26px }
-		.button { padding-inline: 7px; font-size: 14px }
-		select { padding: 0; font-size: 14px }
-		.bar:has(a[href="/admin"]) .home span { display: none }
 	}
 </style>
