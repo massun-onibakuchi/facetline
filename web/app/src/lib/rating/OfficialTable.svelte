@@ -92,8 +92,8 @@
 									<Bars
 										label={text.now.split} max={row.games}
 										bars={[
-											{ label: text.now.withHouse, value: row.house_games, text: `${integer(lang, row.house_games)} · ${percent(lang, row.house_games, row.games)}` },
-											{ label: text.now.withGeneral, value: row.general_games, text: `${integer(lang, row.general_games)} · ${percent(lang, row.general_games, row.games)}`, color: "var(--color-series-two)" },
+											{ label: text.now.withHouse, value: row.house_games, text: `${percent(lang, row.house_games, row.games)} · ${vocab.now.games(row.house_games)}` },
+											{ label: text.now.withGeneral, value: row.general_games, text: `${percent(lang, row.general_games, row.games)} · ${vocab.now.games(row.general_games)}`, color: "var(--color-series-two)" },
 										]}
 									/>
 									<p class="caption">{text.now.owners(row.general_owners)}</p>
