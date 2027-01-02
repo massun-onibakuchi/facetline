@@ -39,11 +39,6 @@
 		</span>
 		<span class="id"><span class="word">{`${text.now.table} `}</span>{id}</span>
 		<span class="meta caption">{#if live}{text.now.turn(game.turn)}{:else if game.finished_at}<When at={game.finished_at} as="ago" />{/if}</span>
-		<svg class="go" width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.8">
-			<circle cx="14" cy="14" r="12.5" />
-			{#if live}<path d="M11.5 9.5v9l7.5-4.5z" fill="currentColor" stroke-linejoin="round" />
-			{:else}<path d="M8.5 13a5.5 5.5 0 0 1 9.6-3.2M19.5 15a5.5 5.5 0 0 1-9.6 3.2" stroke-linecap="round" /><path d="M18.5 6.5v3.6h-3.6M9.5 21.5v-3.6h3.6" stroke-linecap="round" stroke-linejoin="round" />{/if}
-		</svg>
 	</span>
 	<span class="sub secondary" aria-hidden="true">{sub}</span>
 	<ol class="rows">
@@ -73,7 +68,6 @@
 	.live .state { color: var(--color-primary) }
 	.id { font: 700 18px/1.2 var(--sans); white-space: nowrap }
 	.meta { margin-left: auto; white-space: nowrap; color: var(--color-secondary); font-size: 14px; min-height: 20px }
-	.go { flex: none; color: var(--color-text) }
 	.sub { font: var(--font-data) }
 	.rows { display: grid; gap: 6px; margin-block: auto; padding-top: 12px }
 	li { display: grid; grid-template-columns: 28px minmax(0, 1fr) 40px; align-items: center; column-gap: 8px; min-height: 38px; border-left: 3px solid transparent; padding-left: 4px }
@@ -93,7 +87,7 @@
 	}
 	@container (max-width: 299px) {
 		.tile { gap: 2px; padding: 8px }
-		.go, .delta { display: none }
+		.delta { display: none }
 		.top { gap: 4px; min-height: 20px }
 		.id { font-size: 14px }
 		.meta { overflow: hidden; text-overflow: ellipsis; font-size: 13px }
