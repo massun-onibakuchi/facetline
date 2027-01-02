@@ -20,7 +20,7 @@
 			<li>
 				<b>{ladder.ladder.toUpperCase()}</b>
 				<span class="secondary" title={ladder.waiting === null ? text.now.unknown : undefined}>{count(ladder.waiting)} {text.now.waiting}</span>
-				<span class="live" title={ladder.live === null ? text.now.unknown : undefined}><i class="dot"></i>{count(ladder.live)} {text.now.live}</span>
+				<span class={ladder.live ? "live" : "secondary"} title={ladder.live === null ? text.now.unknown : undefined}>{#if ladder.live}<i class="dot"></i>{/if}{count(ladder.live)} {text.now.live}</span>
 			</li>
 		{/each}
 	</ul>
