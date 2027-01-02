@@ -23,14 +23,15 @@ export const load: PageLoad = async (event) => {
   const ladder = params.ladder;
 
   const now = Date.now();
-  const [{ ladders }, history, official, provisional, house] = await Promise.all([
+  const [{ ladders }, history, quick, official, provisional, house] = await Promise.all([
     orFail(read(fetch, "/v1/ladders")),
-    orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
+    tab === "provisional" ? null : orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
+    tab === "provisional" ? orFail(read(fetch, "/v1/ladders/{ladder}/quick-rating-history", { params: { ladder }, query: { bot: bots, period } })) : null,
     tab === "official" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder }, query: { q, top_per_owner: top || undefined, fill: "house", cursor, limit: SIZE } })) : null,
     tab === "provisional" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/provisional", { params: { ladder }, query: { q, cursor, limit: SIZE } })) : null,
     tab === "house" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/house", { params: { ladder } })) : null,
   ]);
   const current = ladders.find((l) => l.id === ladder);
   if (!current) error(404, "No such ladder");
-  return { size: SIZE, ladders, current, period, tab, q, top, bots, trail, history, official, provisional, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
+  return { size: SIZE, ladders, current, period, tab, q, top, bots, trail, history, quick, official, provisional, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
 };

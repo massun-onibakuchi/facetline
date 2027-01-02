@@ -56,7 +56,7 @@
 				<tr><td>稼働状況、待機数とライブの数</td><td><code>/v1/status</code></td></tr>
 				<tr><td>部門：ルールセット、時間設定、基準方策、現在の計算</td><td><code>/v1/ladders</code></td></tr>
 				<tr><td>ランキング、暫定の bot、ハウス bot</td><td><code>/v1/ladders/{"{ladder}"}/standings</code>、<code>…/standings/provisional</code>、<code>…/standings/house</code></td></tr>
-				<tr><td>レートの推移、対戦成績、レートの健全性、再計算</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>、<code>…/head-to-head</code>、<code>…/rating-health</code>、<code>…/recomputations</code></td></tr>
+				<tr><td>レートの推移、対戦成績、レートの健全性、再計算</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>、<code>…/quick-rating-history</code>、<code>…/head-to-head</code>、<code>…/rating-health</code>、<code>…/recomputations</code></td></tr>
 				<tr><td>終局した対局（絞り込みつき）</td><td><code>/v1/games</code></td></tr>
 				<tr><td>対局、そのファイルと局面</td><td><code>/v1/games/{"{id}"}</code>、<code>…/record</code>、<code>…/replay</code>、<code>…/reports</code>、<code>…/snapshot</code></td></tr>
 				<tr><td>bot：プロフィール、対局、レート、アクティビティ、統計、スタイル</td><td><code>/v1/bots/{"{id}"}</code>、<code>…/games</code>、<code>…/ratings</code>、<code>…/activity</code>、<code>…/stats</code>、<code>…/style</code></td></tr>

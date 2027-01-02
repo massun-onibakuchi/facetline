@@ -165,6 +165,24 @@ paths:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/RatingHistory'}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
 
+  /v1/ladders/{ladder}/quick-rating-history:
+    get:
+      tags: [ladders]
+      operationId: getQuickRatingHistory
+      summary: Quick ratings over time for up to eight bots.
+      description: |
+        Without `bot`, the eight provisional bots with the highest quick rating among those with a
+        rated game in the period. With it, any bots of the ladder, listed ones included. Every point
+        is the rating after a real game: the last one of each step. The step follows from the time
+        since the first game drawn and leaves about 200 points per bot at most.
+      parameters:
+        - {$ref: '#/components/parameters/Ladder'}
+        - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 8, items: {type: integer}}}
+        - {$ref: '#/components/parameters/Period'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/QuickRatingHistory'}}}}
+        '4XX': {$ref: '#/components/responses/Problem'}
+
   /v1/ladders/{ladder}/head-to-head:
     get:
       tags: [ladders]
@@ -1694,6 +1712,32 @@ components:
               bot: {$ref: '#/components/schemas/BotRef'}
               points: {type: array, items: {$ref: '#/components/schemas/RatingPoint'}}
 
+    QuickPoint:
+      description: The quick rating of a bot after a game.
+      type: object
+      required: [game_id, seq, finished_at, rating, sigma]
+      properties:
+        game_id: {type: integer}
+        seq: {type: integer}
+        finished_at: {type: string, format: date-time}
+        rating: {type: number}
+        sigma: {type: number}
+
+    QuickRatingHistory:
+      type: object
+      required: [ladder, period, series]
+      properties:
+        ladder: {$ref: '#/components/schemas/LadderId'}
+        period: {type: string}
+        series:
+          type: array
+          items:
+            type: object
+            required: [bot, points]
+            properties:
+              bot: {$ref: '#/components/schemas/BotRef'}
+              points: {type: array, items: {$ref: '#/components/schemas/QuickPoint'}}
+
     HeadToHead:
       type: object
       required: [run, bots, cells]
@@ -2114,15 +2158,7 @@ components:
             points: if more games fall in the period, equal stretches of them contribute their
             highest, lowest and last value. Every point is a real game.
           type: array
-          items:
-            type: object
-            required: [game_id, seq, finished_at, rating, sigma]
-            properties:
-              game_id: {type: integer}
-              seq: {type: integer}
-              finished_at: {type: string, format: date-time}
-              rating: {type: number}
-              sigma: {type: number}
+          items: {$ref: '#/components/schemas/QuickPoint'}
         quick_games: {type: integer, description: Games of the quick-rating input in the period.}
 
     BotGame:

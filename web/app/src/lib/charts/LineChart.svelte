@@ -28,13 +28,15 @@
 	 * Lines over time on one scale, with a single readout for pointer, touch and keyboard, and the same
 	 * values as a table. Missing estimates stay blank: a point marked `gap` starts a new stretch.
 	 */
-	let { lines, from, to, label, describe, height = 300, endLabels = true }: {
+	let { lines, from, to, label, describe, grain = 0, height = 300, endLabels = true }: {
 		lines: Line[];
 		from: number;
 		to: number;
 		label: string;
 		/** The value of a point as the readout and the table print it. */
 		describe: (line: Line, point: Point) => string;
+		/** Times closer than this read as one, for lines whose points do not fall on shared times. */
+		grain?: number;
 		height?: number;
 		endLabels?: boolean;
 	} = $props();
@@ -80,7 +82,14 @@
 		return `M${edge((p) => p.high, part).join("L")}L${edge((p) => p.low, [...part].reverse()).join("L")}Z`;
 	};
 
-	const times = $derived([...new Set(shown.flatMap((line) => line.points.map((p) => p.t)))].sort((a, b) => a - b));
+	const times = $derived.by(() => {
+		const all = [...new Set(shown.flatMap((line) => line.points.map((p) => p.t)))].sort((a, b) => a - b);
+		if (!grain) return all;
+		// From the latest time back, so that the readout ends on the values the lines end with.
+		const kept: number[] = [];
+		for (const t of all.reverse()) if (!kept.length || kept.at(-1)! - t >= grain) kept.push(t);
+		return kept.reverse();
+	});
 	const cursor = scrub({
 		count: () => times.length,
 		at: (event) => {
@@ -189,7 +198,7 @@
 					{#if point?.note}<span class="note num">{point.note}</span>{/if}
 					<span class="value num">{point ? describe(line, point) : text.now.none}</span>
 				</span>
-				{#if point && point.t !== now}<span class="when">{text.now.from} {moment(lang, point.t, viewer.zone)}</span>{/if}
+				{#if point && now - point.t > grain}<span class="when">{text.now.from} {moment(lang, point.t, viewer.zone)}</span>{/if}
 			{/each}
 		</div>
 	{/if}

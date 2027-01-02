@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
@@ -343,6 +344,16 @@ func TestLifeOfABot(t *testing.T) {
 	}
 	if drawn := kinds(town.get(history, "/v1/ladders/3p/rating-history?fill=house")["series"]); !filled(drawn) {
 		t.Errorf("the filled history draws %v", drawn)
+	}
+	// A listed bot leaves the provisional chart, but its quick rating can still be drawn.
+	const quick = "/v1/ladders/{ladder}/quick-rating-history"
+	if drawn := town.get(quick, "/v1/ladders/3p/quick-rating-history")["series"].([]any); len(drawn) != 0 {
+		t.Errorf("the provisional chart draws %v", drawn)
+	}
+	latest := town.get("/v1/bots/{bot_id}", fmt.Sprintf("/v1/bots/%d", botID))["quick"].(map[string]any)["rating"].(float64)
+	line := town.get(quick, fmt.Sprintf("/v1/ladders/3p/quick-rating-history?bot=%d", botID))["series"].([]any)[0].(map[string]any)["points"].([]any)
+	if last := line[len(line)-1].(map[string]any)["rating"].(float64); math.Abs(last-latest) > 0.001 {
+		t.Errorf("the line ends at %v, the quick rating is %v", last, latest)
 	}
 	// All house bots have one owner, whose others the filter would drop if they were ranked.
 	full := town.get(ranking, "/v1/ladders/3p/standings?fill=house&top_per_owner=true")

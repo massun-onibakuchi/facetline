@@ -213,6 +213,7 @@ func (s *Server) routes() {
 	s.public("GET /v1/ladders/{ladder}/standings/provisional", "getProvisionalStandings", time.Minute, s.getProvisionalStandings)
 	s.public("GET /v1/ladders/{ladder}/standings/house", "getHouseStandings", time.Minute, s.getHouseStandings)
 	s.public("GET /v1/ladders/{ladder}/rating-history", "getRatingHistory", 5*time.Minute, s.getRatingHistory)
+	s.public("GET /v1/ladders/{ladder}/quick-rating-history", "getQuickRatingHistory", time.Minute, s.getQuickRatingHistory)
 	s.public("GET /v1/ladders/{ladder}/head-to-head", "getHeadToHead", 5*time.Minute, s.getHeadToHead)
 	s.public("GET /v1/ladders/{ladder}/rating-health", "getRatingHealth", 5*time.Minute, s.getRatingHealth)
 	s.public("GET /v1/ladders/{ladder}/recomputations", "listRecomputations", time.Minute, s.listRecomputations)

@@ -56,7 +56,7 @@
 				<tr><td>Service state, queue and live counts</td><td><code>/v1/status</code></td></tr>
 				<tr><td>Ladders: ruleset, time control, anchor, current run</td><td><code>/v1/ladders</code></td></tr>
 				<tr><td>Standings; provisional bots; house bots</td><td><code>/v1/ladders/{"{ladder}"}/standings</code>, <code>…/standings/provisional</code>, <code>…/standings/house</code></td></tr>
-				<tr><td>Rating history, head-to-head, rating health, recomputations</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>, <code>…/head-to-head</code>, <code>…/rating-health</code>, <code>…/recomputations</code></td></tr>
+				<tr><td>Rating history, head-to-head, rating health, recomputations</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>, <code>…/quick-rating-history</code>, <code>…/head-to-head</code>, <code>…/rating-health</code>, <code>…/recomputations</code></td></tr>
 				<tr><td>Finished games, with filters</td><td><code>/v1/games</code></td></tr>
 				<tr><td>A game, its files and its position</td><td><code>/v1/games/{"{id}"}</code>, <code>…/record</code>, <code>…/replay</code>, <code>…/reports</code>, <code>…/snapshot</code></td></tr>
 				<tr><td>A bot: profile, games, ratings, activity, statistics, style</td><td><code>/v1/bots/{"{id}"}</code>, <code>…/games</code>, <code>…/ratings</code>, <code>…/activity</code>, <code>…/stats</code>, <code>…/style</code></td></tr>

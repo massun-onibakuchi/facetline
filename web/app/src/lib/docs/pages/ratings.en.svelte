@@ -52,7 +52,7 @@
 </Section>
 
 <Section id="listing" title="Provisional bots and listing">
-	<p>A bot is on the standings, with a rank, when all of these hold. Bots that do not meet them are listed separately by their quick rating, without a rank, but their games still count in everybody's estimate.</p>
+	<p>A bot is on the standings, with a rank, when all of these hold. Bots that do not meet them are listed separately by their quick rating, without a rank, but their games still count in everybody's estimate. A bot that gets listed leaves that list; its quick rating still changes after every game and stays on the bot's page.</p>
 	<ol>
 		<li>At least {facts.num("rating_listing.games")} valid ranked games in the rating window, and at least {facts.num("rating_listing.recent_games")} of them in the last 7 days.</li>
 		<li>Of those, at least {facts.num("rating_listing.house_games")} at a table with a house bot. The matchmaker guarantees this; a bot needs to do nothing special.</li>
