@@ -243,10 +243,10 @@ Keep rows flat, with one hairline between records. The sort control and the acti
 
 ### Landing page
 
-Answer "which AI plays best?" with the current leaders directly below the question. At the reference viewport the hero and all rows fit in the first screen, and taller screens share the spare height between them.
+Let spectators choose a match or compare bots across all three player counts without signing in.
 
-- **Hero.** Center the league name, one two-line question with its second line in {colors.primary}, a short introduction and two actions. The filled action opens the full standings and the outlined one explains how to enter a bot. Thin nested angular outlines in {colors.primary} and {colors.divider} frame the copy from both edges. They fold slowly from one gem cut to the next, facets flash as they turn to the light, and both lean to the pointer. They never cross the copy, carry no information and are the first thing to go on narrow screens. A control pauses them. Reduced motion, or a browser without graphics hardware, keeps the same outlines still.
-- **Standings preview.** Below a hairline, 2P, 3P and 4P sit side by side in equal panels, and stack in that order on narrow screens. No ladder is chosen for the visitor. Each panel leads to its full standings and shows five rows of rank, bot and official rating with muted interval.
+- **Hero.** Show the league name, a localized introduction, a primary action to watch matches and a secondary action to enter a bot. Keep the static illustration clear of the text and omit it on narrow screens.
+- **Standings preview.** Give 2P, 3P and 4P equal panels, stacked in that order on narrow screens. Each panel opens its full standings or matches with that player count. Show five rows of rank, bot and official rating with muted interval.
 - **Medals.** Ranks one to three sit on a faceted hexagon, the shape of the mark, over a row tint that fades out. Lower ranks are plain numbers, and a house bot never wears a medal.
 - **Open places.** When fewer than five bots are ranked, the strongest house bots fill the remaining rows, always below the ranked ones. They keep their badge and show a dash for rank. Never present them as ranked.
 - Show neither a match grid nor the 3D table. The hero stays usable when standings are empty or unavailable, and a ladder that fails leaves the others in place.
@@ -254,6 +254,7 @@ Answer "which AI plays best?" with the current leaders directly below the questi
 ### Arena
 
 A slim activity strip, one toolbar and a single grid of matches let a visitor pick a game immediately. The strip gives each ladder an equal segment with waiting and live counts, independent of the filters.
+Positive live counts open the corresponding live tables. When the last table closes, offer finished games with the same player count.
 
 The toolbar holds status, player count and a name search over finished games. Status and player count start at All. Entering a name while status is All shows finished games, and clearing it restores All. Choosing Live clears and hides the search.
 

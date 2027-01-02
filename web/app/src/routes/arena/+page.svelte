@@ -9,7 +9,7 @@
 	import { Feed } from "#lib/arena/Feed.svelte.ts";
 	import Tile from "#lib/arena/Tile.svelte";
 	import Toolbar from "#lib/arena/Toolbar.svelte";
-	import { query } from "#lib/arena/filter.ts";
+	import { address, query } from "#lib/arena/filter.ts";
 
 	let { data } = $props();
 
@@ -20,6 +20,7 @@
 			waiting: (n: number) => (n === 1 ? "1 new table" : `${n} new tables`), more: "Load more", again: "Try again", failed: "The next tables could not be loaded.",
 			loaded: (n: number) => `${n} more tables loaded`, reset: "Reset filters", grid: "Tables",
 			none: "There are no tables yet", noneLive: "No live tables right now", noneFinished: "No finished games yet",
+			recent: "See finished games",
 			noneSeats: (n: number) => `${n}P`, noName: (q: string) => `No finished game has “${q}” in a bot or owner name`,
 			nameOnly: "Names are searched in finished games only, never in live ones.", otherFilter: "Nothing matches this combination. Reset the filters to see every table.",
 		},
@@ -29,6 +30,7 @@
 			waiting: (n: number) => `新しい対局 ${n} 件`, more: "さらに読み込む", again: "もう一度試す", failed: "続きの対局を読み込めませんでした。",
 			loaded: (n: number) => `${n} 件の対局を追加しました`, reset: "絞り込みをリセット", grid: "対局一覧",
 			none: "まだ対局がありません", noneLive: "進行中の対局はありません", noneFinished: "終局した対局はまだありません",
+			recent: "終局した対局を見る",
 			noneSeats: (n: number) => `${n}P`, noName: (q: string) => `bot 名・オーナー名に「${q}」を含む終局済みの対局はありません`,
 			nameOnly: "名前で検索できるのは終局した対局だけです。", otherFilter: "条件に合う対局がありません。絞り込みをリセットすると、すべての対局が表示されます。",
 		},
@@ -95,7 +97,7 @@
 		const { status, seats, q } = data.filter;
 		const n = seats ? ` ${text.now.noneSeats(seats)}` : "";
 		if (q) return { title: text.now.noName(q) + n, why: text.now.nameOnly };
-		if (status === "live") return { title: text.now.noneLive + (n ? ` (${n.trim()})` : ""), why: text.now.otherFilter };
+		if (status === "live") return { title: text.now.noneLive + (n ? ` (${n.trim()})` : ""), why: "" };
 		if (status === "finished") return { title: text.now.noneFinished + (n ? ` (${n.trim()})` : ""), why: text.now.otherFilter };
 		return seats ? { title: text.now.none + ` (${n.trim()})`, why: text.now.otherFilter } : { title: text.now.none, why: "" };
 	});
@@ -144,7 +146,14 @@
 	{:else}
 		<Notice title={empty.title}>
 			{empty.why}
-			{#snippet action()}{#if filtered}<a class="button primary" href="/arena">{text.now.reset}</a>{/if}{/snippet}
+			{#snippet action()}
+				{#if data.filter.status === "live"}
+					<a class="button primary" href={address({ chosen: "finished", seats: data.filter.seats, q: "" })}>{text.now.recent}</a>
+					<a class="button quiet" href="/arena">{text.now.reset}</a>
+				{:else if filtered}
+					<a class="button primary" href="/arena">{text.now.reset}</a>
+				{/if}
+			{/snippet}
 		</Notice>
 	{/if}
 </div>
