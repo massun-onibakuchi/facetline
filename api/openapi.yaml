@@ -102,14 +102,15 @@ paths:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Standings'}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
 
-  /v1/ladders/{ladder}/standings/provisional:
+  /v1/ladders/{ladder}/standings/quick:
     get:
       tags: [ladders]
-      operationId: getProvisionalStandings
-      summary: Bots not yet listed, by quick rating, without rank.
+      operationId: getQuickStandings
+      summary: All general bots by quick rating, with the official rank of those that have one.
       parameters:
         - {$ref: '#/components/parameters/Ladder'}
         - {name: q, in: query, schema: {type: string, maxLength: 39}}
+        - {name: unlisted, in: query, description: Keep only bots without an official rank, schema: {type: boolean, default: false}}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
       responses:
@@ -122,7 +123,7 @@ paths:
                 required: [run, rows, next]
                 properties:
                   run: {$ref: '#/components/schemas/CurrentRun'}
-                  rows: {type: array, items: {$ref: '#/components/schemas/ProvisionalRow'}}
+                  rows: {type: array, items: {$ref: '#/components/schemas/QuickRow'}}
                   next: {$ref: '#/components/schemas/Next'}
         '4XX': {$ref: '#/components/responses/Problem'}
 
@@ -171,13 +172,14 @@ paths:
       operationId: getQuickRatingHistory
       summary: Quick ratings over time for up to eight bots.
       description: |
-        Without `bot`, the eight provisional bots with the highest quick rating among those with a
-        rated game in the period. With it, any bots of the ladder, listed ones included. Every point
+        Without `bot`, the eight general bots with the highest quick rating among those with a
+        rated game in the period. With it, any bots of the ladder. Every point
         is the rating after a real game: the last one of each step. The step follows from the time
         since the first game drawn and leaves about 200 points per bot at most.
       parameters:
         - {$ref: '#/components/parameters/Ladder'}
         - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 8, items: {type: integer}}}
+        - {name: unlisted, in: query, description: Choose among bots without an official rank; has no effect with `bot`, schema: {type: boolean, default: false}}
         - {$ref: '#/components/parameters/Period'}
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/QuickRatingHistory'}}}}
@@ -1553,11 +1555,11 @@ components:
         sigma: {type: number}
         low: {type: number}
         high: {type: number}
-        provisional: {type: boolean}
+        provisional: {type: boolean, description: The uncertainty is still large; says nothing about the listing.}
 
     Listing:
-      description: 'listed: ranked. provisional: a volume condition is unmet. review: held for staff. inactive: paused, retired or suspended. house: operator bot.'
-      enum: [listed, provisional, review, inactive, house]
+      description: 'listed: ranked. few_games: a volume condition is unmet. review: held for staff. inactive: paused, retired or suspended. house: operator bot.'
+      enum: [listed, few_games, review, inactive, house]
 
     Official:
       description: Simultaneous estimate of one rating run with its 95% bootstrap interval.
@@ -1657,13 +1659,14 @@ components:
         rows: {type: array, items: {$ref: '#/components/schemas/StandingRow'}}
         next: {$ref: '#/components/schemas/Next'}
 
-    ProvisionalRow:
+    QuickRow:
       type: object
-      required: [bot, quick, games, listing, unmet]
+      required: [bot, quick, games, rank, listing, unmet]
       properties:
         bot: {$ref: '#/components/schemas/BotRef'}
         quick: {$ref: '#/components/schemas/Quick'}
         games: {type: integer}
+        rank: {type: [integer, 'null'], description: The official rank.}
         listing: {$ref: '#/components/schemas/Listing'}
         unmet: {$ref: '#/components/schemas/Unmet'}
 

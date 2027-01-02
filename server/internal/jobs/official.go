@@ -169,7 +169,7 @@ func list(c *rating.ListingConditions, start time.Time, bots []contender, rated 
 		case !me.active:
 			listings[b] = "inactive"
 		case len(c.Volume(e, rivals[b])) > 0:
-			listings[b] = "provisional"
+			listings[b] = "few_games"
 		case me.review == "open" || doubtful && !(decided && me.review == "cleared"):
 			listings[b] = "review"
 			if me.review != "open" && !decided {

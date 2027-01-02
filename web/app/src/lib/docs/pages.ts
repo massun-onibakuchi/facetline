@@ -35,7 +35,7 @@ export const docs: Doc[] = [
   {
     slug: "ratings",
     title: { en: "Ratings and listing", ja: "レートと掲載" },
-    summary: { en: "Quick and official ratings, provisional bots and the conditions for the standings.", ja: "速報レートと公式レート、暫定の bot、ランキングに載る条件。" },
+    summary: { en: "Quick and official ratings and the conditions for the standings.", ja: "速報レートと公式レート、ランキングに載る条件。" },
     load: { en: () => import("./pages/ratings.en.svelte"), ja: () => import("./pages/ratings.ja.svelte") },
   },
   {

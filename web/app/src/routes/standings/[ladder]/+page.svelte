@@ -12,7 +12,7 @@
 	import OfficialTable from "#lib/rating/OfficialTable.svelte";
 	import Pager from "#lib/rating/Pager.svelte";
 	import PeriodSwitch from "#lib/rating/PeriodSwitch.svelte";
-	import ProvisionalTable from "#lib/rating/ProvisionalTable.svelte";
+	import QuickTable from "#lib/rating/QuickTable.svelte";
 	import { type Changes, joinTrail, withQuery } from "#lib/rating/url.ts";
 	import { vocab } from "#lib/rating/vocab.ts";
 	import { words } from "#lib/text.ts";
@@ -26,36 +26,36 @@
 
 	const text = words(
 		{
-			title: "Standings", history: "Rating history", officialOnly: "Official ratings only", quickOnly: "Quick ratings", official: "Official", provisional: "Provisional", house: "House bots",
+			title: "Standings", history: "Rating history", officialOnly: "Official ratings only", quickOnly: "Quick ratings", official: "Official", quick: "Quick", house: "House bots",
 			search: "Bot or owner", searchLabel: "Search bots or owners", top: "Top bot per owner", ladder: "Ladder", view: "List",
 			show: (name: string) => `Show the line of ${name}`, remove: (name: string) => `Remove ${name} from the chart`, reset: "Back to top 8",
 			noHistory: "No official estimates in this period yet.", noHistoryWhy: "Official ratings are calculated from games in a rolling window; the chart fills as runs are published.",
-			noQuick: "No provisional bot has played in this period", noQuickWhy: "The chart shows the quick rating of provisional bots from their first rated game on.",
-			quickLabel: (ladder: string, period: string) => `Quick rating history of provisional bots, ${ladder}, ${period}`,
+			noQuick: "No bot on this list has played in this period", noQuickWhy: "The chart shows quick ratings from a bot's first ranked game on.",
+			quickLabel: (ladder: string, period: string) => `Quick rating history, ${ladder}, ${period}`,
 			label: (ladder: string, period: string) => `Official rating history, ${ladder}, ${period}`,
 			asOf: "Official ranking as of", window: "games since", stale: "The latest official calculation is old; the ranking may lag behind recent games.",
-			emptyTitle: "Nobody is ranked on this ladder yet", emptyWhy: "A bot is listed once it has enough games, including some against house and general bots. Bots on their way are under Provisional.",
-			seeProvisional: "See provisional bots", noMatch: "No bots match", noMatchWhy: "Nothing on this list fits the search.", clear: "Clear the search",
+			emptyTitle: "Nobody is ranked on this ladder yet", emptyWhy: "A bot is listed once it has enough games, including some against house and general bots. Every bot that has played is under Quick.",
+			seeQuick: "See quick ratings", noMatch: "No bots match", noMatchWhy: "Nothing on this list fits the search.", clear: "Clear the search",
 			noRun: "There is no official calculation on this ladder yet", noRunWhy: "The first one runs after the ladder has played its first games.",
-			provNone: "No provisional bots", provNoneWhy: "Every bot that has played is on the official ranking or retired. The quick rating of a listed bot is on its own page.", houseNone: "No house bots on this ladder",
-			provNote: "Bots not on the official ranking yet, by quick rating with its ±2σ uncertainty. Once listed, a bot moves to Official and leaves this list. Its quick rating still changes after every game and stays on the bot's page.", provRules: "Listing conditions", houseNote: "House bots are the operator's own, with an official rating and interval but no rank.",
+			quickNone: "No bot has played on this ladder yet", quickNoneWhy: "A bot appears here after its first ranked game.", allListed: "No unlisted bots", allListedWhy: "Every bot that has played is on the official ranking.", all: "Show all bots", unlistedOnly: "Unlisted only", houseNone: "No house bots on this ladder",
+			quickNote: "The latest estimate for every general bot, updated after each game, with its ±2σ uncertainty. “?” marks a provisional rating, one still too uncertain to rely on. Ranks come from official ratings.", ratingsHelp: "How the two ratings differ", houseNote: "House bots are the operator's own, with an official rating and interval but no rank.",
 			description: (ladder: string, top: string) => `Official ${ladder} standings of the ${BRAND} Splendor AI league${top}.`,
 			
 		},
 		{
-			title: "ランキング", history: "レートの推移", officialOnly: "公式レートのみ", quickOnly: "速報レート", official: "公式", provisional: "暫定", house: "ハウスbot",
+			title: "ランキング", history: "レートの推移", officialOnly: "公式レートのみ", quickOnly: "速報レート", official: "公式", quick: "速報", house: "ハウスbot",
 			search: "bot・オーナー", searchLabel: "botやオーナーを検索", top: "オーナー別の最上位", ladder: "対戦人数", view: "一覧",
 			show: (name: string) => `${name}の線を表示`, remove: (name: string) => `${name}をグラフから外す`, reset: "上位8つに戻す",
 			noHistory: "この期間の公式推定値はまだありません。", noHistoryWhy: "公式レートは直近の対局から計算されます。計算が公開されるとグラフが埋まります。",
-			noQuick: "この期間に対局した暫定のbotはいません", noQuickWhy: "暫定のbotがランク戦を終えると、最初の対局から速報レートの推移を表示します。",
-			quickLabel: (ladder: string, period: string) => `暫定のbotの速報レートの推移（${ladder}、${period}）`,
+			noQuick: "この一覧に、この期間に対局したbotはいません", noQuickWhy: "botがランク戦を終えると、最初の対局から速報レートの推移を表示します。",
+			quickLabel: (ladder: string, period: string) => `速報レートの推移（${ladder}、${period}）`,
 			label: (ladder: string, period: string) => `公式レートの推移（${ladder}、${period}）`,
 			asOf: "公式順位の算出時刻", window: "以降の対局", stale: "公式レートの最新の計算が古くなっています。最近の対局が反映されていない可能性があります。",
-			emptyTitle: "この部門にはまだ順位のあるbotがいません", emptyWhy: "対局数が十分で、ハウスbotと一般のbotの両方と対局したbotが掲載されます。途中のbotは「暫定」にあります。",
-			seeProvisional: "暫定のbotを見る", noMatch: "該当するbotがありません", noMatchWhy: "検索条件に合うbotはこの一覧にいません。", clear: "検索を解除",
+			emptyTitle: "この部門にはまだ順位のあるbotがいません", emptyWhy: "対局数が十分で、ハウスbotと一般のbotの両方と対局したbotが掲載されます。対局したbotはすべて「速報」で確認できます。",
+			seeQuick: "速報レートを見る", noMatch: "該当するbotがありません", noMatchWhy: "検索条件に合うbotはこの一覧にいません。", clear: "検索を解除",
 			noRun: "この部門にはまだ公式レートの計算がありません", noRunWhy: "最初の対局が終わると、最初の計算が行われます。",
-			provNone: "暫定のbotはいません", provNoneWhy: "対局したbotはすべて公式ランキングに掲載済みか、引退済みです。掲載済みのbotの速報レートは、各botのページで確認できます。", houseNone: "この部門にハウスbotはいません",
-			provNote: "公式ランキングにまだ載っていないbotの速報レートと、±2σの不確かさです。掲載されたbotは「公式」に移り、この一覧には表示されません。速報レートは掲載後も対局ごとに更新され、各botのページで確認できます。", provRules: "掲載の条件", houseNote: "ハウスbotは運営のbotです。公式レートと区間を表示しますが、順位はありません。",
+			quickNone: "この部門で対局したbotはまだいません", quickNoneWhy: "最初のランク戦を終えたbotから表示します。", allListed: "未掲載のbotはいません", allListedWhy: "対局したbotはすべて公式ランキングに載っています。", all: "すべてのbotを表示", unlistedOnly: "未掲載のみ", houseNone: "この部門にハウスbotはいません",
+			quickNote: "対局ごとに更新する、一般のbotの最新の推定値です。±2σは不確かさ、「?」は値がまだ定まっていない暫定のレートを示します。順位は公式レートで決まります。", ratingsHelp: "2つのレートの違い", houseNote: "ハウスbotは運営のbotです。公式レートと区間を表示しますが、順位はありません。",
 			description: (ladder: string, top: string) => `${BRAND}の${ladder}公式ランキング${top}。`,
 			
 		},
@@ -69,20 +69,18 @@
 		to.pathname = `/standings/${id}`;
 		return withQuery(to, { bot: null, after: null }, DEFAULTS);
 	};
-	/** The chart of provisional bots draws another rating of other bots, so neither chart passes its selection on. */
-	const tabHref = (tab: string) => here({ tab, after: null, ...((tab === "provisional") !== (data.tab === "provisional") && { bot: null }) });
 	const tabs = $derived([
-		{ value: "official", label: text.now.official }, { value: "provisional", label: text.now.provisional }, { value: "house", label: text.now.house },
+		{ value: "official", label: text.now.official }, { value: "quick", label: text.now.quick }, { value: "house", label: text.now.house },
 	] as const);
 
 	const HOUR = 3_600_000, DAY = 24 * HOUR;
 	/** Bots whose line is switched off in the legend. One that leaves the chart comes back switched on. */
 	let hidden = $state<number[]>([]);
-	const series = $derived((data.quick ?? data.history)?.series ?? []);
+	const series = $derived((data.quickHistory ?? data.history)?.series ?? []);
 	const flip = (id: number) => { hidden = hidden.includes(id) ? hidden.filter((x) => x !== id) : [...hidden, id]; };
 	$effect(() => { const there = series.map((s) => s.bot.id); untrack(() => { if (hidden.some((id) => !there.includes(id))) hidden = hidden.filter((id) => there.includes(id)); }); });
 	const identity = (bot: BotRef, i: number) => ({ id: bot.id, name: bot.name, color: SERIES[i]!, shape: i, hidden: hidden.includes(bot.id), quiet: bot.kind === "house" });
-	const lines = $derived<Line[]>(data.quick ? data.quick.series.map((s, i) => {
+	const lines = $derived<Line[]>(data.quickHistory ? data.quickHistory.series.map((s, i) => {
 		let before: number | undefined;
 		const points: Point[] = s.points.map((p) => {
 			const t = Date.parse(p.finished_at);
@@ -101,7 +99,7 @@
 		});
 		return { ...identity(s.bot, i), points };
 	}));
-	const describe = (_: Line, p: Point) => data.quick ? `${integer(lang, p.y)} ± ${integer(lang, (p.high! - p.low!) / 2)}` : integer(lang, p.y);
+	const describe = (_: Line, p: Point) => data.quickHistory ? `${integer(lang, p.y)} ± ${integer(lang, (p.high! - p.low!) / 2)}` : integer(lang, p.y);
 	const drawn = $derived(lines.some((l) => l.points.length));
 	// A history shorter than the period fills the chart instead of its last few pixels.
 	const since = $derived(Math.max(data.window.from, Math.min(data.window.to - DAY, ...lines.flatMap((l) => l.points[0]?.t ?? []))));
@@ -166,7 +164,7 @@
 	<section class="history" aria-labelledby="history">
 		<div class="legendrow dense">
 			<h2 id="history">{text.now.history}</h2>
-			<span class="badge">{data.quick ? text.now.quickOnly : text.now.officialOnly}</span>
+			<span class="badge">{data.quickHistory ? text.now.quickOnly : text.now.officialOnly}</span>
 			<ul class="legend" data-sveltekit-reset="false">
 				{#each lines as line (line.id)}
 					<li class={[line.hidden && "off"]}>
@@ -180,15 +178,15 @@
 			</ul>
 		</div>
 		{#if drawn}
-			<LineChart {lines} from={since} to={data.window.to} label={(data.quick ? text.now.quickLabel : text.now.label)(ladder, periodName)} {describe} grain={data.quick ? (data.window.to - since) / 100 : 0} height={300} />
+			<LineChart {lines} from={since} to={data.window.to} label={(data.quickHistory ? text.now.quickLabel : text.now.label)(ladder, periodName)} {describe} grain={data.quickHistory ? (data.window.to - since) / 100 : 0} height={300} />
 		{:else}
-			<div class="blank"><Notice title={data.quick ? text.now.noQuick : text.now.noHistory}>{data.quick ? text.now.noQuickWhy : text.now.noHistoryWhy}</Notice></div>
+			<div class="blank"><Notice title={data.quickHistory ? text.now.noQuick : text.now.noHistory}>{data.quickHistory ? text.now.noQuickWhy : text.now.noHistoryWhy}</Notice></div>
 		{/if}
 	</section>
 
 	<section class="list" aria-label={text.now.view}>
 		<div class="controls dense">
-			<Switch label={text.now.view} look="line" options={[...tabs]} value={data.tab} href={tabHref} />
+			<Switch label={text.now.view} look="line" options={[...tabs]} value={data.tab} href={(t) => here({ tab: t, after: null })} />
 			{#if data.tab !== "house"}
 				<form class="search" role="search" method="get" onsubmit={(e) => { e.preventDefault(); clearTimeout(timer); void goto(here({ q: query, after: null }), { reset: false }); }}>
 					<Search label={text.now.searchLabel} placeholder={text.now.search} name="q" bind:element={field} bind:value={query} oninput={typed} />
@@ -200,6 +198,11 @@
 				<label class="check">
 					<input type="checkbox" checked={data.top} onchange={(e) => void goto(here({ top: e.currentTarget.checked ? "1" : null, after: null }), { reset: false })} />
 					<span>{text.now.top}</span>
+				</label>
+			{:else if data.tab === "quick"}
+				<label class="check">
+					<input type="checkbox" checked={data.unlisted} onchange={(e) => void goto(here({ unlisted: e.currentTarget.checked ? "1" : null, after: null }), { reset: false })} />
+					<span>{text.now.unlistedOnly}</span>
 				</label>
 			{/if}
 		</div>
@@ -226,22 +229,27 @@
 					{:else}
 						<Notice title={text.now.emptyTitle}>
 							{text.now.emptyWhy}
-							{#snippet action()}<a class="button" href={tabHref("provisional")}>{text.now.seeProvisional}</a>{/snippet}
+							{#snippet action()}<a class="button" href={here({ tab: "quick", after: null })}>{text.now.seeQuick}</a>{/snippet}
 						</Notice>
 					{/if}
 				{/if}
-			{:else if data.tab === "provisional" && data.provisional}
-				{#if data.provisional.rows.length}
-					<p class="caption asof">{text.now.provNote} <a class="link" href="/docs/ratings#listing">{text.now.provRules}</a></p>
-					<ProvisionalTable rows={data.provisional.rows} {compare} />
-					<Pager total={data.trail.length * data.size + data.provisional.rows.length + (data.provisional.next ? 1 : 0)} size={data.size} trail={data.trail} next={data.provisional.next} label={text.now.provisional} href={(t) => here({ after: joinTrail(t) })} />
+			{:else if data.tab === "quick" && data.quick}
+				{#if data.quick.rows.length}
+					<p class="caption asof">{text.now.quickNote} <a class="link" href="/docs/ratings#two">{text.now.ratingsHelp}</a></p>
+					<QuickTable rows={data.quick.rows} {compare} />
+					<Pager total={data.trail.length * data.size + data.quick.rows.length + (data.quick.next ? 1 : 0)} size={data.size} trail={data.trail} next={data.quick.next} label={text.now.quick} href={(t) => here({ after: joinTrail(t) })} />
 				{:else if data.q}
 					<Notice title={text.now.noMatch}>
 						{text.now.noMatchWhy}
-						{#snippet action()}<a class="button" href={here({ q: null, after: null })}>{text.now.clear}</a>{/snippet}
+						{#snippet action()}<a class="button" href={here({ q: null, unlisted: null, after: null })}>{text.now.clear}</a>{/snippet}
+					</Notice>
+				{:else if data.unlisted}
+					<Notice title={text.now.allListed}>
+						{text.now.allListedWhy}
+						{#snippet action()}<a class="button" href={here({ unlisted: null, after: null })}>{text.now.all}</a>{/snippet}
 					</Notice>
 				{:else}
-					<Notice title={text.now.provNone}>{text.now.provNoneWhy}</Notice>
+					<Notice title={text.now.quickNone}>{text.now.quickNoneWhy}</Notice>
 				{/if}
 			{:else if data.house}
 				{#if data.house.rows.length}

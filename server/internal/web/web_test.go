@@ -345,13 +345,19 @@ func TestLifeOfABot(t *testing.T) {
 	if drawn := kinds(town.get(history, "/v1/ladders/3p/rating-history?fill=house")["series"]); !filled(drawn) {
 		t.Errorf("the filled history draws %v", drawn)
 	}
-	// A listed bot leaves the provisional chart, but its quick rating can still be drawn.
-	const quick = "/v1/ladders/{ladder}/quick-rating-history"
-	if drawn := town.get(quick, "/v1/ladders/3p/quick-rating-history")["series"].([]any); len(drawn) != 0 {
-		t.Errorf("the provisional chart draws %v", drawn)
+	// The quick ratings are of every bot, listed or not, unless only those without a rank are asked for.
+	const quick, quickList = "/v1/ladders/{ladder}/quick-rating-history", "/v1/ladders/{ladder}/standings/quick"
+	if rows := town.get(quickList, "/v1/ladders/3p/standings/quick")["rows"].([]any); len(rows) != 1 || rows[0].(map[string]any)["rank"] != 1.0 {
+		t.Errorf("the quick ratings are %v", rows)
+	}
+	if rows := town.get(quickList, "/v1/ladders/3p/standings/quick?unlisted=true")["rows"].([]any); len(rows) != 0 {
+		t.Errorf("without a rank are %v", rows)
+	}
+	if drawn := town.get(quick, "/v1/ladders/3p/quick-rating-history?unlisted=true")["series"].([]any); len(drawn) != 0 {
+		t.Errorf("the chart of bots without a rank draws %v", drawn)
 	}
 	latest := town.get("/v1/bots/{bot_id}", fmt.Sprintf("/v1/bots/%d", botID))["quick"].(map[string]any)["rating"].(float64)
-	line := town.get(quick, fmt.Sprintf("/v1/ladders/3p/quick-rating-history?bot=%d", botID))["series"].([]any)[0].(map[string]any)["points"].([]any)
+	line := town.get(quick, "/v1/ladders/3p/quick-rating-history")["series"].([]any)[0].(map[string]any)["points"].([]any)
 	if last := line[len(line)-1].(map[string]any)["rating"].(float64); math.Abs(last-latest) > 0.001 {
 		t.Errorf("the line ends at %v, the quick rating is %v", last, latest)
 	}
@@ -384,16 +390,17 @@ func TestLifeOfABot(t *testing.T) {
 	game := town.one(`SELECT max(id) FROM games WHERE mode = 'ranked'`)
 	for template, paths := range map[string][]string{
 		"/v1/status": {"/v1/status"}, "/v1/ladders": {"/v1/ladders"},
-		"/v1/ladders/{ladder}/standings":             {"/v1/ladders/2p/standings", "/v1/ladders/3p/standings?top_per_owner=true&limit=1"},
-		"/v1/ladders/{ladder}/standings/provisional": {"/v1/ladders/3p/standings/provisional", "/v1/ladders/2p/standings/provisional?q=x"},
-		"/v1/ladders/{ladder}/standings/house":       {"/v1/ladders/3p/standings/house", "/v1/ladders/4p/standings/house"},
-		"/v1/ladders/{ladder}/rating-history":        {"/v1/ladders/3p/rating-history?period=7d", fmt.Sprintf("/v1/ladders/3p/rating-history?bot=%d&bot=1", botID)},
-		"/v1/ladders/{ladder}/head-to-head":          {"/v1/ladders/3p/head-to-head", fmt.Sprintf("/v1/ladders/3p/head-to-head?bot=%d&bot=10", botID)},
-		"/v1/ladders/{ladder}/rating-health":         {"/v1/ladders/3p/rating-health", "/v1/ladders/2p/rating-health"},
-		"/v1/ladders/{ladder}/recomputations":        {"/v1/ladders/3p/recomputations"},
-		"/v1/arena":                                  {"/v1/arena", "/v1/arena?status=live&seats=3", "/v1/arena?status=finished&q=ann&limit=1"},
-		"/v1/games":                                  {"/v1/games", "/v1/games?limit=1", fmt.Sprintf("/v1/games?bot=%d&placement=1&ladder=3p", botID), "/v1/games?q=rubel&highlight=upset", "/v1/games?mode=calibration&void=only", "/v1/games?termination=target_score&from=2020-01-01T00:00:00Z"},
-		"/v1/games/{game_id}":                        {fmt.Sprintf("/v1/games/%d", game)},
+		"/v1/ladders/{ladder}/standings":            {"/v1/ladders/2p/standings", "/v1/ladders/3p/standings?top_per_owner=true&limit=1"},
+		"/v1/ladders/{ladder}/standings/quick":      {"/v1/ladders/2p/standings/quick?q=x"},
+		"/v1/ladders/{ladder}/quick-rating-history": {fmt.Sprintf("/v1/ladders/3p/quick-rating-history?bot=%d&period=1y", botID)},
+		"/v1/ladders/{ladder}/standings/house":      {"/v1/ladders/3p/standings/house", "/v1/ladders/4p/standings/house"},
+		"/v1/ladders/{ladder}/rating-history":       {"/v1/ladders/3p/rating-history?period=7d", fmt.Sprintf("/v1/ladders/3p/rating-history?bot=%d&bot=1", botID)},
+		"/v1/ladders/{ladder}/head-to-head":         {"/v1/ladders/3p/head-to-head", fmt.Sprintf("/v1/ladders/3p/head-to-head?bot=%d&bot=10", botID)},
+		"/v1/ladders/{ladder}/rating-health":        {"/v1/ladders/3p/rating-health", "/v1/ladders/2p/rating-health"},
+		"/v1/ladders/{ladder}/recomputations":       {"/v1/ladders/3p/recomputations"},
+		"/v1/arena":                                 {"/v1/arena", "/v1/arena?status=live&seats=3", "/v1/arena?status=finished&q=ann&limit=1"},
+		"/v1/games":                                 {"/v1/games", "/v1/games?limit=1", fmt.Sprintf("/v1/games?bot=%d&placement=1&ladder=3p", botID), "/v1/games?q=rubel&highlight=upset", "/v1/games?mode=calibration&void=only", "/v1/games?termination=target_score&from=2020-01-01T00:00:00Z"},
+		"/v1/games/{game_id}":                       {fmt.Sprintf("/v1/games/%d", game)},
 		"/v1/bots/{bot_id}/games": {fmt.Sprintf("/v1/bots/%d/games?limit=2", botID), fmt.Sprintf("/v1/bots/%d/games?sort=quick_delta&order=asc&opponent_class=house&credited_place=1&eliminated=false", botID),
 			fmt.Sprintf("/v1/bots/%d/games?opponent=1&opponent_owner=1&seat=0", botID)},
 		"/v1/bots/{bot_id}/ratings":  {fmt.Sprintf("/v1/bots/%d/ratings", botID)},

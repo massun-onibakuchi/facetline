@@ -17,7 +17,7 @@
 				<tr><td>Updates</td><td>Whenever a valid ranked game is added to the result log</td><td>Every hour, and at least once a day</td></tr>
 				<tr><td>Input</td><td>Every valid ranked game, in the order of the result log</td><td>The valid ranked games of the last {facts.days("rating_official.window_days")}, all at once</td></tr>
 				<tr><td>Model</td><td>Bayesian sequential update of a Plackett–Luce model (Weng–Lin): a mean and an uncertainty per bot</td><td>Simultaneous Plackett–Luce estimate; a bot's strength can differ from day to day, neighboring days tied by a prior</td></tr>
-				<tr><td>Used for</td><td>Matchmaking, the change shown for each game, the value of bots not yet listed</td><td>The standings and every statement of how strong a bot is</td></tr>
+				<tr><td>Used for</td><td>Matchmaking, the change shown for each game, the value of a bot without an official rank</td><td>The standings and every statement of how strong a bot is</td></tr>
 				<tr><td>Shown with</td><td>±2σ, and “?” while provisional</td><td>A 95% interval and the range of places the bot may hold</td></tr>
 			</tbody>
 		</table>
@@ -51,8 +51,8 @@
 	</p>
 </Section>
 
-<Section id="listing" title="Provisional bots and listing">
-	<p>A bot is on the standings, with a rank, when all of these hold. Bots that do not meet them are listed separately by their quick rating, without a rank, but their games still count in everybody's estimate. A bot that gets listed leaves that list; its quick rating still changes after every game and stays on the bot's page.</p>
+<Section id="listing" title="Listing conditions">
+	<p>A bot is on the standings, with a rank, when all of these hold. A bot that does not meet them is unlisted: it has no rank, but its games still count in everybody's estimate. The Quick tab of the standings shows the quick rating of every bot, listed or not, and why a bot is unlisted. Whether a quick rating is provisional has no bearing on the listing.</p>
 	<ol>
 		<li>At least {facts.num("rating_listing.games")} valid ranked games in the rating window, and at least {facts.num("rating_listing.recent_games")} of them in the last 7 days.</li>
 		<li>Of those, at least {facts.num("rating_listing.house_games")} at a table with a house bot. The matchmaker guarantees this; a bot needs to do nothing special.</li>

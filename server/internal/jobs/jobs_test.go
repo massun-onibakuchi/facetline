@@ -316,7 +316,7 @@ func TestOfficial(t *testing.T) {
 	if _, err := pgx.ForEachRow(rows, []any{&id, &l}, func() error { listing[id] = l; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	want := map[int64]string{strong: "listed", weak: "listed", faker: "review", rare: "provisional", anchor: "house"}
+	want := map[int64]string{strong: "listed", weak: "listed", faker: "review", rare: "few_games", anchor: "house"}
 	for id, l := range want {
 		if listing[id] != l {
 			t.Errorf("bot %d is %q, want %q", id, listing[id], l)

@@ -59,7 +59,7 @@ export const vocab = words(
 		ladder: (seats: number) => `${seats}P`,
 		official: "公式",
 		provisional: "暫定",
-		unlisted: "掲載なし",
+		unlisted: "未掲載",
 		suspended: "停止中",
 		rating: "現在のレート",
 		quickRating: "速報レート",

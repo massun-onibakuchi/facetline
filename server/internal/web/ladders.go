@@ -259,16 +259,19 @@ func (v *volume) unmet(c *rating.ListingConditions, eligible bool, listing strin
 	case listing == "listed":
 		return "listed", []string{}
 	}
-	return "provisional", c.Volume(&v.estimate, v.rivals)
+	return "few_games", c.Volume(&v.estimate, v.rivals)
 }
 
-// provisionalSQL is the condition that a bot b of account a, with its row o in the current run, which may
-// be missing, is a general bot without a place in the official ranking.
-const provisionalSQL = ` (b.kind = 'user' AND b.status <> 'retired' AND NOT (coalesce(o.listing = 'listed', false) AND ` + eligible + `)) `
+// quickSQL is the condition that a bot b of account a, with its row o in the current run, which may be
+// missing, is on the list of quick ratings: every general bot, or where the parameter named unlisted is
+// true, those without a place in the official ranking.
+func quickSQL(unlisted string) string {
+	return ` (b.kind = 'user' AND b.status <> 'retired' AND NOT (` + unlisted + ` AND coalesce(o.listing = 'listed', false) AND ` + eligible + `)) `
+}
 
-func (s *Server) getProvisionalStandings(r *http.Request, q *query) (any, error) {
+func (s *Server) getQuickStandings(r *http.Request, q *query) (any, error) {
 	ctx, ladder := r.Context(), r.PathValue("ladder")
-	search, limit := q.text("q", 39), q.limit()
+	search, unlisted, limit := q.text("q", 39), q.flag("unlisted"), q.limit()
 	var after struct {
 		Mu  float64 `json:"m"`
 		Bot int64   `json:"b"`
@@ -289,6 +292,7 @@ func (s *Server) getProvisionalStandings(r *http.Request, q *query) (any, error)
 		Bot     botRef      `json:"bot"`
 		Quick   quickRating `json:"quick"`
 		Games   int         `json:"games"`
+		Rank    *int        `json:"rank"`
 		Listing string      `json:"listing"`
 		Unmet   []string    `json:"unmet"`
 	}
@@ -297,13 +301,13 @@ func (s *Server) getProvisionalStandings(r *http.Request, q *query) (any, error)
 		id = run.ID
 	}
 	rows, err := s.db.Query(ctx, `
-		SELECT `+refSQL+`, q.mu, q.sigma, q.last_game_at,`+eligible+`, coalesce(o.listing::text, ''),`+volumeSQL+`
+		SELECT `+refSQL+`, q.mu, q.sigma, q.last_game_at,`+eligible+`, coalesce(o.listing::text, ''), o.rank,`+volumeSQL+`
 		FROM bots b JOIN accounts a ON a.id = b.account_id JOIN quick_ratings q ON q.bot_id = b.id
 		LEFT JOIN official_ratings o ON o.run_id = $1 AND o.bot_id = b.id
-		WHERE b.ladder_id = $4 AND `+provisionalSQL+`
+		WHERE b.ladder_id = $4 AND `+quickSQL("$10")+`
 			AND ($5 = '' OR b.name_key LIKE $5 OR a.login_key LIKE $5) AND (NOT $6 OR (q.mu, b.id) < ($7, $8))
 		ORDER BY q.mu DESC, b.id DESC LIMIT $9`,
-		id, settings.Listing.Games, settings.Listing.RecentGames, ladder, pattern(search), follows, after.Mu, after.Bot, limit+1)
+		id, settings.Listing.Games, settings.Listing.RecentGames, ladder, pattern(search), follows, after.Mu, after.Bot, limit+1, unlisted != nil && *unlisted)
 	if err != nil {
 		return nil, err
 	}
@@ -313,8 +317,9 @@ func (s *Server) getProvisionalStandings(r *http.Request, q *query) (any, error)
 	var last *time.Time
 	var may bool
 	var listing string
+	var rank *int
 	var v volume
-	into := append(append(x.Bot.ref(), &mu.Mu, &mu.Sigma, &last, &may, &listing), v.columns()...)
+	into := append(append(x.Bot.ref(), &mu.Mu, &mu.Sigma, &last, &may, &listing, &rank), v.columns()...)
 	now := time.Now()
 	if _, err := pgx.ForEachRow(rows, into, func() error {
 		mu.LastGame = time.Time{}
@@ -323,6 +328,11 @@ func (s *Server) getProvisionalStandings(r *http.Request, q *query) (any, error)
 		}
 		x.Quick, x.Games = quickOf(&settings.Quick, mu, now), v.estimate.Games
 		x.Listing, x.Unmet = v.unmet(&settings.Listing, may, listing)
+		x.Rank = nil
+		if x.Listing == "listed" {
+			x.Rank = rank
+		}
+		rank = nil
 		all = append(all, x)
 		return nil
 	}); err != nil {
@@ -471,7 +481,7 @@ func quickStep(span time.Duration) time.Duration {
 
 func (s *Server) getQuickRatingHistory(r *http.Request, q *query) (any, error) {
 	ctx, ladder, now := r.Context(), r.PathValue("ladder"), time.Now()
-	bots := q.ids("bot", fullRanking)
+	bots, unlisted := q.ids("bot", fullRanking), q.flag("unlisted")
 	period, from := q.period(now)
 	if err := q.done(); err != nil {
 		return nil, err
@@ -488,8 +498,8 @@ func (s *Server) getQuickRatingHistory(r *http.Request, q *query) (any, error) {
 		rows, err := s.db.Query(ctx, `
 			SELECT b.id FROM bots b JOIN accounts a ON a.id = b.account_id JOIN quick_ratings q ON q.bot_id = b.id
 			LEFT JOIN official_ratings o ON o.run_id = $1 AND o.bot_id = b.id
-			WHERE b.ladder_id = $2 AND `+provisionalSQL+` AND q.last_game_at >= $3
-			ORDER BY q.mu DESC, b.id DESC LIMIT $4`, id, ladder, from, fullRanking)
+			WHERE b.ladder_id = $2 AND `+quickSQL("$5")+` AND q.last_game_at >= $3
+			ORDER BY q.mu DESC, b.id DESC LIMIT $4`, id, ladder, from, fullRanking, unlisted != nil && *unlisted)
 		if err != nil {
 			return nil, err
 		}

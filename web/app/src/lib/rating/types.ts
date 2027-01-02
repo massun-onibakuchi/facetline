@@ -1,7 +1,7 @@
 import type { AnswerOf } from "@facetline/client";
 
 export type StandingsAnswer = AnswerOf<"/v1/ladders/{ladder}/standings">;
-export type ProvisionalRow = AnswerOf<"/v1/ladders/{ladder}/standings/provisional">["rows"][number];
+export type QuickRow = AnswerOf<"/v1/ladders/{ladder}/standings/quick">["rows"][number];
 export type HouseRow = AnswerOf<"/v1/ladders/{ladder}/standings/house">["rows"][number];
 export type Run = NonNullable<StandingsAnswer["run"]>;
 
