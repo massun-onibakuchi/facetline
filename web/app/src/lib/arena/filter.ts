@@ -2,7 +2,6 @@ import type { Game } from "@facetline/client";
 
 export type Status = "all" | "live" | "finished";
 export type Seats = 2 | 3 | 4;
-export const LADDERS = [{ id: "2p", seats: 2 }, { id: "3p", seats: 3 }, { id: "4p", seats: 4 }] as const;
 
 /**
  * What the address of the Arena says. `chosen` is the status as written there; `status` is the one
