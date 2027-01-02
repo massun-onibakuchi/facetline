@@ -400,6 +400,9 @@ func (a *Arena) dismiss(g *game, o *outcome, seats []settled) {
 		if seats[i].After != nil && !b.anchor {
 			b.rating.Mu = *seats[i].After
 		}
+		if g.opening.Mode == practice && !s.House {
+			a.rehearsed[s.Owner] = append(a.rehearsed[s.Owner], o.finishedAt)
+		}
 		switch {
 		case s.House:
 		case g.opening.Mode == ranked && o.seats[i].order == 0:

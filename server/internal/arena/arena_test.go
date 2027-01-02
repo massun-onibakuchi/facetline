@@ -7,6 +7,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/massun-onibakuchi/facetline/engine"
 	"github.com/massun-onibakuchi/facetline/server/internal/botclient"
 	"github.com/massun-onibakuchi/facetline/server/internal/house"
+	"github.com/massun-onibakuchi/facetline/server/internal/link"
 	"github.com/massun-onibakuchi/facetline/server/internal/pgtest"
 	"github.com/massun-onibakuchi/facetline/server/internal/wire"
 )
@@ -187,6 +189,56 @@ func TestPracticeValidatesABot(t *testing.T) {
 	}
 	if n := h.query(`SELECT count(*) FROM quick_ratings WHERE last_seq IS NOT NULL`); n != 0 {
 		t.Errorf("a practice game rated %d bots", n)
+	}
+}
+
+// The hour's practice games belong to the account: two of its bots that wait together get no more.
+func TestPracticeQuota(t *testing.T) {
+	t.Parallel()
+	h := open(t, "practice_per_hour", "1")
+	for i, name := range []string{"ann", "ann-too", "ann-again"} {
+		token := h.bot(name, "2p", true)
+		h.exec(`UPDATE bots SET account_id = (SELECT account_id FROM bots WHERE name = 'ann') WHERE name = $1`, name)
+		if i == 2 {
+			h.eventually(1, `SELECT count(*) FROM games WHERE mode = 'practice' AND status = 'finished'`)
+			h.halt() // what has been played is not forgotten with the process
+			h.start()
+		}
+		ctx, leave := context.WithCancel(t.Context())
+		gone := make(chan struct{})
+		go func() {
+			defer close(gone)
+			botclient.Run(ctx, botclient.Config{URL: h.url(h.public), Token: token, Practice: true, Decide: anyMove})
+		}()
+		t.Cleanup(func() { leave(); <-gone })
+		h.eventually(1, `SELECT count(*) FROM connection_log c JOIN bots b ON b.id = c.bot_id WHERE b.name = $1`, name)
+		if i == 1 {
+			time.Sleep(300 * time.Millisecond) // both wait by now
+			h.houseBots()
+		}
+	}
+	time.Sleep(2500 * time.Millisecond) // two rounds of matchmaking
+	if n := h.query(`SELECT count(*) FROM games WHERE mode = 'practice'`); n != 1 {
+		t.Errorf("an account with one practice game an hour got %d", n)
+	}
+}
+
+// A policy that joins an open ladder fills no seats until its rating is settled, and then it does.
+func TestNewPolicy(t *testing.T) {
+	l := &ladder{id: "2p"}
+	house := func(id int64, added, provisional, anchor bool) *bot {
+		p := &profile{id: id, ladder: l.id, house: true, added: added, provisional: provisional, anchor: anchor}
+		return &bot{profile: p, link: &link.WebSocket{}, wait: &waiting{left: 1}}
+	}
+	a := &Arena{bots: map[int64]*bot{1: house(1, false, true, false), 2: house(2, true, true, false), 3: house(3, true, false, false), 4: house(4, true, true, true)}}
+	for calibrating, want := range map[bool][]int64{false: {1, 3, 4}, true: {1, 2, 3, 4}} {
+		var got []int64
+		for _, p := range a.policies(l, calibrating) {
+			got = append(got, p.bot)
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("calibrating %v: policies %v, want %v", calibrating, got, want)
+		}
 	}
 }
 
