@@ -37,7 +37,7 @@
 			emptyTitle: "Nobody is ranked on this ladder yet", emptyWhy: "A bot is listed once it has enough games, including some against house and general bots. Every bot that has played is under Quick.",
 			seeQuick: "See quick ratings", noMatch: "No bots match", noMatchWhy: "Nothing on this list fits the search.", clear: "Clear the search",
 			noRun: "There is no official calculation on this ladder yet", noRunWhy: "The first one runs after the ladder has played its first games.",
-			quickNone: "No bot has played on this ladder yet", quickNoneWhy: "A bot appears here after its first ranked game.", allListed: "No unlisted bots", allListedWhy: "Every bot that has played is on the official ranking.", all: "Show all bots", unlistedOnly: "Unlisted only", houseNone: "No house bots on this ladder",
+			quickNone: "No bot has played on this ladder yet", quickNoneWhy: "A bot appears here after its first ranked game.", houseNone: "No house bots on this ladder",
 			quickNote: "The latest estimate for every general bot, updated after each game, with its ±2σ uncertainty. “?” marks a provisional rating, one still too uncertain to rely on. Ranks come from official ratings.", ratingsHelp: "How the two ratings differ", houseNote: "House bots are the operator's own, with an official rating and interval but no rank.",
 			description: (ladder: string, top: string) => `Official ${ladder} standings of the ${BRAND} Splendor AI league${top}.`,
 			
@@ -54,7 +54,7 @@
 			emptyTitle: "この部門にはまだ順位のあるbotがいません", emptyWhy: "対局数が十分で、ハウスbotと一般のbotの両方と対局したbotが掲載されます。対局したbotはすべて「速報」で確認できます。",
 			seeQuick: "速報レートを見る", noMatch: "該当するbotがありません", noMatchWhy: "検索条件に合うbotはこの一覧にいません。", clear: "検索を解除",
 			noRun: "この部門にはまだ公式レートの計算がありません", noRunWhy: "最初の対局が終わると、最初の計算が行われます。",
-			quickNone: "この部門で対局したbotはまだいません", quickNoneWhy: "最初のランク戦を終えたbotから表示します。", allListed: "未掲載のbotはいません", allListedWhy: "対局したbotはすべて公式ランキングに載っています。", all: "すべてのbotを表示", unlistedOnly: "未掲載のみ", houseNone: "この部門にハウスbotはいません",
+			quickNone: "この部門で対局したbotはまだいません", quickNoneWhy: "最初のランク戦を終えたbotから表示します。", houseNone: "この部門にハウスbotはいません",
 			quickNote: "対局ごとに更新する、一般のbotの最新の推定値です。±2σは不確かさ、「?」は値がまだ定まっていない暫定のレートを示します。順位は公式レートで決まります。", ratingsHelp: "2つのレートの違い", houseNote: "ハウスbotは運営のbotです。公式レートと区間を表示しますが、順位はありません。",
 			description: (ladder: string, top: string) => `${BRAND}の${ladder}公式ランキング${top}。`,
 			
@@ -199,11 +199,6 @@
 					<input type="checkbox" checked={data.top} onchange={(e) => void goto(here({ top: e.currentTarget.checked ? "1" : null, after: null }), { reset: false })} />
 					<span>{text.now.top}</span>
 				</label>
-			{:else if data.tab === "quick"}
-				<label class="check">
-					<input type="checkbox" checked={data.unlisted} onchange={(e) => void goto(here({ unlisted: e.currentTarget.checked ? "1" : null, after: null }), { reset: false })} />
-					<span>{text.now.unlistedOnly}</span>
-				</label>
 			{/if}
 		</div>
 
@@ -241,12 +236,7 @@
 				{:else if data.q}
 					<Notice title={text.now.noMatch}>
 						{text.now.noMatchWhy}
-						{#snippet action()}<a class="button" href={here({ q: null, unlisted: null, after: null })}>{text.now.clear}</a>{/snippet}
-					</Notice>
-				{:else if data.unlisted}
-					<Notice title={text.now.allListed}>
-						{text.now.allListedWhy}
-						{#snippet action()}<a class="button" href={here({ unlisted: null, after: null })}>{text.now.all}</a>{/snippet}
+						{#snippet action()}<a class="button" href={here({ q: null, after: null })}>{text.now.clear}</a>{/snippet}
 					</Notice>
 				{:else}
 					<Notice title={text.now.quickNone}>{text.now.quickNoneWhy}</Notice>

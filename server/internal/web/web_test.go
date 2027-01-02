@@ -345,16 +345,10 @@ func TestLifeOfABot(t *testing.T) {
 	if drawn := kinds(town.get(history, "/v1/ladders/3p/rating-history?fill=house")["series"]); !filled(drawn) {
 		t.Errorf("the filled history draws %v", drawn)
 	}
-	// The quick ratings are of every bot, listed or not, unless only those without a rank are asked for.
+	// The quick ratings are of every bot, with the official rank of a listed one.
 	const quick, quickList = "/v1/ladders/{ladder}/quick-rating-history", "/v1/ladders/{ladder}/standings/quick"
 	if rows := town.get(quickList, "/v1/ladders/3p/standings/quick")["rows"].([]any); len(rows) != 1 || rows[0].(map[string]any)["rank"] != 1.0 {
 		t.Errorf("the quick ratings are %v", rows)
-	}
-	if rows := town.get(quickList, "/v1/ladders/3p/standings/quick?unlisted=true")["rows"].([]any); len(rows) != 0 {
-		t.Errorf("without a rank are %v", rows)
-	}
-	if drawn := town.get(quick, "/v1/ladders/3p/quick-rating-history?unlisted=true")["series"].([]any); len(drawn) != 0 {
-		t.Errorf("the chart of bots without a rank draws %v", drawn)
 	}
 	latest := town.get("/v1/bots/{bot_id}", fmt.Sprintf("/v1/bots/%d", botID))["quick"].(map[string]any)["rating"].(float64)
 	line := town.get(quick, "/v1/ladders/3p/quick-rating-history")["series"].([]any)[0].(map[string]any)["points"].([]any)

@@ -262,16 +262,9 @@ func (v *volume) unmet(c *rating.ListingConditions, eligible bool, listing strin
 	return "few_games", c.Volume(&v.estimate, v.rivals)
 }
 
-// quickSQL is the condition that a bot b of account a, with its row o in the current run, which may be
-// missing, is on the list of quick ratings: every general bot, or where the parameter named unlisted is
-// true, those without a place in the official ranking.
-func quickSQL(unlisted string) string {
-	return ` (b.kind = 'user' AND b.status <> 'retired' AND NOT (` + unlisted + ` AND coalesce(o.listing = 'listed', false) AND ` + eligible + `)) `
-}
-
 func (s *Server) getQuickStandings(r *http.Request, q *query) (any, error) {
 	ctx, ladder := r.Context(), r.PathValue("ladder")
-	search, unlisted, limit := q.text("q", 39), q.flag("unlisted"), q.limit()
+	search, limit := q.text("q", 39), q.limit()
 	var after struct {
 		Mu  float64 `json:"m"`
 		Bot int64   `json:"b"`
@@ -304,10 +297,10 @@ func (s *Server) getQuickStandings(r *http.Request, q *query) (any, error) {
 		SELECT `+refSQL+`, q.mu, q.sigma, q.last_game_at,`+eligible+`, coalesce(o.listing::text, ''), o.rank,`+volumeSQL+`
 		FROM bots b JOIN accounts a ON a.id = b.account_id JOIN quick_ratings q ON q.bot_id = b.id
 		LEFT JOIN official_ratings o ON o.run_id = $1 AND o.bot_id = b.id
-		WHERE b.ladder_id = $4 AND `+quickSQL("$10")+`
+		WHERE b.ladder_id = $4 AND b.kind = 'user' AND b.status <> 'retired'
 			AND ($5 = '' OR b.name_key LIKE $5 OR a.login_key LIKE $5) AND (NOT $6 OR (q.mu, b.id) < ($7, $8))
 		ORDER BY q.mu DESC, b.id DESC LIMIT $9`,
-		id, settings.Listing.Games, settings.Listing.RecentGames, ladder, pattern(search), follows, after.Mu, after.Bot, limit+1, unlisted != nil && *unlisted)
+		id, settings.Listing.Games, settings.Listing.RecentGames, ladder, pattern(search), follows, after.Mu, after.Bot, limit+1)
 	if err != nil {
 		return nil, err
 	}
@@ -481,25 +474,19 @@ func quickStep(span time.Duration) time.Duration {
 
 func (s *Server) getQuickRatingHistory(r *http.Request, q *query) (any, error) {
 	ctx, ladder, now := r.Context(), r.PathValue("ladder"), time.Now()
-	bots, unlisted := q.ids("bot", fullRanking), q.flag("unlisted")
+	bots := q.ids("bot", fullRanking)
 	period, from := q.period(now)
 	if err := q.done(); err != nil {
 		return nil, err
 	}
-	run, err := s.currentRun(ctx, ladder)
-	if err != nil {
+	if _, err := s.currentRun(ctx, ladder); err != nil {
 		return nil, err
 	}
 	if len(bots) == 0 {
-		var id int64
-		if run != nil {
-			id = run.ID
-		}
 		rows, err := s.db.Query(ctx, `
-			SELECT b.id FROM bots b JOIN accounts a ON a.id = b.account_id JOIN quick_ratings q ON q.bot_id = b.id
-			LEFT JOIN official_ratings o ON o.run_id = $1 AND o.bot_id = b.id
-			WHERE b.ladder_id = $2 AND `+quickSQL("$5")+` AND q.last_game_at >= $3
-			ORDER BY q.mu DESC, b.id DESC LIMIT $4`, id, ladder, from, fullRanking, unlisted != nil && *unlisted)
+			SELECT b.id FROM bots b JOIN quick_ratings q ON q.bot_id = b.id
+			WHERE b.ladder_id = $1 AND b.kind = 'user' AND b.status <> 'retired' AND q.last_game_at >= $2
+			ORDER BY q.mu DESC, b.id DESC LIMIT $3`, ladder, from, fullRanking)
 		if err != nil {
 			return nil, err
 		}
