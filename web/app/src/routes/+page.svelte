@@ -34,6 +34,8 @@
   );
   const MEDALS = ["gold", "silver", "bronze"];
   const hasHouse = $derived(data.ladders.some(ladder => ladder.leaders?.some(row => row.bot.kind === "house")));
+  const pending = $derived(data.ladders.every(ladder => ladder.leaders?.length === 0));
+  const failed = $derived(data.ladders.every(ladder => !ladder.leaders));
 </script>
 
 <svelte:head>
@@ -58,18 +60,27 @@
 <section class="standings" aria-labelledby="standings-title">
   <div class="wrap">
     <h2 id="standings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 5-2 8-5 8s-5-3-5-8V3Zm0 2H3v3c0 3 2 5 5 5m9-8h4v3c0 3-2 5-5 5m-4 3v4m-5 1h10" /></svg>{text.now.standings}</h2>
+    {#snippet unavailable()}
+      <span role="status">{text.now.failed} <a class="link" href="/" data-sveltekit-reload>{text.now.retry}</a></span>
+    {/snippet}
     <div class="legend">
-      {#if hasHouse}<span>{text.now.house}</span>{/if}
-      <span>{text.now.scale}</span>
+      {#if pending}
+        <span>{text.now.pending}</span>
+      {:else if failed}
+        {@render unavailable()}
+      {:else}
+        {#if hasHouse}<span>{text.now.house}</span>{/if}
+        {#if data.ladders.some(ladder => ladder.leaders?.length)}<span>{text.now.scale}</span>{/if}
+      {/if}
     </div>
     <div class="ladders">
       {#each data.ladders as ladder (ladder.id)}
         <section class="panel" aria-labelledby="ladder-{ladder.id}">
           <h3 id="ladder-{ladder.id}"><a href="/standings/{ladder.id}">{text.now.players(ladder.seats)} <span>{text.now.full}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></a></h3>
           {#if !ladder.leaders}
-            <p class="message" role="status">{text.now.failed} <a class="link" href="/" data-sveltekit-reload>{text.now.retry}</a></p>
+            {#if !failed}<p class="message">{@render unavailable()}</p>{/if}
           {:else if !ladder.leaders.length}
-            <p class="message">{text.now.pending}</p>
+            {#if !pending}<p class="message">{text.now.pending}</p>{/if}
           {:else}
             <ul>
               {#each ladder.leaders as row (row.bot.id)}
