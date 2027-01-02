@@ -27,7 +27,7 @@
 		{
 			title: "Standings", history: "Rating history", officialOnly: "Official ratings only", official: "Official", provisional: "Provisional", house: "House bots",
 			search: "Bot or owner", searchLabel: "Search bots or owners", top: "Top bot per owner", ladder: "Ladder", view: "List",
-			show: (name: string) => `Show the line of ${name}`, remove: (name: string) => `Remove ${name} from the chart`, reset: "Show the top eight",
+			show: (name: string) => `Show the line of ${name}`, remove: (name: string) => `Remove ${name} from the chart`, reset: "Back to top 8",
 			noHistory: "No official estimates in this period yet.", noHistoryWhy: "Official ratings are calculated from games in a rolling window; the chart fills as runs are published.",
 			label: (ladder: string, period: string) => `Official rating history, ${ladder}, ${period}`,
 			asOf: "Official ranking as of", window: "games since", stale: "The latest official calculation is old; the ranking may lag behind recent games.",
@@ -263,6 +263,10 @@
 		.controls { gap: 8px 12px }
 		.controls > :global(.switch) { flex-basis: 100% }
 		.search { flex: 1 1 130px; margin-left: 0 }
-		.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; width: 100% }
+		/* Without ×, which the expanded row also offers, three names fit side by side. */
+		.legend { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); column-gap: 8px; width: 100% }
+		.legend .name { gap: 6px; width: 100%; font-size: 13px }
+		.legend .reset { font-size: 13px }
+		.x { display: none }
 	}
 </style>
