@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { Viewer, ViewerState } from "@facetline/viewer";
 	import { SPEEDS } from "@facetline/viewer";
-	import { page } from "$app/state";
 	import { text, turnOf } from "./words.ts";
 
 	let { viewer, st, dense = false }: { viewer: Viewer; st: ViewerState; dense?: boolean } = $props();
@@ -58,14 +57,14 @@
 
 <style>
 	.transport { display: flex; align-items: center; gap: 6px; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: 6px 8px; min-width: 0 }
-	.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: var(--color-raised); font: var(--font-label); transition: background-color 120ms ease-out }
+	.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; border-radius: var(--radius-md); font: var(--font-label); transition: background-color 120ms ease-out }
 	.btn:hover:not(:disabled) { background: var(--color-hover) }
 	.btn:disabled { opacity: .4; cursor: default }
 	.btn svg { width: 18px; height: 18px; fill: currentColor }
-	.go { background: var(--color-action); border-color: var(--color-action); color: var(--color-on-action) }
+	.go { border-radius: var(--radius-full); background: var(--color-action); color: var(--color-on-action) }
 	.go:hover:not(:disabled) { background: var(--color-action-hover) }
 	.follow { padding: 0 12px }
-	.follow.on { border-color: var(--color-primary) }
+	.follow.on { background: var(--color-selected); color: var(--color-primary) }
 	.scrub { flex: 1; min-width: 60px; height: 44px; appearance: none; background: transparent; cursor: pointer; margin: 0 4px }
 	.scrub::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(90deg, var(--color-primary) var(--p), var(--color-score-fill) var(--p)) }
 	.scrub::-moz-range-track { height: 6px; border-radius: 999px; background: var(--color-score-fill) }
@@ -76,7 +75,7 @@
 	.speed select { min-height: 44px; background: var(--color-raised); border: 1px solid var(--color-divider); border-radius: var(--radius-md); padding: 0 8px }
 	.dense { padding: 4px 6px; gap: 4px }
 	.dense .btn { min-width: 40px; min-height: 40px }
-	@media (max-width: 520px) {
+	@media (max-width: 620px) {
 		.transport { flex-wrap: wrap; gap: 4px; padding: 4px }
 		.speed { order: 1; margin-left: auto }
 		.scrub { order: 2; flex: 1 1 140px }

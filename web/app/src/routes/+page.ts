@@ -6,8 +6,12 @@ import type { PageLoad } from "./$types";
 /** The leaders of every ladder, cut down to what the page prints. One that cannot be read is null and leaves the others standing. */
 export const load: PageLoad = async (event) => {
   const fetch = remembered(event);
-  return { ladders: await Promise.all(LADDERS.map(async ({ id, seats }) => {
-    const standings = await read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder: id }, query: { fill: "house", limit: 5 } }).catch(() => null);
-    return { id, seats, leaders: standings?.rows.map(({ bot, official: { rank, rating, low, high } }) => ({ bot, rank, rating, low, high })) ?? null };
-  })) };
+  const [ladders, recent] = await Promise.all([
+    Promise.all(LADDERS.map(async ({ id, seats }) => {
+      const standings = await read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder: id }, query: { fill: "house", limit: 3 } }).catch(() => null);
+      return { id, seats, leaders: standings?.rows.map(({ bot, official: { rank, rating, low, high } }) => ({ bot, rank, rating, low, high })) ?? null };
+    })),
+    read(fetch, "/v1/arena", { query: { status: "finished", limit: 3 } }).catch(() => null),
+  ]);
+  return { ladders, games: recent?.tiles ?? null };
 };

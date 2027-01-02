@@ -135,7 +135,7 @@
 	.plot { min-width: 0; touch-action: pan-y }
 	svg { display: block; cursor: crosshair; max-width: 100% }
 	.axis { fill: var(--color-muted); font: var(--font-caption) }
-	.flag { fill: #fff; font: 700 12px/1 var(--sans); font-variant-numeric: tabular-nums }
+	.flag { fill: var(--color-on-action); font: 700 12px/1 var(--sans); font-variant-numeric: tabular-nums }
 	.legend { display: flex; flex-wrap: wrap; gap: 6px }
 	.legend li { display: inline-flex; align-items: center; gap: 6px; background: var(--color-raised); border-radius: var(--radius-md); padding: 4px 10px; min-width: 0; max-width: 100% }
 	.tablebox { max-height: 220px }

@@ -64,54 +64,51 @@
 		</div>
 	</dl>
 	<footer class="caption">
+		{#if toMove}<strong class="flag">{text.now.toMove}</strong>{/if}
 		{#if named && info?.placement}
 			<span class="badge" title={text.now.ratingChange}>{text.now.place(info.placement)}{#if info.quick}<span class={info.quick.after >= info.quick.before ? "gain" : "loss"}>{signed(info.quick.after - info.quick.before)}</span>{/if}</span>
 		{/if}
 		<span>{player ? text.now.reserved(player.reserved.length) : text.now.reserved("–")}</span>
 		<span>{player ? text.now.nobles(player.nobles.length) : text.now.nobles("–")}</span>
-		{#if toMove}<strong class="flag">{text.now.toMove}</strong>{/if}
 		{#if standin}<span class="badge">{text.now.standin}</span>{/if}
 		{#if out}<span class="badge loss">{reason ? text.now.eliminated(reason) : text.now.out}</span>{/if}
 	</footer>
 </section>
 
 <style>
-	.seat { container-type: inline-size; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0 }
-	@media (max-width: 767px) { .seat { padding: 8px } }
-	@media (min-width: 1024px) { .seat { padding: 7px 12px; gap: 4px } dl { gap: 3px } }
-	.move { border-color: var(--color-primary); box-shadow: inset 0 0 0 1px var(--color-primary) }
-	.out { opacity: .8 }
-	header { display: flex; align-items: center; gap: 8px; min-width: 0 }
-	.who { display: inline-flex; align-items: center; gap: 8px; font: var(--font-label); min-width: 0 }
-	.move .who { color: var(--color-primary) }
+	.seat { container-type: inline-size; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; min-width: 0 }
+	.move { border-color: var(--color-primary); background: color-mix(in srgb, var(--color-selected) 40%, var(--color-surface)) }
+	header, .who, footer { display: flex; align-items: center; gap: 8px; min-width: 0 }
+	.who { font: var(--font-label) }
 	a.who:hover span { text-decoration: underline }
 	.grow { flex: 1 }
-	.pts { font: var(--font-score); font-size: 18px; white-space: nowrap }
-	.clock { font: var(--font-data); color: var(--color-secondary); background: var(--color-raised); border-radius: var(--radius-sm); padding: 1px 6px; white-space: nowrap }
-	dl { display: grid; gap: 6px }
-	.row { display: grid; grid-template-columns: 72px 1fr; align-items: center; gap: 8px }
+	.pts { font: var(--font-score); font-size: 19px; white-space: nowrap }
+	.clock { font: var(--font-data); color: var(--color-secondary); background: var(--color-background); border-radius: var(--radius-sm); padding: 2px 6px; white-space: nowrap }
+	dl { display: grid; gap: 4px }
+	.row { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 4px }
 	dt { font: var(--font-caption); color: var(--color-muted) }
-	ul { display: flex; gap: 6px; flex-wrap: nowrap }
-	li { display: inline-flex; align-items: center; gap: 3px; min-width: 0 }
-	.n { font: var(--font-data); background: var(--color-raised); border-radius: var(--radius-sm); min-width: 20px; padding: 0 4px; text-align: center }
-	footer { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center }
+	ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) }
+	li { display: inline-flex; align-items: center; gap: 3px }
+	.n { font: var(--font-data) }
+	footer { flex-wrap: wrap; gap: 2px 10px; min-height: 21px }
 	.flag { color: var(--color-primary); font-weight: 700 }
-	@container (max-width: 400px) {
+	.out .who { color: var(--color-muted) }
+	@media (max-width: 767px) { .seat { padding: 8px 6px } }
+	@container (max-width: 350px) {
 		.row { grid-template-columns: minmax(0, 1fr) }
-		.n { min-width: 16px; padding: 0 2px }
 		dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 		.no { display: none }
 	}
-	@container (max-width: 250px) {
-		dt { position: static; width: auto; height: auto; clip-path: none }
-		header { flex-wrap: wrap; row-gap: 2px }
-		.who { flex: 1 1 60% }
+	@container (max-width: 260px) {
+		header { flex-wrap: wrap; gap: 4px 6px; min-height: 50px }
+		.who { flex: 1 1 calc(100% - 22px) }
 		.grow { display: none }
-		.pts { margin-left: auto }
-		.row { gap: 2px }
-		ul { justify-content: space-between; gap: 2px }
-		li { flex-direction: column; gap: 1px }
-		.n { background: none; padding: 0; min-width: 0 }
-		.pts { font-size: 16px }
+		.clock { margin-left: auto; font-size: 13px }
+		.badge.loss { white-space: normal; overflow-wrap: anywhere; color: var(--color-negative) }
+		li { flex-direction: column; gap: 0 }
+		li :global(svg) { width: 18px; height: 18px }
+		.n { font-size: 14px }
+		.pts { font-size: 17px }
+		footer { gap: 2px 6px; font-size: 12px; min-height: 42px; align-content: start }
 	}
 </style>

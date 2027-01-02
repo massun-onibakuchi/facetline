@@ -10,6 +10,7 @@
 	import Explain from "./Explain.svelte";
 	import PlacementStrip from "./PlacementStrip.svelte";
 	import RangeMark from "./RangeMark.svelte";
+	import Rank from "./Rank.svelte";
 	import { vocab } from "./vocab.ts";
 
 	/** The bots of an official ranking, one row each, with the details of a row opening below it. House bots have no rank. */
@@ -61,7 +62,7 @@
 		<tbody>
 			{#each rows as row (row.bot.id)}
 				<tr id="bot-{row.bot.id}" class={["row", open.includes(row.bot.id) && "expanded"]}>
-					<td class="c-rank num">{#if row.official.rank === null}<span class="muted" aria-hidden="true">–</span><span class="sr">{text.now.unranked}</span>{:else}<strong>{row.official.rank}</strong>{/if}</td>
+					<td class="c-rank num">{#if row.official.rank === null}<span class="muted" aria-hidden="true">–</span><span class="sr">{text.now.unranked}</span>{:else}<Rank rank={row.official.rank} />{/if}</td>
 					<td class="c-bot"><BotName bot={row.bot} owner={row.bot.kind !== "house"} /></td>
 					<td class="c-rating num"><strong class="rating">{integer(lang, row.official.rating)}</strong></td>
 					<td class="estimate"><RangeMark rating={row.official.rating} low={row.official.low} high={row.official.high} {domain} /></td>
@@ -115,17 +116,16 @@
 <style>
 	.ranking { container-type: inline-size }
 	td.c-bot { max-width: 0 }
-	th.c-rank, td.c-rank { width: 64px; padding-left: 4px }
-	td.c-rank strong { font-size: 18px }
-	.c-bot :global(.owner) { max-width: 100% }
-	.c-rating { width: 124px }
+	th.c-rank, td.c-rank { width: 64px; text-align: center; padding-inline: 6px }
+	.c-bot :global(.owner) { max-width: 100%; flex-basis: 100% }
+	.c-rating { width: 108px }
 	.rating { font: var(--font-rating); font-size: 22px }
-	th.estimate { width: 276px }
-	th.estimate.num { width: 132px }
-	th.games { width: 96px }
-	th.placement { width: 288px; white-space: normal }
-	th.extra { width: 136px }
-	th.extra.num { width: 96px }
+	th.estimate { width: 265px }
+	th.estimate.num { width: 115px }
+	th.games { width: 80px }
+	th.placement { width: 210px; white-space: normal }
+	th.extra { width: 128px }
+	th.extra.num { width: 80px }
 	th.c-open, td.c-open { width: 48px; text-align: center; padding: 0 }
 	.chevron { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; color: var(--color-secondary); border-radius: var(--radius-md) }
 	.chevron:hover { color: var(--color-text); background: var(--color-raised) }
@@ -135,13 +135,13 @@
 	tr.expanded td { border-bottom-color: transparent }
 	.detail:hover { background: transparent }
 	.detail > td { height: auto; padding: 4px 12px 20px }
-	.panelrow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px 32px; align-items: start; padding: 12px 16px; background: var(--color-surface); border: 1px solid var(--color-divider); border-radius: var(--radius-lg) }
+	.panelrow { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px 32px; align-items: start; padding: 12px 16px; background: var(--color-background); border: 1px solid var(--color-divider); border-radius: var(--radius-lg) }
 	.facts { display: none }
 	.split h3 { margin-bottom: 4px }
 	.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; grid-column: 1 / -1 }
 
 	/* Move secondary columns into the expanded row as the table gets narrower. */
-	@container (width < 1440px) {
+	@container (width < 1320px) {
 		tr > .extra, .facts > div { display: none }
 		.facts { display: grid; gap: 10px }
 		.facts > div { grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 8px; align-items: center }

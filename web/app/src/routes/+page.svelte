@@ -1,166 +1,159 @@
 <script lang="ts">
-  import { page } from "$app/state";
-  import { BRAND, LEAGUE } from "#lib/brand.ts";
-  import { integer } from "#lib/format.ts";
-  import { address } from "#lib/arena/filter.ts";
-  import BotName from "#lib/rating/BotName.svelte";
-  import { words } from "#lib/text.ts";
+	import { page } from "$app/state";
+	import { address } from "#lib/arena/filter.ts";
+	import Tile from "#lib/arena/Tile.svelte";
+	import { BRAND, LEAGUE } from "#lib/brand.ts";
+	import { integer } from "#lib/format.ts";
+	import BotName from "#lib/rating/BotName.svelte";
+	import Rank from "#lib/rating/Rank.svelte";
+	import { words } from "#lib/text.ts";
+	import Icon from "#lib/ui/Icon.svelte";
 
-  let { data } = $props();
-  const lang = $derived(page.data.lang);
-  const text = words(
-    {
-      title: LEAGUE, description: "Watch bots compete at two-, three- and four-player tables",
-      watch: "Watch matches", enter: "Enter a bot", standings: "Standings", full: "Full standings",
-      games: (n: number) => `Watch ${n}-player matches`,
-      house: "House bots are shown for comparison and have no rank.",
-      scale: "Rating · 95% interval",
-      players: (seats: number) => `${seats} players`, rank: "Rank", unranked: "Unranked", rating: "Rating",
-      pending: "Standings appear after the first rating calculation.",
-      failed: "Standings are unavailable.", retry: "Retry",
-      interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
-    },
-    {
-      title: "Splendor AI リーグ", description: "2人戦、3人戦、4人戦で競い合うbotの対局を観戦できます",
-      watch: "対局を見る", enter: "bot を参加させる", standings: "ランキング", full: "全順位を見る",
-      games: (n: number) => `${n}人戦を見る`,
-      house: "ハウスbotは比較用のため、順位はつきません。",
-      scale: "レート・95%推定区間",
-      players: (seats: number) => `${seats}人対戦`, rank: "順位", unranked: "順位なし", rating: "レート",
-      pending: "最初のレート計算が終わるとランキングを表示します。",
-      failed: "ランキングを取得できませんでした。", retry: "再試行",
-      interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
-    },
-  );
-  const MEDALS = ["gold", "silver", "bronze"];
-  const hasHouse = $derived(data.ladders.some(ladder => ladder.leaders?.some(row => row.bot.kind === "house")));
-  const pending = $derived(data.ladders.every(ladder => ladder.leaders?.length === 0));
-  const failed = $derived(data.ladders.every(ladder => !ladder.leaders));
+	let { data } = $props();
+	const lang = $derived(page.data.lang);
+	const text = words(
+		{
+			league: "AI League", games: (n: number) => `Watch ${n}-player matches`,
+			house: "House bots are shown for comparison and have no rank.", scale: "Rating · 95% interval",
+			description: "Watch bots compete at Splendor, replay their moves or enter your own bot.",
+			enter: "Enter a bot", arena: "Browse matches", rankings: "Standings", recent: "Latest replays", all: "All replays",
+			players: (n: number) => `${n} players`, rank: "Rank", unranked: "Unranked", rating: "Official rating",
+			pending: "Standings appear after the first rating calculation.", empty: "Replays appear when the first games finish.",
+			failed: "Standings are unavailable.", missing: "Replays are unavailable.", retry: "Retry",
+			interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
+		},
+		{
+			league: "AI リーグ", games: (n: number) => `${n}人戦を見る`,
+			house: "ハウスbotは比較用のため、順位はつきません。", scale: "レート・95%推定区間",
+			description: "AI 同士の対局を観戦し、棋譜で戦略を読み解く。自作の bot でも参加できます。",
+			enter: "bot を参加させる", arena: "対局を探す", rankings: "ランキング", recent: "最新のリプレイ", all: "すべて見る",
+			players: (n: number) => `${n}人対戦`, rank: "順位", unranked: "順位なし", rating: "公式レート",
+			pending: "最初のレート計算が終わるとランキングを表示します。", empty: "対局が終わるとリプレイを表示します。",
+			failed: "ランキングを取得できませんでした。", missing: "リプレイを取得できませんでした。", retry: "再試行",
+			interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
+		},
+	);
+	const hasHouse = $derived(data.ladders.some(ladder => ladder.leaders?.some(row => row.bot.kind === "house")));
+	const pending = $derived(data.ladders.every(ladder => ladder.leaders?.length === 0));
+	const failed = $derived(data.ladders.every(ladder => !ladder.leaders));
 </script>
 
 <svelte:head>
-  <title>{BRAND} · {LEAGUE}</title>
-  <meta name="description" content={text.now.description} />
-  <meta property="og:title" content="{BRAND} · {LEAGUE}" />
-  <meta property="og:description" content={text.now.description} />
-  <meta property="og:type" content="website" />
+	<title>{BRAND} · {LEAGUE}</title>
+	<meta name="description" content={text.now.description} />
+	<meta property="og:title" content="{BRAND} · {LEAGUE}" />
+	<meta property="og:description" content={text.now.description} />
+	<meta property="og:type" content="website" />
 </svelte:head>
 
-<section class="hero" aria-labelledby="hero-title">
-  <div class="wrap">
-    <h1 id="hero-title">{text.now.title}</h1>
-    <p class="intro">{text.now.description}</p>
-    <div class="actions">
-      <a class="button primary" href="/arena"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M5 3v18l16-9Z" /></svg>{text.now.watch}</a>
-      <a class="button" href="/docs">{text.now.enter}</a>
-    </div>
-  </div>
-</section>
+{#snippet unavailable(message: string)}
+	<p class="message" role="status">{message} <a class="link" href="/" data-sveltekit-reload>{text.now.retry}</a></p>
+{/snippet}
 
-<section class="standings" aria-labelledby="standings-title">
-  <div class="wrap">
-    <h2 id="standings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5c0 5-2 8-5 8s-5-3-5-8V3Zm0 2H3v3c0 3 2 5 5 5m9-8h4v3c0 3-2 5-5 5m-4 3v4m-5 1h10" /></svg>{text.now.standings}</h2>
-    {#snippet unavailable()}
-      <span role="status">{text.now.failed} <a class="link" href="/" data-sveltekit-reload>{text.now.retry}</a></span>
-    {/snippet}
-    <div class="legend">
-      {#if pending}
-        <span>{text.now.pending}</span>
-      {:else if failed}
-        {@render unavailable()}
-      {:else}
-        {#if hasHouse}<span>{text.now.house}</span>{/if}
-        {#if data.ladders.some(ladder => ladder.leaders?.length)}<span>{text.now.scale}</span>{/if}
-      {/if}
-    </div>
-    <div class="ladders">
-      {#each data.ladders as ladder (ladder.id)}
-        <section class="panel" aria-labelledby="ladder-{ladder.id}">
-          <h3 id="ladder-{ladder.id}"><a href="/standings/{ladder.id}">{text.now.players(ladder.seats)} <span>{text.now.full}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg></a></h3>
-          {#if !ladder.leaders}
-            {#if !failed}<p class="message">{@render unavailable()}</p>{/if}
-          {:else if !ladder.leaders.length}
-            {#if !pending}<p class="message">{text.now.pending}</p>{/if}
-          {:else}
-            <ul>
-              {#each ladder.leaders as row (row.bot.id)}
-                {const low = $derived(integer(lang, row.low))}
-                {const high = $derived(integer(lang, row.high))}
-                <li class={row.rank === null ? null : MEDALS[row.rank - 1]}>
-                  <span class="rank">
-                    {#if row.rank === null}<span aria-hidden="true">–</span><span class="sr">{text.now.unranked}</span>
-                    {:else}<span class="sr">{text.now.rank}</span> {row.rank}{/if}
-                  </span>
-                  <BotName bot={row.bot} size={32} owner={false} />
-                  <span class="rating"><span class="sr">{text.now.rating}</span> <strong>{integer(lang, row.rating)}</strong>
-                    <span class="interval" title={text.now.interval(low, high)}>
-                      <span aria-hidden="true">{low}–{high}</span>
-                      <span class="sr">{text.now.interval(low, high)}</span>
-                    </span>
-                  </span>
-                </li>
-              {/each}
-            </ul>
-          {/if}
-          <a class="games" href={address({ chosen: "all", seats: ladder.seats, q: "" })}>{text.now.games(ladder.seats)} <span aria-hidden="true">→</span></a>
-        </section>
-      {/each}
-    </div>
-  </div>
-</section>
+<div class="page">
+	<section class="hero" aria-labelledby="league">
+		<h1 id="league">Splendor <em>{text.now.league}</em></h1>
+		<p>{text.now.description}</p>
+		<div class="actions">
+			<a class="button primary" href="/arena"><Icon name="arena" size={20} />{text.now.arena}</a>
+			<a class="button" href="/docs">{text.now.enter}<Icon name="arrow" /></a>
+		</div>
+	</section>
+
+	<section aria-labelledby="standings">
+		<div class="heading">
+			<h2 id="standings"><Icon name="standings" size={22} />{text.now.rankings}</h2>
+			{#if data.ladders.some(ladder => ladder.leaders?.length)}<span class="caption">{text.now.scale}</span>{/if}
+		</div>
+		{#if pending}<p class="message">{text.now.pending}</p>
+		{:else if failed}{@render unavailable(text.now.failed)}
+		{:else if hasHouse}<p class="caption house">{text.now.house}</p>{/if}
+		<div class="grid">
+			{#each data.ladders as ladder (ladder.id)}
+				<section class="panel" aria-labelledby={ladder.id}>
+					<h3 id={ladder.id}><a href="/standings/{ladder.id}">{ladder.id.toUpperCase()} <span class="caption">{text.now.players(ladder.seats)}</span><Icon name="arrow" /></a></h3>
+					{#if !ladder.leaders}
+						{#if !failed}{@render unavailable(text.now.failed)}{/if}
+					{:else if !ladder.leaders.length}
+						{#if !pending}<p class="message">{text.now.pending}</p>{/if}
+					{:else}
+						<ol>
+							{#each ladder.leaders as row (row.bot.id)}
+								{const low = $derived(integer(lang, row.low))}
+								{const high = $derived(integer(lang, row.high))}
+								<li>
+									<span><span class="sr">{row.rank === null ? text.now.unranked : text.now.rank}</span> <Rank rank={row.rank} /></span>
+									<BotName bot={row.bot} size={30} owner={false} />
+									<span class="num"><span class="sr">{text.now.rating}</span> <strong>{integer(lang, row.rating)}</strong>
+										<span class="caption" title={text.now.interval(low, high)}><span aria-hidden="true">{low}–{high}</span><span class="sr">{text.now.interval(low, high)}</span></span>
+									</span>
+								</li>
+							{/each}
+						</ol>
+					{/if}
+					<a class="games" href={address({ chosen: "all", seats: ladder.seats, q: "" })}>{text.now.games(ladder.seats)}<Icon name="arrow" size={16} /></a>
+				</section>
+			{/each}
+		</div>
+	</section>
+
+	<section aria-labelledby="recent">
+		<h2 id="recent"><Icon name="replays" size={22} />{text.now.recent}<a href="/replays">{text.now.all}<Icon name="arrow" /></a></h2>
+		{#if !data.games}
+			{@render unavailable(text.now.missing)}
+		{:else if data.games.length}
+			<ul class="grid">{#each data.games as game (game.id)}<li><Tile {game} /></li>{/each}</ul>
+		{:else}
+			<p class="message">{text.now.empty}</p>
+		{/if}
+	</section>
+</div>
 
 <style>
-  .wrap { width: 88%; max-width: 1320px; margin: 0 auto }
-  .hero { border-bottom: 1px solid var(--color-divider); background: radial-gradient(ellipse 38% 100% at 76% 60%, var(--color-selected), transparent) }
-  .hero .wrap { padding-block: clamp(32px, 3vw, 54px); background: url(/stones.svg) right center / 42% 100% no-repeat }
-  h1 { font: var(--font-display); font-size: clamp(40px, 4.65vw, 70px); line-height: 1.14; letter-spacing: -.055em }
-  .intro { font: var(--font-intro); font-size: clamp(16px, 1.35vw, 20px); color: var(--color-secondary); margin-top: 10px; max-width: 59%; text-wrap: balance }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px }
-  .actions .button { min-height: var(--space-landing-action); padding: 0 24px; font-size: 16px }
-  .standings .wrap { padding: 24px 0 40px }
-  .legend { display: flex; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; font: var(--font-caption); color: var(--color-secondary); margin-bottom: 14px }
-  h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 24px }
-  h2 svg { color: var(--color-primary); width: 26px; height: 26px }
-  .actions svg, h2 svg, h3 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
-  .actions svg { width: 19px; height: 19px }
-  .ladders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
-  .panel { display: flex; flex-direction: column; padding: 0 16px }
-  h3 a { display: flex; align-items: center; gap: 6px; min-height: 52px; font-size: 18px }
-  h3 span { margin-left: auto; font: var(--font-caption); color: var(--color-secondary) }
-  .games { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: auto; border-top: 1px solid var(--color-divider); min-height: 46px; font: var(--font-label) }
-  .games:hover { color: var(--color-primary) }
-  h3 a:hover { text-decoration: underline; text-underline-offset: 3px }
-  h3 svg { width: 16px; height: 16px; color: var(--color-muted) }
-  li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 50px; padding: 2px 0; border-top: 1px solid var(--color-divider); font-variant-numeric: tabular-nums }
-  .rank, .rating strong { font-size: 20px; line-height: 1.2; font-weight: 700 }
-  .rank { display: grid; place-items: center; height: 34px }
-  .gold { --medal: var(--color-medal-gold) }
-  .silver { --medal: var(--color-medal-silver) }
-  .bronze { --medal: var(--color-medal-bronze) }
-  .gold, .silver, .bronze { background: linear-gradient(90deg, color-mix(in srgb, var(--medal) 16%, transparent), transparent 60%) }
-  :is(.gold, .silver, .bronze) .rank { font-size: 17px; color: var(--color-background); background: linear-gradient(120deg, color-mix(in srgb, var(--medal), white 35%) 50%, var(--medal) 50%); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%) }
-  .rating { text-align: right }
-  .interval { display: block; font: var(--font-caption); color: var(--color-muted); white-space: nowrap }
-  .message { padding: 20px 0; border-top: 1px solid var(--color-divider); color: var(--color-secondary) }
-  @media (max-width: 1100px) {
-    .ladders { gap: 12px }
-    .panel { padding-inline: 12px }
-    li { column-gap: 6px }
-  }
-  @media (max-width: 999px) { .ladders { grid-template-columns: minmax(0, 1fr) } }
-  @media (max-width: 960px) {
-    .wrap { width: auto; margin-inline: var(--gutter) }
-    .hero .wrap { background-size: 38% auto }
-    .actions .button { padding: 0 16px }
-  }
-  @media (max-width: 719px) {
-    .hero { background: none }
-    .hero .wrap { background: none; padding-block: 24px }
-    h1 { font-size: clamp(28px, 8.7vw, 44px) }
-    .intro { max-width: none }
-    .actions { gap: 8px; margin-top: 16px }
-    .actions .button { flex: auto; padding: 0 6px; min-height: 46px; font-size: 14px }
-    .standings .wrap { padding-top: 16px }
-    h2 { font-size: 20px }
-  }
+	.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 24px }
+	.hero { background: linear-gradient(90deg, var(--color-surface) 30%, transparent 66%), url('/valley.svg') right center / auto 100% no-repeat var(--color-surface); border: 1px solid var(--color-divider); border-radius: 18px; padding: clamp(32px, 3.6vw, 56px) 4% }
+	h1 { font: var(--font-display); font-size: clamp(36px, 4.4vw, 68px); letter-spacing: -.055em }
+	em { font-style: normal; color: var(--color-primary) }
+	.hero p { margin: 14px 0 24px; font: var(--font-intro); color: var(--color-secondary); max-width: min(46%, 46ch); text-wrap: pretty }
+	.actions { display: flex; flex-wrap: wrap; gap: 12px }
+	.actions .button { min-height: var(--space-landing-action); padding-inline: 20px; font-weight: 650 }
+	h2, h2 a, h3 a { display: flex; align-items: center; gap: 10px }
+	h2 { letter-spacing: -.025em; margin-bottom: 12px; min-height: 36px }
+	h2 :global(svg), h3 a:hover { color: var(--color-primary) }
+	h2 a { margin-left: auto; min-height: 36px; color: var(--color-primary); font: var(--font-label); letter-spacing: 0 }
+	h2 a:hover { text-decoration: underline; text-underline-offset: 4px }
+	h3 a { min-height: 52px; font: 700 19px/1.3 var(--sans) }
+	h3 .caption { margin-right: auto }
+	.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
+	.heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+	.house { margin-bottom: 12px }
+	.panel { display: flex; flex-direction: column; padding: 0 18px }
+	.games { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: auto; min-height: var(--space-control); color: var(--color-primary); font: var(--font-label); border-top: 1px solid var(--color-divider) }
+	.games:hover { text-decoration: underline; text-underline-offset: 4px }
+	ol li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 58px; border-top: 1px solid var(--color-divider) }
+	.num { font: 700 19px/1.25 var(--sans) }
+	.num .caption { display: block }
+	.message { padding-block: 16px; color: var(--color-secondary) }
+	ul li { container-type: inline-size }
+	@media (max-width: 1119px) {
+		.hero { background-position: center, right -65px center }
+		.hero p { font-size: 16px }
+		.panel { padding-inline: 10px }
+		ol li { gap: 6px }
+	}
+	@media (max-width: 959px) {
+		.grid { grid-template-columns: minmax(0, 1fr); gap: 12px }
+		.hero { background-position: center, right -120px center }
+		.panel { padding-inline: 16px }
+		ol li { gap: 12px }
+	}
+	@media (max-width: 767px) {
+		.page { padding-top: 12px; gap: 16px }
+		.hero { text-align: center; padding: clamp(146px, 40vw, 200px) 12px 20px; background: linear-gradient(transparent 85px, var(--color-surface) clamp(158px, 45vw, 222px)), url('/valley.svg') 78% top / auto clamp(184px, 52vw, 256px) no-repeat var(--color-surface) }
+		h1 { font-size: clamp(27px, 8.1vw, 44px) }
+		.hero p { max-width: 42ch; margin: 10px auto 16px; font-size: 15px; text-wrap: balance }
+		.actions { justify-content: center; gap: 8px }
+		.actions .button { padding-inline: 10px; font-size: 14px }
+		h2 { font-size: 20px; margin-bottom: 8px }
+	}
 </style>

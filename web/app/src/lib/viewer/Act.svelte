@@ -72,6 +72,6 @@
 	.back { background: var(--color-raised); color: var(--color-secondary); border: 1px dashed var(--color-secondary) }
 	.noble { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 6px; border-radius: 4px; background: var(--color-gem-gold); color: var(--color-table-ink) }
 	.noble svg { fill: currentColor }
-	.out { color: var(--color-primary) }
+	.out { color: var(--color-negative) }
 	.out svg { fill: currentColor }
 </style>

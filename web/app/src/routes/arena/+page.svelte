@@ -15,7 +15,7 @@
 
 	const text = words(
 		{
-			title: `Arena · ${BRAND}`, about: "Splendor AI matches as they are played, and the games that just ended.",
+			heading: "Arena", title: `Arena · ${BRAND}`, about: "Splendor AI matches as they are played, and the games that just ended.",
 			now: "Updating live", polling: "Refreshing every few seconds", reconnecting: "Reconnecting. What you see may be out of date.",
 			waiting: (n: number) => (n === 1 ? "1 new table" : `${n} new tables`), more: "Load more", again: "Try again", failed: "The next tables could not be loaded.",
 			loaded: (n: number) => `${n} more tables loaded`, reset: "Reset filters", grid: "Tables",
@@ -25,7 +25,7 @@
 			nameOnly: "Names are searched in finished games only, never in live ones.", otherFilter: "Nothing matches this combination. Reset the filters to see every table.",
 		},
 		{
-			title: `対局一覧 · ${BRAND}`, about: "進行中の Splendor AI の対局と、終了したばかりの対局",
+			heading: "対局一覧", title: `対局一覧 · ${BRAND}`, about: "進行中の Splendor AI の対局と、終了したばかりの対局",
 			now: "リアルタイムで更新中", polling: "数秒ごとに更新中", reconnecting: "再接続しています。表示が古い可能性があります。",
 			waiting: (n: number) => `新しい対局 ${n} 件`, more: "さらに読み込む", again: "もう一度試す", failed: "続きの対局を読み込めませんでした。",
 			loaded: (n: number) => `${n} 件の対局を追加しました`, reset: "絞り込みをリセット", grid: "対局一覧",
@@ -112,16 +112,17 @@
 </svelte:head>
 <svelte:window onscroll={settle} />
 
-<Activity ladders={feed.activity} />
-<div class="toolbar"><Toolbar filter={data.filter} /></div>
-
 <div class="page">
-	<div class="stream caption">
+	<header class="stream caption">
+		<h1>{text.now.heading}</h1>
 		<span>{#if feed.waiting.length}<button class="button primary" type="button" onclick={show}>{text.now.waiting(feed.waiting.length)}</button>{/if}</span>
 		<span role="status">
 			{#if feed.link === "live"}{text.now.now}{:else if feed.link === "polling"}{text.now.polling}{:else if feed.link === "reconnecting"}<b>{text.now.reconnecting}</b>{/if}
 		</span>
-	</div>
+	</header>
+
+	<Activity ladders={feed.activity} />
+	<Toolbar filter={data.filter} />
 
 	{#if feed.tiles.length}
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -159,15 +160,13 @@
 </div>
 
 <style>
-	.toolbar { border-bottom: 1px solid var(--color-divider) }
-	.page { padding-top: 0 }
-	.stream { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px }
+	.stream { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px }
+	h1 { color: var(--color-text); margin-right: auto }
 	.stream b { color: var(--color-text); font-weight: 600 }
 	.stream .button { min-height: 36px }
-	.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px }
+	.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 335px), 1fr)); gap: 16px }
 	.grid > li { min-width: 0; container-type: inline-size }
 	.more { display: grid; justify-items: center; gap: 8px; margin-top: 24px }
-	@media (max-width: 1199px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
-	@media (max-width: 767px) { .grid { gap: 8px } .stream { min-height: 40px } }
-	@media (max-width: 339px) { .grid { grid-template-columns: minmax(0, 1fr) } }
+	@media (min-width: 1120px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+	@media (max-width: 767px) { .grid { gap: 12px } .stream { margin-bottom: 12px } }
 </style>

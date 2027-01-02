@@ -17,6 +17,7 @@
 	import { vocab } from "#lib/rating/vocab.ts";
 	import { words } from "#lib/text.ts";
 	import Notice from "#lib/ui/Notice.svelte";
+	import Icon from "#lib/ui/Icon.svelte";
 	import Search from "#lib/ui/Search.svelte";
 	import Switch from "#lib/ui/Switch.svelte";
 	import When from "#lib/ui/When.svelte";
@@ -26,14 +27,14 @@
 
 	const text = words(
 		{
-			title: "Standings", history: "Rating history", officialOnly: "Official ratings only", quickOnly: "Quick ratings", official: "Official", quick: "Quick", house: "House bots",
+			title: "Standings", close: "Hide history", history: "Rating history", officialOnly: "Official ratings only", quickOnly: "Quick ratings", official: "Official", quick: "Quick", house: "House bots",
 			search: "Bot or owner", searchLabel: "Search bots or owners", top: "Top bot per owner", ladder: "Ladder", view: "List",
 			show: (name: string) => `Show the line of ${name}`, remove: (name: string) => `Remove ${name} from the chart`, reset: "Back to top 8",
 			noHistory: "No official estimates in this period yet.", noHistoryWhy: "Official ratings are calculated from games in a rolling window; the chart fills as runs are published.",
 			noQuick: "No bot on this list has played in this period", noQuickWhy: "The chart shows quick ratings from a bot's first ranked game on.",
 			quickLabel: (ladder: string, period: string) => `Quick rating history, ${ladder}, ${period}`,
 			label: (ladder: string, period: string) => `Official rating history, ${ladder}, ${period}`,
-			asOf: "Official ranking as of", window: "games since", stale: "The latest official calculation is old; the ranking may lag behind recent games.",
+			asOf: "Updated", window: "Games since", stale: "The latest official calculation is old; the ranking may lag behind recent games.",
 			emptyTitle: "Nobody is ranked on this ladder yet", emptyWhy: "A bot is listed once it has enough games, including some against house and general bots. Every bot that has played is under Quick.",
 			seeQuick: "See quick ratings", noMatch: "No bots match", noMatchWhy: "Nothing on this list fits the search.", clear: "Clear the search",
 			noRun: "There is no official calculation on this ladder yet", noRunWhy: "The first one runs after the ladder has played its first games.",
@@ -43,14 +44,14 @@
 			
 		},
 		{
-			title: "ランキング", history: "レートの推移", officialOnly: "公式レートのみ", quickOnly: "速報レート", official: "公式", quick: "速報", house: "ハウスbot",
+			title: "ランキング", close: "推移を閉じる", history: "レートの推移", officialOnly: "公式レートのみ", quickOnly: "速報レート", official: "公式", quick: "速報", house: "ハウスbot",
 			search: "bot・オーナー", searchLabel: "botやオーナーを検索", top: "オーナー別の最上位", ladder: "対戦人数", view: "一覧",
 			show: (name: string) => `${name}の線を表示`, remove: (name: string) => `${name}をグラフから外す`, reset: "上位8つに戻す",
 			noHistory: "この期間の公式推定値はまだありません。", noHistoryWhy: "公式レートは直近の対局から計算されます。計算が公開されるとグラフが埋まります。",
 			noQuick: "この一覧に、この期間に対局したbotはいません", noQuickWhy: "botがランク戦を終えると、最初の対局から速報レートの推移を表示します。",
 			quickLabel: (ladder: string, period: string) => `速報レートの推移（${ladder}、${period}）`,
 			label: (ladder: string, period: string) => `公式レートの推移（${ladder}、${period}）`,
-			asOf: "公式順位の算出時刻", window: "以降の対局", stale: "公式レートの最新の計算が古くなっています。最近の対局が反映されていない可能性があります。",
+			asOf: "公式順位の算出時刻", window: "集計開始日", stale: "公式レートの最新の計算が古くなっています。最近の対局が反映されていない可能性があります。",
 			emptyTitle: "この部門にはまだ順位のあるbotがいません", emptyWhy: "対局数が十分で、ハウスbotと一般のbotの両方と対局したbotが掲載されます。対局したbotはすべて「速報」で確認できます。",
 			seeQuick: "速報レートを見る", noMatch: "該当するbotがありません", noMatchWhy: "検索条件に合うbotはこの一覧にいません。", clear: "検索を解除",
 			noRun: "この部門にはまだ公式レートの計算がありません", noRunWhy: "最初の対局が終わると、最初の計算が行われます。",
@@ -103,11 +104,11 @@
 	const drawn = $derived(lines.some((l) => l.points.length));
 	// A history shorter than the period fills the chart instead of its last few pixels.
 	const since = $derived(Math.max(data.window.from, Math.min(data.window.to - DAY, ...lines.flatMap((l) => l.points[0]?.t ?? []))));
-	const chosen = $derived(data.bots.length ? data.bots : series.map((s) => s.bot.id));
+	const chosen = $derived(!data.showHistory ? [] : data.bots.length ? data.bots : series.map((s) => s.bot.id));
 	const compare = (id: number) => {
 		const on = chosen.includes(id);
 		const next = on ? chosen.filter((b) => b !== id) : [...chosen, id];
-		return { href: here({ bot: next.map(String) }), on, blocked: on ? chosen.length <= 1 : chosen.length >= SERIES.length };
+		return { href: here({ history: "1", bot: next.map(String) }) + "#history", on, blocked: on ? chosen.length <= 1 : chosen.length >= SERIES.length };
 	};
 
 	let open = $state<number[]>([]);
@@ -137,8 +138,7 @@
 	const periodName = $derived(vocab.now.periodName[data.period]);
 	/** The run the table shows, which a later page keeps to although there is a newer one. */
 	const run = $derived(data.official?.run ?? null);
-	/** House bots, which the API puts after the ranked ones, take their place by rating. */
-	const listed = $derived([...(data.official?.rows ?? [])].sort((a, b) => b.official.rating - a.official.rating));
+	const listed = $derived(data.official?.rows ?? []);
 	const stale = $derived(run !== null && data.window.to - Date.parse(run.as_of) > 26 * HOUR);
 	const best = $derived(data.official?.rows.find((r) => r.official.rank === 1));
 	const description = $derived(text.now.description(ladder, best ? ` — ${best.bot.name} leads at ${integer(lang, best.official.rating)}` : ""));
@@ -156,26 +156,30 @@
 <div class="page" aria-busy={busy}>
 	<header class="top dense">
 		<div class="heading">
-			<h1>{text.now.title}</h1>
+			<h1><Icon name="standings" size={26} />{text.now.title}</h1>
 			<Switch label={text.now.ladder} options={data.ladders.map((l) => ({ value: l.id, label: vocab.now.ladder(l.seats) }))} value={data.current.id} href={ladderHref} />
 		</div>
-		<PeriodSwitch value={data.period} href={(p) => here({ period: p })} />
+		<a class="button history-toggle" aria-expanded={data.showHistory} href={here({ history: data.showHistory ? "0" : "1" })} data-sveltekit-preload-data="tap">
+			<Icon name="chart" />{data.showHistory ? text.now.close : text.now.history}
+		</a>
 	</header>
 
-	<section class="history" aria-labelledby="history">
-		<div class="legendrow dense">
+	{#if data.showHistory}
+	<section class="history panel dense" aria-labelledby="history">
+		<div class="legendrow">
 			<h2 id="history">{text.now.history}</h2>
 			<span class="badge">{data.quickHistory ? text.now.quickOnly : text.now.officialOnly}</span>
+			<PeriodSwitch value={data.period} href={(p) => here({ period: p, history: "1" })} />
 			<ul class="legend" data-sveltekit-reset="false">
 				{#each lines as line (line.id)}
 					<li class={[line.hidden && "off"]}>
 						<button type="button" class="name" aria-pressed={!line.hidden} aria-label={text.now.show(line.name)} title={line.name} onclick={() => flip(Number(line.id))}>
 							<Marker shape={line.shape} color={line.color} /><span class="clip">{line.name}</span>
 						</button>
-						{#if lines.length > 1}<a class="x" href={here({ bot: chosen.filter((b) => b !== line.id).map(String) })} aria-label={text.now.remove(line.name)}>×</a>{/if}
+						{#if lines.length > 1}<a class="x" href={here({ history: "1", bot: chosen.filter((b) => b !== line.id).map(String) })} aria-label={text.now.remove(line.name)}>×</a>{/if}
 					</li>
 				{/each}
-				{#if data.bots.length}<li><a class="link clip reset" href={here({ bot: null })}>{text.now.reset}</a></li>{/if}
+				{#if data.bots.length}<li><a class="link clip reset" href={here({ history: "1", bot: null })}>{text.now.reset}</a></li>{/if}
 			</ul>
 		</div>
 		{#if drawn}
@@ -184,8 +188,9 @@
 			<div class="blank"><Notice title={data.quickHistory ? text.now.noQuick : text.now.noHistory}>{data.quickHistory ? text.now.noQuickWhy : text.now.noHistoryWhy}</Notice></div>
 		{/if}
 	</section>
+	{/if}
 
-	<section class="list" aria-label={text.now.view}>
+	<section class="list panel" aria-label={text.now.view}>
 		<div class="controls dense">
 			<Switch label={text.now.view} look="line" options={[...tabs]} value={data.tab} href={(t) => here({ tab: t, after: null })} />
 			{#if data.tab !== "house"}
@@ -203,13 +208,13 @@
 			{/if}
 		</div>
 
-		<div class="body" data-sveltekit-reset="false">
+		<div class="body" data-sveltekit-preload-data="tap" data-sveltekit-reset="false">
 			{#if data.tab === "official"}
 				{#if !run}
 					<Notice title={text.now.noRun}>{text.now.noRunWhy}</Notice>
 				{:else}
 					<p class="caption asof">
-						{text.now.asOf} <When at={run.as_of} /> · <When at={run.window_start} as="date" /> {text.now.window}
+						{text.now.asOf} <When at={run.as_of} /> · {text.now.window} <When at={run.window_start} as="date" />
 					</p>
 					{#if stale}<p class="stale" role="status">{text.now.stale}</p>{/if}
 					{#if data.official?.domain}
@@ -257,10 +262,14 @@
 <style>
 	.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding-top: 16px }
 	.page[aria-busy="true"] .body { opacity: .6; transition: opacity 120ms ease-out }
-	.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-bottom: 8px; border-bottom: 1px solid var(--color-divider) }
+	.top, .legendrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
+	h1 { display: flex; align-items: center; gap: 10px }
+	h1 :global(svg), .history-toggle :global(svg) { color: var(--color-primary) }
+	.history-toggle { margin-left: auto }
 	.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px }
-	.legendrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; margin-bottom: 8px }
-	.legend { display: flex; flex-wrap: wrap; gap: 0 16px }
+	.legendrow { margin-bottom: 8px }
+	.legendrow :global(.switch) { margin-left: auto }
+	.legend { display: flex; width: 100%; flex-wrap: wrap; gap: 0 16px }
 	.legend li { display: flex; align-items: center; min-width: 0 }
 	.legend .name { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--control); font: var(--font-label); font-weight: 500 }
 	.legend .name :global(svg) { flex: none }
@@ -270,22 +279,28 @@
 	.x { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: var(--control); color: var(--color-muted); font-size: 18px }
 	.x:hover { color: var(--color-text) }
 	.reset { font: var(--font-label); font-weight: 500; line-height: var(--control) }
-	.history { border-bottom: 1px solid var(--color-divider); padding-bottom: 16px }
-	/* As high as the chart with its table closed, so that the tabs below stay in place. */
-	.blank { min-height: calc(308px + var(--space-control)); display: grid; align-items: center }
-	.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px }
+	.blank { display: grid; align-items: center }
+	.list { min-width: 0; padding: 0 }
+	.list :global(th) { background: var(--color-raised) }
+	.controls { display: flex; flex-wrap: wrap; align-items: center; padding: 16px 16px 0; gap: 8px 16px }
 	.search { margin-left: auto; flex: 0 1 280px; min-width: 130px }
 	.body { margin-top: 8px }
-	.asof { padding: 4px 0 8px }
+	.asof { padding: 4px 16px 12px }
 	.stale { padding: 10px 12px; margin-bottom: 8px; background: var(--color-raised); border-left: 3px solid var(--color-primary); border-radius: var(--radius-sm); font: var(--font-caption); color: var(--color-text) }
 	@media (max-width: 767px) {
-		.controls { gap: 8px 12px }
+		.top { gap: 10px }
+		.heading { display: contents }
+		.heading :global(.switch) { order: 1; margin-left: auto }
+		.history-toggle { order: 2; margin-left: 0; flex: 1 0 100% }
+		.legendrow :global(.switch) { margin: 0 }
+		.controls { padding: 10px 10px 0; gap: 8px 12px }
+		.asof { padding-inline: 10px }
+		.controls :global(.switch a) { padding-inline: 8px }
 		.controls > :global(.switch) { flex-basis: 100% }
-		.search { flex: 1 1 130px; margin-left: 0 }
-		/* Without ×, which the expanded row also offers, three names fit side by side. */
-		.legend { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); column-gap: 8px; width: 100% }
-		.legend .name { gap: 6px; width: 100%; font-size: 13px }
+		.search { flex: 1 1 200px; margin-left: 0 }
+		.legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px }
+		.legend .name { gap: 6px; flex: 1; font-size: 13px }
 		.legend .reset { font-size: 13px }
-		.x { display: none }
+		.x { width: 30px }
 	}
 </style>
