@@ -244,15 +244,15 @@ Keep rows flat, with one hairline between records. The sort control and the acti
 
 ### Landing page
 
-Lead with the league name, a localized explanation, and direct paths to the Arena and the bot guide. A static illustration of suspended jewels over a mountain range frames the title; keep the text legible without it. No rendering loop or match resources on this page.
+Lead with the localized league name, a short explanation, and direct paths to the Arena and the bot guide. A static illustration of suspended jewels over a mountain range frames the title; keep the text legible without it. No rendering loop or 3D table on this page.
 
-Show official standings for 2P, 3P and 4P side by side, stacking on narrow screens. Each links to its ladder. Show three bots, including rating intervals; house bots may fill vacancies after ranked bots, with a badge and no rank. A failed ladder leaves the other sections usable.
+Show official standings for 2P, 3P and 4P side by side, stacking on narrow screens. Each links to its full standings and matches with that player count. Show three bots, including rating intervals; house bots may fill vacancies after ranked bots, with a badge and no rank. A failed ladder leaves the other sections usable.
 
 Offer direct replay links to the latest finished Arena games. They need neither an active table nor a live connection.
 
 ### Arena
 
-Put the title and feed status above the filters. Each ladder’s live and waiting counts cover the entire ladder. Link the counts to that ladder’s live tables.
+Put the title and feed status above the filters. Each ladder’s live and waiting counts cover the entire ladder. Positive live counts open the corresponding live tables. When the last table closes, offer finished games with the same player count.
 
 The toolbar holds status, player count and a name search over finished games. Status and player count start at All. Entering a name while status is All shows finished games, and clearing it restores All. Choosing Live clears and hides the search.
 

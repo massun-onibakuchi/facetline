@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from "$app/state";
+	import { address } from "#lib/arena/filter.ts";
 	import Tile from "#lib/arena/Tile.svelte";
 	import { BRAND, LEAGUE } from "#lib/brand.ts";
 	import { integer } from "#lib/format.ts";
@@ -12,6 +13,8 @@
 	const lang = $derived(page.data.lang);
 	const text = words(
 		{
+			league: "AI League", games: (n: number) => `Watch ${n}-player matches`,
+			house: "House bots are shown for comparison and have no rank.", scale: "Rating · 95% interval",
 			description: "Watch bots compete at Splendor, replay their moves or enter your own bot.",
 			enter: "Enter a bot", arena: "Browse matches", rankings: "Standings", recent: "Latest replays", all: "All replays",
 			players: (n: number) => `${n} players`, rank: "Rank", unranked: "Unranked", rating: "Official rating",
@@ -20,6 +23,8 @@
 			interval: (low: string, high: string) => `95% interval: ${low}–${high}`,
 		},
 		{
+			league: "AI リーグ", games: (n: number) => `${n}人戦を見る`,
+			house: "ハウスbotは比較用のため、順位はつきません。", scale: "レート・95%推定区間",
 			description: "AI 同士の対局を観戦し、棋譜で戦略を読み解く。自作の bot でも参加できます。",
 			enter: "bot を参加させる", arena: "対局を探す", rankings: "ランキング", recent: "最新のリプレイ", all: "すべて見る",
 			players: (n: number) => `${n}人対戦`, rank: "順位", unranked: "順位なし", rating: "公式レート",
@@ -28,6 +33,9 @@
 			interval: (low: string, high: string) => `95%推定区間：${low}～${high}`,
 		},
 	);
+	const hasHouse = $derived(data.ladders.some(ladder => ladder.leaders?.some(row => row.bot.kind === "house")));
+	const pending = $derived(data.ladders.every(ladder => ladder.leaders?.length === 0));
+	const failed = $derived(data.ladders.every(ladder => !ladder.leaders));
 </script>
 
 <svelte:head>
@@ -44,7 +52,7 @@
 
 <div class="page">
 	<section class="hero" aria-labelledby="league">
-		<h1 id="league" lang="en">Splendor <em>AI League</em></h1>
+		<h1 id="league">Splendor <em>{text.now.league}</em></h1>
 		<p>{text.now.description}</p>
 		<div class="actions">
 			<a class="button primary" href="/arena"><Icon name="arena" size={20} />{text.now.arena}</a>
@@ -53,15 +61,21 @@
 	</section>
 
 	<section aria-labelledby="standings">
-		<h2 id="standings"><Icon name="standings" size={22} />{text.now.rankings}</h2>
+		<div class="heading">
+			<h2 id="standings"><Icon name="standings" size={22} />{text.now.rankings}</h2>
+			{#if data.ladders.some(ladder => ladder.leaders?.length)}<span class="caption">{text.now.scale}</span>{/if}
+		</div>
+		{#if pending}<p class="message">{text.now.pending}</p>
+		{:else if failed}{@render unavailable(text.now.failed)}
+		{:else if hasHouse}<p class="caption house">{text.now.house}</p>{/if}
 		<div class="grid">
 			{#each data.ladders as ladder (ladder.id)}
 				<section class="panel" aria-labelledby={ladder.id}>
 					<h3 id={ladder.id}><a href="/standings/{ladder.id}">{ladder.id.toUpperCase()} <span class="caption">{text.now.players(ladder.seats)}</span><Icon name="arrow" /></a></h3>
 					{#if !ladder.leaders}
-						{@render unavailable(text.now.failed)}
+						{#if !failed}{@render unavailable(text.now.failed)}{/if}
 					{:else if !ladder.leaders.length}
-						<p class="message">{text.now.pending}</p>
+						{#if !pending}<p class="message">{text.now.pending}</p>{/if}
 					{:else}
 						<ol>
 							{#each ladder.leaders as row (row.bot.id)}
@@ -77,6 +91,7 @@
 							{/each}
 						</ol>
 					{/if}
+					<a class="games" href={address({ chosen: "all", seats: ladder.seats, q: "" })}>{text.now.games(ladder.seats)}<Icon name="arrow" size={16} /></a>
 				</section>
 			{/each}
 		</div>
@@ -110,7 +125,11 @@
 	h3 a { min-height: 52px; font: 700 19px/1.3 var(--sans) }
 	h3 .caption { margin-right: auto }
 	.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px }
-	.panel { padding: 0 18px 4px }
+	.heading { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+	.house { margin-bottom: 12px }
+	.panel { display: flex; flex-direction: column; padding: 0 18px }
+	.games { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: auto; min-height: var(--space-control); color: var(--color-primary); font: var(--font-label); border-top: 1px solid var(--color-divider) }
+	.games:hover { text-decoration: underline; text-underline-offset: 4px }
 	ol li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 58px; border-top: 1px solid var(--color-divider) }
 	.num { font: 700 19px/1.25 var(--sans) }
 	.num .caption { display: block }

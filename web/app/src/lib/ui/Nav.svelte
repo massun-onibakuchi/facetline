@@ -8,7 +8,7 @@
 
 	const text = words(
 		{ main: "Main", arena: "Arena", standings: "Standings", replays: "Replays", docs: "Docs", signIn: "Sign in", mine: "My bots", language: "Language", staff: "Staff" },
-		{ main: "メイン", arena: "対局一覧", standings: "ランキング", replays: "リプレイ", docs: "ドキュメント", signIn: "サインイン", mine: "My bot", language: "言語", staff: "運営" },
+		{ main: "メイン", arena: "対局一覧", standings: "ランキング", replays: "リプレイ", docs: "ガイド", signIn: "サインイン", mine: "自分のbot", language: "言語", staff: "運営" },
 	);
 	const path = $derived(page.url.pathname);
 	/** A page belongs to the section a reader comes from: a bot to the standings, a finished game to the replays. */

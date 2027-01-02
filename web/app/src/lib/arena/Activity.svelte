@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { LadderCounts } from "@facetline/client";
-	import { address } from "./filter.ts";
 	import { integer } from "#lib/format.ts";
 	import { page } from "$app/state";
 	import { words } from "#lib/text.ts";
@@ -20,11 +19,19 @@
 	<ul>
 		{#each ladders as ladder (ladder.ladder)}
 			<li>
-				<a href={address({ chosen: "live", seats: ladder.ladder === "2p" ? 2 : ladder.ladder === "3p" ? 3 : 4, q: "" })}>
+				{const table = LADDERS.find(({ id }) => id === ladder.ladder)}
+				{#snippet counts()}
 					<b>{ladder.ladder.toUpperCase()}</b>
-					<span class="live" title={ladder.live === null ? text.now.unknown : undefined}><i class="dot"></i>{text.now.live(count(ladder.live))}</span>
+					<span class={[ladder.live && "live"]} title={ladder.live === null ? text.now.unknown : undefined}>
+						{#if ladder.live}<i class="dot"></i>{/if}{text.now.live(count(ladder.live))}
+					</span>
 					<span title={ladder.waiting === null ? text.now.unknown : undefined}>{text.now.waiting(count(ladder.waiting))}</span>
-				</a>
+				{/snippet}
+				{#if table && ladder.live}
+					<a class="counts" href={address({ chosen: "live", seats: table.seats, q: "" })}>{@render counts()}</a>
+				{:else}
+					<div class="counts">{@render counts()}</div>
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -33,12 +40,12 @@
 <style>
 	ul { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-radius: var(--radius-lg); border: 1px solid var(--color-divider); background: var(--color-surface) }
 	li + li { border-left: 1px solid var(--color-divider) }
-	a { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 18px; padding: 14px 6px; font: var(--font-data); font-variant-numeric: tabular-nums; color: var(--color-muted); border-radius: var(--radius-lg) }
+	.counts { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 18px; padding: 14px 6px; font: var(--font-data); font-variant-numeric: tabular-nums; color: var(--color-muted); border-radius: var(--radius-lg) }
 	a:hover { background: var(--color-hover) }
 	b { color: var(--color-text); font-size: 20px }
 	.live { display: inline-flex; align-items: center; gap: 6px; color: var(--color-live) }
 	@media (max-width: 820px) {
-		a { flex-direction: column; font-size: 13px; padding: 8px 2px; gap: 2px }
+		.counts { flex-direction: column; font-size: 13px; padding: 8px 2px; gap: 2px }
 		b { font-size: 16px }
 	}
 </style>
