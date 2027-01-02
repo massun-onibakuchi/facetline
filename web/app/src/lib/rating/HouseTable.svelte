@@ -29,7 +29,7 @@
 				<th scope="col" class="c-bot">{text.now.bot}</th>
 				<th scope="col" class="num">{vocab.now.rating}</th>
 				<th scope="col" class="opt">{vocab.now.range} <Explain label={vocab.now.range}>{vocab.now.rangeHelp}</Explain></th>
-				<th scope="col" class="num">{vocab.now.quickRating}</th>
+				<th scope="col" class="num quick">{vocab.now.quickRating}</th>
 				<th scope="col" class="c-compare"></th>
 			</tr>
 		</thead>
@@ -39,17 +39,21 @@
 					<td class="c-bot">
 						<BotName bot={row.bot} owner={false} />
 						<span class="caption policy">{text.now.policy} {row.policy}{#if row.anchor} · <span class="anchor">{text.now.anchor}</span>{/if}</span>
+						<span class="caption narrow">{vocab.now.quickRating} {integer(lang, row.quick.rating)}{row.quick.provisional ? "?" : ""}</span>
 					</td>
 					{#if row.official}
-						<td class="num"><strong class="rating">{integer(lang, row.official.rating)}</strong></td>
+						<td class="num">
+							<strong class="rating">{integer(lang, row.official.rating)}</strong>
+							<span class="caption narrow"><span class="sr">{vocab.now.range}</span>{integer(lang, row.official.low)}–{integer(lang, row.official.high)}</span>
+						</td>
 						<td class="opt"><RangeMark rating={row.official.rating} low={row.official.low} high={row.official.high} {domain} /></td>
 					{:else}
 						<td class="num muted">–</td>
 						<td class="opt caption">{text.now.none}</td>
 					{/if}
-					<td class="num secondary">{integer(lang, row.quick.rating)}{#if row.quick.provisional}<span class="muted" aria-hidden="true">?</span>{/if}</td>
+					<td class="num secondary quick">{integer(lang, row.quick.rating)}{#if row.quick.provisional}<span class="muted" aria-hidden="true">?</span>{/if}</td>
 					<td class="c-compare" data-sveltekit-reset="false">
-						{#if row.official}<CompareLink to={compare(row.bot.id)} quiet />{/if}
+						{#if row.official}<CompareLink to={compare(row.bot.id)} quiet compact />{/if}
 					</td>
 				</tr>
 			{/each}
@@ -66,5 +70,14 @@
 	.rating { font: var(--font-rating); font-size: 22px }
 	.c-compare { text-align: right; white-space: nowrap }
 	tr:target { background: var(--color-selected) }
-	@media (max-width: 767px) { .house { min-width: 0 } .opt { display: none } .c-compare { display: none } th:last-child { display: none } }
+	.narrow { display: none }
+	@media (max-width: 767px) {
+		.house, .c-bot { min-width: 0 }
+		.opt, .quick { display: none }
+		.narrow { display: block }
+		.c-bot { width: 100%; max-width: 0; overflow-wrap: anywhere }
+		.policy { padding: 0 }
+		.house :is(td, th) { padding-inline: 6px }
+		.house .c-compare { padding: 0 }
+	}
 </style>

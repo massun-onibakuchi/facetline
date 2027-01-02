@@ -2,7 +2,8 @@
 
 :root {
 	--sans: "Inter Variable", system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif;
-	--gutter: 24px;
+	--gutter: clamp(24px, 4vw, 64px);
+	--frame: 1480px;
 	--control: var(--space-control);
 	color-scheme: dark;
 	background: var(--color-background);
@@ -30,7 +31,7 @@ h3 { font: var(--font-label) }
 
 :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm) }
 
-.page { width: 100%; max-width: 1680px; margin: 0 auto; padding: 20px var(--gutter) 64px }
+.page { width: 100%; max-width: var(--frame); margin: 0 auto; padding: 20px var(--gutter) 64px }
 .num { font-variant-numeric: tabular-nums; text-align: right }
 .muted { color: var(--color-muted) }
 .secondary { color: var(--color-secondary) }
@@ -84,6 +85,6 @@ select.input.fit { width: auto; max-width: 100%; field-sizing: content }
 .scroll { position: relative; overflow-x: auto; overscroll-behavior-x: contain }
 
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border-radius: var(--radius-sm); background: var(--color-raised); color: var(--color-secondary); font: var(--font-caption); white-space: nowrap }
-.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-primary); flex: none }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-live); flex: none }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important } }

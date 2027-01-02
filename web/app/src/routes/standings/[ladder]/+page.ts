@@ -18,6 +18,8 @@ export const load: PageLoad = async (event) => {
   const q = (url.searchParams.get("q") ?? "").trim().slice(0, 39);
   const top = url.searchParams.get("top") === "1";
   const bots = [...new Set(url.searchParams.getAll("bot").map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, SERIES.length);
+  const historyFlag = url.searchParams.get("history");
+  const showHistory = historyFlag === "1" || (historyFlag === null && (bots.length > 0 || url.searchParams.has("period")));
   const trail = trailOf(url);
   const cursor = trail.at(-1);
   const ladder = params.ladder;
@@ -25,13 +27,13 @@ export const load: PageLoad = async (event) => {
   const now = Date.now();
   const [{ ladders }, history, quickHistory, official, quick, house] = await Promise.all([
     orFail(read(fetch, "/v1/ladders")),
-    tab === "quick" ? null : orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
-    tab === "quick" ? orFail(read(fetch, "/v1/ladders/{ladder}/rating-history/quick", { params: { ladder }, query: { bot: bots, period } })) : null,
+    !showHistory || tab === "quick" ? null : orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
+    showHistory && tab === "quick" ? orFail(read(fetch, "/v1/ladders/{ladder}/rating-history/quick", { params: { ladder }, query: { bot: bots, period } })) : null,
     tab === "official" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder }, query: { q, top_per_owner: top || undefined, fill: "house", cursor, limit: SIZE } })) : null,
     tab === "quick" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/quick", { params: { ladder }, query: { q, cursor, limit: SIZE } })) : null,
     tab === "house" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/house", { params: { ladder } })) : null,
   ]);
   const current = ladders.find((l) => l.id === ladder);
   if (!current) error(404, "No such ladder");
-  return { size: SIZE, ladders, current, period, tab, q, top, bots, trail, history, quickHistory, official, quick, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
+  return { size: SIZE, showHistory, ladders, current, period, tab, q, top, bots, trail, history, quickHistory, official, quick, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
 };

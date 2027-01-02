@@ -65,7 +65,7 @@ export const vocab = words(
 		quickRating: "速報レート",
 		range: "レートの推定範囲",
 		rankRange: "順位の推定範囲",
-		rangeHelp: "白い点は現在のレート、赤い棒は95%推定区間です。棒が長いほど、推定の不確かさが大きくなります。",
+		rangeHelp: "点は現在のレート、棒は95%推定区間です。棒が長いほど、推定の不確かさが大きくなります。",
 		rangeSpeech: (rating: string, low: string, high: string, width: string) => `${rating}、95%推定区間は${low}から${high}、幅${width}ポイント`,
 		dropout: "脱落率",
 		eliminated: "脱落。席の得点には代打ちの分を含む",

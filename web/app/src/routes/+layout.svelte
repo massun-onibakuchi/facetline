@@ -39,7 +39,7 @@
 	.skip { position: absolute; left: -999px }
 	.skip:focus { left: 8px; top: 8px; z-index: 9; background: var(--color-raised); padding: 12px 16px; border-radius: var(--radius-md) }
 	main { min-height: calc(100dvh - var(--space-header) - 64px); outline: none }
-	footer { display: flex; flex-wrap: wrap; gap: 8px 20px; max-width: 1680px; margin: 0 auto; padding: 20px var(--gutter) 28px; border-top: 1px solid var(--color-divider) }
+	footer { display: flex; flex-wrap: wrap; gap: 8px 20px; max-width: var(--frame); margin: 0 auto; padding: 20px var(--gutter) 28px; border-top: 1px solid var(--color-divider) }
 	footer a:hover { color: var(--color-text) }
 	footer span { margin-left: auto }
 </style>

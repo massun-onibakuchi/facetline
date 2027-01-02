@@ -59,7 +59,7 @@
 	.ask { display: grid; gap: 12px; border-color: var(--color-negative); background: var(--color-background); max-width: 560px }
 	.row { display: flex; flex-wrap: wrap; gap: 8px }
 	.button.danger { color: var(--color-negative); border-color: var(--color-negative) }
-	.button.danger:hover:not(:disabled) { background: var(--color-selected) }
+	.button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--color-negative) 12%, transparent) }
 	.button.danger.quiet { border-color: transparent }
 	.what { display: grid; gap: 8px }
 </style>

@@ -34,10 +34,10 @@
 		<tbody>
 			{#each rows as row (row.bot.id)}
 				<tr id="bot-{row.bot.id}">
-					<td class="c-bot"><BotName bot={row.bot} /><span class="caption place">{row.rank === null ? vocab.now.unlisted : `${vocab.now.official} #${row.rank}`}</span></td>
+					<td class="c-bot"><BotName bot={row.bot} /><span class="caption place">{row.rank === null ? `${vocab.now.unlisted} · ${reasons(row).join(" · ")}` : `${vocab.now.official} #${row.rank}`}</span></td>
 					<td class="num">
 						<strong class="rating">{integer(lang, row.quick.rating)}{#if row.quick.provisional}<span class="q" aria-hidden="true">?</span>{/if}</strong>
-						<span class="pm secondary"><span class="played">{vocab.now.games(row.games)} ·{" "}</span>{text.now.pm} {integer(lang, 2 * row.quick.sigma)}</span>
+						<span class="pm secondary"><span class="played">{vocab.now.games(row.games)}</span>{text.now.pm} {integer(lang, 2 * row.quick.sigma)}</span>
 						{#if row.quick.provisional}<span class="sr">{vocab.now.provisional}</span>{/if}
 					</td>
 					<td class="num games">{integer(lang, row.games)}</td>
@@ -60,5 +60,13 @@
 	.place { display: none; padding-left: 38px }
 	.c-compare { text-align: right; white-space: nowrap }
 	tr:target { background: var(--color-selected) }
-	@media (max-width: 767px) { .quick, .c-bot { min-width: 0 } td.c-bot { width: 100%; max-width: 0 } .why, .games { display: none } .pm { display: block } .played { display: inline } .place { display: block } .c-compare { padding-inline: 0 } .rating { margin-right: 0 } }
+	@media (max-width: 767px) {
+		.quick, .c-bot { min-width: 0 }
+		td.c-bot { width: 100%; max-width: 0 }
+		.why, .games { display: none }
+		.pm, .played, .place { display: block }
+		.place { padding-left: 0 }
+		.c-compare { padding-inline: 0 }
+		.rating { margin-right: 0 }
+	}
 </style>

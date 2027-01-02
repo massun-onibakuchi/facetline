@@ -36,8 +36,7 @@
 	const live = $derived(st ? st.mode === "live" : game.status === "live");
 	const named = $derived(!live);
 	const seats = $derived(st?.seats ?? game.seats);
-	const top = $derived(Array.from({ length: seats === 4 ? 2 : 1 }, (_, i) => i));
-	const bottom = $derived(Array.from({ length: seats - top.length }, (_, i) => i + top.length));
+	const seatOrder = $derived(Array.from({ length: seats }, (_, i) => i));
 	const observation = $derived(st?.position?.observation ?? null);
 
 	const who = (seat: number): string => (named ? now.players[seat]?.bot?.name : undefined) ?? text.now.seat(seat + 1);
@@ -46,8 +45,9 @@
 
 	const replay = $derived(st?.replay ?? null);
 	const focus = $derived(st?.focus ?? null);
-	const reports = $derived(replay ? seriesOf(replay, focus) : []);
-	const reporters = $derived(replay ? seriesOf(replay, null).map((s) => s.reporter) : []);
+	const own = $derived(replay ? seriesOf(replay, null) : []);
+	const reports = $derived(replay && focus ? seriesOf(replay, focus) : own);
+	const reporters = $derived(own.map((s) => s.reporter));
 	const hasReports = $derived(reporters.length > 0);
 
 	const query = $derived(st?.mode === "replay" ? (viewer?.query() ?? "") : "");
@@ -147,7 +147,7 @@
 	<div class="embed match" data-live={live}>
 		<div class="eboard"><Board {viewer} {st} catalog={session.catalog} oninspect={(t) => (inspected = t)} /></div>
 		<ul class="scores">
-			{#each Array.from({ length: seats }, (_, i) => i) as i (i)}
+			{#each seatOrder as i (i)}
 				<li class={[observation?.to_move === i && "move"]}><Pip seat={i} /><span class="clip">{who(i)}</span><b class="num">{observation ? observation.players[i]!.prestige : (now.players[i]?.prestige ?? "–")}</b>{#if live || st?.ticking}<span class="num muted">{st?.position ? clock(bankOf(st, i, session.now)) : ""}</span>{/if}</li>
 			{/each}
 		</ul>
@@ -162,11 +162,11 @@
 			<nav aria-label={text.now.crumbs} class="crumbs"><a class="link" href={crumb.href}>{crumb.label}</a><span aria-hidden="true">/</span></nav>
 			<h1>{text.now.game(id)}</h1>
 			<span class="badge">{text.now.ladder(game.ladder)}</span>
-			{#if live}<span class="badge"><span class="dot" aria-hidden="true"></span>{text.now.live}</span>
+			{#if live}<span class="badge live"><span class="dot" aria-hidden="true"></span>{text.now.live}</span>
 			{:else if now.status === "aborted"}<span class="badge">{text.now.aborted}</span>
 			{:else}<span class="badge">{text.now.finished}</span>{/if}
 			{#if source === "mine"}<span class="badge">{text.now.practice}</span>{/if}
-			{#if live && game.band}<span class="caption">{text.now.band(game.band.low, game.band.high)}</span>
+			{#if live && game.band}<span class="caption">{text.now.band(game.band.low, game.band.high - 1)}</span>
 			{:else if !live && now.finished_at}<span class="caption when"><When at={now.finished_at} />{#if now.termination}{" · "}{text.now.termination(now.termination)}{/if}</span>{/if}
 			<span class="grow"></span>
 			{#if !live}
@@ -188,28 +188,24 @@
 			{@render notices()}
 			<div class="match" role="region" aria-label={text.now.boardLabel} aria-describedby="keys">
 				<div class="stage">
-					<div class={["seats", top.length === 1 && "one"]}>{#each top as i (i)}{@render seat(i)}{/each}</div>
 					<div class="board"><Board {viewer} {st} catalog={session.catalog} oninspect={(t) => (inspected = t)} /></div>
-					<div class="under"><p class="now" aria-live="polite">{caption}</p><p id="keys" class="caption keys">{text.now.boardHelp}</p></div>
-					<div class={["seats", bottom.length === 1 && "one"]}>{#each bottom as i (i)}{@render seat(i)}{/each}</div>
+					<div class="under">
+						<p class="now" aria-live="polite">{caption}</p>
+						<p id="keys" class="caption keys">{text.now.boardHelp}</p>
+					</div>
 					{#if st && viewer}<Transport {viewer} {st} />{/if}
+					<div class={["seats", seats > 2 && "multi"]}>{#each seatOrder as i (i)}{@render seat(i)}{/each}</div>
 				</div>
 				<aside class="rail">
-					{#if !live && now.files.reports}
-						<!-- The panel is there before the reports are, so that the moves below it stay where they are. -->
+					{#if !live && st?.replay && hasReports}
 						<section class="panel chartpanel">
-							{#if st?.replay && hasReports}
-								<Chart replay={st.replay} series={reports} {reporters} {st} label={who} onseek={(at) => viewer?.seek(at)} onfocus={(f) => viewer?.setFocus(f)} />
-							{:else if st?.replay}
-								<p class="caption">{text.now.noReports}</p>
-							{/if}
+							<Chart replay={st.replay} series={reports} {reporters} {st} label={who} onseek={(at) => viewer?.seek(at)} onfocus={(f) => viewer?.setFocus(f)} />
 						</section>
-					{:else if !live}
-						<p class="caption noreports">{text.now.noReports}</p>
 					{/if}
 					<section class="panel movespanel">
 						{#if st}<Moves {st} catalog={session.catalog} players={now.players} {named} onseek={(at) => viewer?.seek(at)} />{:else}<h2>{text.now.moves}</h2><p class="muted">{text.now.loading}</p>{/if}
 					</section>
+					{#if !live && st?.replay && !st.replay.reports?.reports.length}<p class="caption noreports">{text.now.noReports}</p>{/if}
 				</aside>
 			</div>
 		{/if}
@@ -218,42 +214,46 @@
 {/if}
 
 <style>
-	.page { display: grid; gap: 12px }
-	.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 44px }
-	.crumbs { display: flex; gap: 8px; color: var(--color-muted) }
-	h1 { font: var(--font-label); font-size: 16px; letter-spacing: 0 }
+	.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 12px; max-width: 1680px; padding-inline: min(var(--gutter), 28px) }
+	.bar, .crumbs { display: flex; align-items: center; gap: 8px 12px }
+	.bar { flex-wrap: wrap; min-height: 44px }
+	.crumbs { color: var(--color-muted) }
+	h1 { font-size: 21px }
+	.live { color: var(--color-live) }
 	.grow { flex: 1 }
 	.view select { min-height: 44px; max-width: 150px; background: var(--color-surface); border: 1px solid var(--color-outline); border-radius: var(--radius-md); padding: 0 10px }
 	.status { padding: 10px 14px }
 	.match { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); outline: none }
-	.stage { display: grid; gap: 8px; min-width: 0; align-content: start }
+	.stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start }
 	.seats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
-	.seats.one { grid-template-columns: minmax(0, 1fr) }
 	.board { height: clamp(320px, 62vw, 620px) }
-	.now { min-height: 22px; font: var(--font-data); color: var(--color-secondary); overflow-wrap: anywhere }
-	.under { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; min-width: 0 }
+	.now { font: var(--font-data); overflow-wrap: anywhere; height: 2lh; overflow: auto; align-content: center }
+	.under { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 26px; padding-inline: 4px }
 	.keys { display: none }
-	.rail { display: grid; gap: 16px; align-content: start; min-width: 0 }
+	.rail { display: flex; flex-direction: column; gap: 12px; min-width: 0 }
 	.movespanel { height: 420px; padding: 12px; min-height: 0 }
-	.chartpanel { min-height: 346px }
+	.chartpanel { overflow: auto; max-height: 55%; flex: none }
 	.noreports { padding: 0 4px }
-	@media (min-width: 768px) { .seats.one > :global(*) { width: calc(50% - 4px); justify-self: center } }
 	@media (max-width: 767px) {
-		/* As wide as the screen, 4:3. Not an aspect-ratio: with the seats' container queries it has Chromium lay the stage out hundreds of times over. */
-		.board { height: 75vw; margin-inline: calc(var(--gutter) * -1); border-radius: 0 }
+		.bar { gap: 4px 8px }
+		h1 { font-size: 18px }
+		.board { height: 75vw; margin-inline: calc(var(--gutter) * -1) }
 		.seats { gap: 6px }
-		/* One line for the date and two for the move, whatever they say: nothing below them moves. */
-		.when { flex: 1 0 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-		.now { height: 2lh; overflow: hidden }
+		.when { flex: 1 1 120px; font-size: 12px; text-wrap: balance }
+		.grow { display: none }
+		.view { margin-left: auto }
 	}
 	@media (min-width: 1024px) {
-		.match { grid-template-columns: minmax(0, 63fr) minmax(0, 37fr); height: max(720px, calc(100dvh - var(--space-header) - 100px)) }
-		.stage { grid-template-rows: auto minmax(0, 1fr) auto auto auto; height: 100%; min-height: 0 }
+		.match { grid-template-columns: minmax(0, 63fr) minmax(0, 37fr) }
+		.stage { grid-template-rows: minmax(350px, 1fr) auto auto auto; min-height: calc(100dvh - var(--space-header) - 84px) }
 		.board { height: auto; min-height: 0 }
-		.rail { grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 0 }
-		.movespanel { height: auto }
+		.rail { height: 0; min-height: 100% }
+		.movespanel { flex: 1; height: auto }
 	}
-	@media (min-width: 1280px) { .keys { display: block; white-space: nowrap } }
+	@media (min-width: 1280px) {
+		.keys { display: block; white-space: nowrap }
+		.seats.multi { grid-template-columns: repeat(auto-fit, minmax(22%, 1fr)) }
+	}
 	/* embedded in another page */
 	.embed { display: grid; grid-template-rows: minmax(0, 1fr) auto auto auto; gap: 6px; height: 100dvh; padding: 6px; background: var(--color-background) }
 	.eboard { min-height: 0 }

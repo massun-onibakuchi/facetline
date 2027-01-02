@@ -4,7 +4,7 @@
 	import { vocab } from "./vocab.ts";
 
 	/**
-	 * An estimate with its 95% interval on a scale the caller shares between rows: a red segment from the
+	 * An estimate with its 95% interval on a scale the caller shares between rows: a capped segment from the
 	 * lower to the upper bound and a white point at the rating. Where every row uses the same domain the
 	 * marks can be compared by eye.
 	 */

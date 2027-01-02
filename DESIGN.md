@@ -1,37 +1,38 @@
 ---
 version: alpha
 name: Facetline
-description: Dark broadcast-desk interface for a continuous Splendor AI league, built around a real-time 3D table.
+description: A night-sky scoreboard for a continuous Splendor AI league, with an interactive table.
 colors:
-  place-first: "#FF6166"
-  place-second: "#709AD0"
+  place-first: "#58DCC5"
+  place-second: "#819AD6"
   place-third: "#BBC2CB"
-  place-fourth: "#606975"
-  background: "#0B0C0E"
-  surface: "#121316"
-  raised: "#1D1F24"
-  hover: "#24262C"
-  score-track: "#1C1D20"
-  score-fill: "#444951"
-  divider: "#36383F"
-  outline: "#858995"
-  text: "#FAFAFB"
-  secondary: "#C0C3CC"
-  muted: "#A3A8B4"
-  primary: "#FF484D"
-  action: "#CB202C"
-  action-hover: "#DC2330"
-  on-action: "#FFFFFF"
-  selected: "#431619"
-  positive: "#62E68D"
-  negative: "#FF7177"
-  focus: "#94DAFF"
+  place-fourth: "#555F72"
+  background: "#0A101A"
+  surface: "#111B29"
+  raised: "#1C293C"
+  hover: "#202F43"
+  score-track: "#29384D"
+  score-fill: "#849AB6"
+  divider: "#27364A"
+  outline: "#70849E"
+  text: "#F3F7FE"
+  secondary: "#C3CEDE"
+  muted: "#9CADC3"
+  primary: "#65E6D0"
+  action: "#65E6D0"
+  action-hover: "#98F5DF"
+  on-action: "#062424"
+  live: "#FF8490"
+  selected: "#143A40"
+  positive: "#7DE7A7"
+  negative: "#FF919C"
+  focus: "#FFE090"
   series:
-    one: "#FF5056"
-    two: "#60D5FA"
+    one: "#65E6D0"
+    two: "#84ADFF"
     three: "#FFC044"
     four: "#BC8AFF"
-    five: "#4FC98A"
+    five: "#FF8892"
     six: "#FF9AD5"
     seven: "#7C96FF"
     eight: "#D3D8E2"
@@ -45,15 +46,15 @@ colors:
   medal:
     gold: "#E8B93C"
     silver: "#B9C1CC"
-    bronze: "#C67F4B"
+    bronze: "#F1A975"
   table:
     felt: "#242226"
     wood: "#75442B"
     ivory: "#F5E8D4"
     ink: "#241D19"
 typography:
-  display: {fontFamily: Inter, fontSize: 108px, fontWeight: 800, lineHeight: 0.96, letterSpacing: -0.065em}
-  intro: {fontFamily: Inter, fontSize: 20px, fontWeight: 400, lineHeight: 1.6}
+  display: {fontFamily: Inter, fontSize: 68px, fontWeight: 750, lineHeight: 1.06, letterSpacing: -0.055em}
+  intro: {fontFamily: Inter, fontSize: 18px, fontWeight: 400, lineHeight: 1.6}
   score: {fontFamily: Inter, fontSize: 22px, fontWeight: 700, lineHeight: 1.2, fontFeature: '"tnum" 1'}
   h1: {fontFamily: Inter, fontSize: 32px, fontWeight: 700, lineHeight: 1.2, letterSpacing: -0.02em}
   h2: {fontFamily: Inter, fontSize: 22px, fontWeight: 700, lineHeight: 1.3}
@@ -63,18 +64,17 @@ typography:
   rating: {fontFamily: Inter, fontSize: 24px, fontWeight: 700, lineHeight: 1.2, fontFeature: '"tnum" 1'}
   caption: {fontFamily: Inter, fontSize: 13px, fontWeight: 500, lineHeight: 1.45}
 spacing:
-  landing-header: 68px
-  landing-action: 52px
+  landing-action: 48px
   xs: 4px
   sm: 8px
   md: 12px
   lg: 16px
   xl: 24px
   xxl: 32px
-  header: 56px
+  header: 64px
   control: 44px
   control-compact: 36px
-  row: 52px
+  row: 60px
 rounded:
   sm: 4px
   md: 8px
@@ -97,8 +97,9 @@ components:
   separator: {backgroundColor: "{colors.divider}", height: 1px}
   focus-ring: {backgroundColor: "{colors.focus}", width: 2px}
   score-track: {backgroundColor: "{colors.score-track}", textColor: "{colors.text}", rounded: "{rounded.sm}"}
-  score-bar: {backgroundColor: "{colors.score-fill}", textColor: "{colors.text}", rounded: "{rounded.sm}"}
-  score-bar-leader: {backgroundColor: "{colors.selected}", textColor: "{colors.text}", rounded: "{rounded.sm}"}
+  live-status: {backgroundColor: "{colors.surface}", textColor: "{colors.live}", typography: "{typography.caption}"}
+  score-bar: {backgroundColor: "{colors.score-fill}", textColor: "{colors.background}", rounded: "{rounded.sm}"}
+  score-bar-leader: {backgroundColor: "{colors.primary}", textColor: "{colors.on-action}", rounded: "{rounded.sm}"}
   place-first: {backgroundColor: "{colors.place-first}", textColor: "{colors.background}"}
   place-second: {backgroundColor: "{colors.place-second}", textColor: "{colors.background}"}
   place-third: {backgroundColor: "{colors.place-third}", textColor: "{colors.background}"}
@@ -112,10 +113,10 @@ components:
   series-seven: {backgroundColor: "{colors.series.seven}", textColor: "{colors.background}"}
   series-eight: {backgroundColor: "{colors.series.eight}", textColor: "{colors.background}"}
   gem-white: {backgroundColor: "{colors.gem.white}", textColor: "{colors.table.ink}"}
-  gem-blue: {backgroundColor: "{colors.gem.blue}", textColor: "{colors.on-action}"}
-  gem-green: {backgroundColor: "{colors.gem.green}", textColor: "{colors.on-action}"}
-  gem-red: {backgroundColor: "{colors.gem.red}", textColor: "{colors.on-action}"}
-  gem-black: {backgroundColor: "{colors.gem.black}", textColor: "{colors.on-action}"}
+  gem-blue: {backgroundColor: "{colors.gem.blue}", textColor: "{colors.text}"}
+  gem-green: {backgroundColor: "{colors.gem.green}", textColor: "{colors.text}"}
+  gem-red: {backgroundColor: "{colors.gem.red}", textColor: "{colors.text}"}
+  gem-black: {backgroundColor: "{colors.gem.black}", textColor: "{colors.text}"}
   gem-gold: {backgroundColor: "{colors.gem.gold}", textColor: "{colors.table.ink}"}
   medal-gold: {backgroundColor: "{colors.medal.gold}", textColor: "{colors.background}"}
   medal-silver: {backgroundColor: "{colors.medal.silver}", textColor: "{colors.background}"}
@@ -127,7 +128,7 @@ components:
 
 ## Overview
 
-Facetline is a tournament broadcast desk looking down on a real table. A spectator scanning several matches needs to spot a lead change at a glance. A bot developer replaying one turn needs to see exactly what changed. Give both the same steady frame: **red action, white data, charcoal structure**.
+A visitor should be able to choose a game, compare competitors or enter a bot without knowing how ratings work. Use **mint for actions and selections, coral for live play, white for numbers**. Keep seats and finishing places distinct.
 
 Keep the scoreboards flat and still. Save texture, perspective and light for the felt, wood, cards and chips.
 
@@ -144,12 +145,12 @@ Describe intent here in words. Leave out screenshots, sample data and interface 
 
 ## Colors
 
-- **Signal.** {colors.primary} marks small live or selected things: the live dot, active underline, playback progress and range marks. Filled controls use the darker {colors.action} so their label stays legible. Give each region one leading action.
+- **Signal.** {colors.primary} marks the active underline, playback progress and range marks. Pair {colors.action} with dark ink for the leading action. A {colors.live} dot and a word distinguish live play from a replay.
 - **Data.** Set names, ratings and scores in {colors.text}, supporting values in {colors.secondary}, and axes, handles and times in {colors.muted}. {colors.divider} separates records. {colors.outline} bounds interactive controls.
 - **Change.** Pair {colors.positive} and {colors.negative} with an explicit sign.
 - **Series.** Assign chart colors in token order from {colors.series.one}, each with its own marker shape. An identity keeps its color and shape across lines, legend and lists. In a match the first four identify the seats.
 - **Places.** The four place tokens mean finishing places in every strip, ring and badge, and nothing else.
-- **Medals.** {colors.medal.gold}, {colors.medal.silver} and {colors.medal.bronze} mark ranks one to three in the landing preview, and nothing else. The number is always printed on them.
+- **Medals.** {colors.medal.gold}, {colors.medal.silver} and {colors.medal.bronze} mark ranks one to three in standings and their preview, and nothing else. The number is always printed on them.
 - **Gems.** Always list white, blue, green, red, black, gold. These colors describe pieces, never competitors. Pair each with its own symbol and localized name. Costs and move-list gems are the exception: they print a large figure on the color alone and give the name in details, tooltip and accessible name.
 
 Component tokens pair each fill with the ink that reads on it. Meet WCAG 2.2 AA, and put an opaque plate behind text over textured objects. The {colors.focus} ring stays visible, with a gap, over selected states.
@@ -166,9 +167,9 @@ Keep the top of every page compact so the first screen holds matches or results.
 
 | Width | Arena | Standings | Match |
 | --- | --- | --- | --- |
-| 1200px and up | Three equal columns | Full-width chart above one table | Table and seats at left in about 63% of the width, analysis rail at right |
-| 768–1199px | Two equal columns | Rank and bot stay anchored while the table scrolls | Rail from 1024px, otherwise analysis below playback |
-| Below 768px | Two equal columns, one below 340px | Rank, bot and rating, with the rest in the expanded row | Compact seats around the table, then transport, chart and moves |
+| 1200px and up | Three columns | Ranking with optional comparison above | Board and seats at left, moves and analysis at right |
+| 768–1199px | Two or three columns | Secondary columns move into row details | Rail from 1024px, otherwise analysis below playback |
+| Below 768px | One or two columns | Rank, bot and rating with row details | Board, playback, seats and analysis in a column |
 
 Every function works at 360px by touch, mouse and keyboard. Targets are {spacing.control} high, or {spacing.control-compact} in the filters and switches above a list or chart. Reading order follows the visual order. Only designated tables and lists may scroll sideways.
 
@@ -243,44 +244,30 @@ Keep rows flat, with one hairline between records. The sort control and the acti
 
 ### Landing page
 
-Answer "which AI plays best?" with the current leaders directly below the question. At the reference viewport the hero and all rows fit in the first screen, and taller screens share the spare height between them.
+Lead with the league name, a localized explanation, and direct paths to the Arena and the bot guide. A static illustration of suspended jewels over a mountain range frames the title; keep the text legible without it. No rendering loop or match resources on this page.
 
-- **Hero.** Center the league name, one two-line question with its second line in {colors.primary}, a short introduction and two actions. The filled action opens the full standings and the outlined one explains how to enter a bot. Thin nested angular outlines in {colors.primary} and {colors.divider} frame the copy from both edges. They fold slowly from one gem cut to the next, facets flash as they turn to the light, and both lean to the pointer. They never cross the copy, carry no information and are the first thing to go on narrow screens. A control pauses them. Reduced motion, or a browser without graphics hardware, keeps the same outlines still.
-- **Standings preview.** Below a hairline, 2P, 3P and 4P sit side by side in equal panels, and stack in that order on narrow screens. No ladder is chosen for the visitor. Each panel leads to its full standings and shows five rows of rank, bot and official rating with muted interval.
-- **Medals.** Ranks one to three sit on a faceted hexagon, the shape of the mark, over a row tint that fades out. Lower ranks are plain numbers, and a house bot never wears a medal.
-- **Open places.** When fewer than five bots are ranked, the strongest house bots fill the remaining rows, always below the ranked ones. They keep their badge and show a dash for rank. Never present them as ranked.
-- Show neither a match grid nor the 3D table. The hero stays usable when standings are empty or unavailable, and a ladder that fails leaves the others in place.
+Show official standings for 2P, 3P and 4P side by side, stacking on narrow screens. Each links to its ladder. Show three bots, including rating intervals; house bots may fill vacancies after ranked bots, with a badge and no rank. A failed ladder leaves the other sections usable.
+
+Offer direct replay links to the latest finished Arena games. They need neither an active table nor a live connection.
 
 ### Arena
 
-A slim activity strip, one toolbar and a single grid of matches let a visitor pick a game immediately. The strip gives each ladder an equal segment with waiting and live counts, independent of the filters.
+Put the title and feed status above the filters. Each ladder’s live and waiting counts cover the entire ladder. Link the counts to that ladder’s live tables.
 
 The toolbar holds status, player count and a name search over finished games. Status and player count start at All. Entering a name while status is All shows finished games, and clearing it restores All. Choosing Live clears and hides the search.
 
 Live and finished matches interleave in reading order. The tallest tile sets its row height, and shorter score groups center in the space left. Tiles hold their position as scores change and finish in place. New tables wait behind a control while the visitor is reading.
 
-A tile is one link with these rows:
-
-| Element | Live | Finished |
-| --- | --- | --- |
-| Heading | Live dot, table ID, turn, play icon | Check, table ID, time since finish, replay icon |
-| Context | Player count, average rating band | Player count, final standings |
-| Rows | Seat numbers by descending score | Bot names with signed quick-rating change, by final place |
-
-Each row reads place, name and bold points in fixed columns. A score bar sits behind the name on a track of equal length, full at 15 points and empty at zero. It encodes points only, never win probability. The leader has a {colors.selected} fill and a narrow red rule. Tied scores share a place and keep seat order.
-
-A narrow tile shows its state by symbol alone. One too narrow for full rows turns compact: place, name, points, score bar and elimination stay, and the quick-rating change and the play or replay icon are left to the match page.
-
-On phones status and player count share one row above the search, and the page title is visually hidden.
+A tile is a single link. Identify live or finished play, ladder, ID and turn or finish time at its top. Show the average rating band for live tables. Put anonymous seats in descending score order, with tied scores sharing a place. At the finish show names, official places and signed quick-rating changes. A narrow bar at each row’s foot shows points up to 15; print the exact value, including any excess. Emphasize leaders, label eliminations and keep names legible on phones.
 
 ### Standings
 
-Start with the title, ladder switch and period switch, defaulting to 2P and 30 days. The period changes only the history window, never the ranking.
+Open on the ranking, defaulting to 2P. Request and show history only when the reader opens it or selects a comparison. Keep the period switch inside the chart: its default is 30 days and it never changes the ranking.
 
 1. **Rating history.** Chart official estimates for the top eight bots, which is also the most it compares. House bots take the places left, strongest first, in lighter lines. A history shorter than the period fills the chart. A name in the legend hides or shows its line, and the scale follows the visible lines. Draw no fills or interval bands. The chart stays official while Official or House bots is open. Under Quick it draws quick ratings, labeled as such, of the top eight bots on that list, and the readout adds ±2σ. The two ratings never share this chart, and the chosen bots stay when the list changes.
 2. **Lists.** Tabs separate Official, Quick and House bots, with search, and a filter for each owner's top bot under Official. State when the official ranking was calculated. Quick lists every general bot by quick rating, unnumbered, with its official rank or the word Unlisted and the reason. Provisional, marked “?”, only ever describes an uncertain quick rating. Each Quick row adds or removes its bot from the chart.
 3. **Official rows.** Show rank, bot and owner, bold rating, range mark, rank range, games, placement strip, dropout rate and last played. Expanding a row splits games by opponent type and adds or removes the bot from the chart.
-4. **Short ranking.** While fewer than eight bots are ranked, house bots stand between them by rating, with their badge and a dash for rank. Never present a house bot as ranked. A search of the list finds them too.
+4. **Short ranking.** While fewer than eight bots are ranked, house bots follow the ranked bots, with their badge and a dash for rank. Never present a house bot as ranked. A search of the list finds them too.
 
 ### Bot profile
 
@@ -297,7 +284,7 @@ The rank links to the bot's row in Standings. Every aggregate opens Game history
 
 A slim breadcrumb carries the match ID, ladder, status, perspective and Share. The table starts directly below it.
 
-**Seats.** In 4P, seats 1 and 2 sit above the table and 3 and 4 below. In 3P, seat 1 is centered above. In 2P there is one on each side. Panels never reorder. Each shows identity, prestige, clock, reservations, nobles and two aligned rows: six token counts and five bonus counts, zeros included. Mark the acting seat with a red border and a label. Label eliminated seats and stand-in moves.
+**Seats.** Group seats in numerical order below playback so the scores can be compared without looking across the board. Each shows identity, prestige, clock, reservations, nobles and aligned token and bonus counts, zeros included. Mark the acting seat with a mint rule and a label. Label eliminated seats and stand-in moves.
 
 **One cursor.** The board, seats, clocks, moves, chart, scrubber and URL show the same decision: the position just before it, with its action named. Selecting a move, dragging the chart or scrubbing moves that cursor. Forced events are steps of their own, distinct from timed decisions. Transport offers first, previous, play, next, last, seek, speed and a counter, and the arrow keys step. The selected move stays visible without scrolling the page.
 
@@ -319,6 +306,6 @@ Live and replay use the same Three.js scene.
 ## Do's and Don'ts
 
 - **Do** make a lead change readable without opening the match.
-- **Do** let red stay scarce: if everything is red, nothing is live or selected.
+- **Do** keep action color scarce and label the live state.
 - **Don't** give a podium, promotion, betting control or second navigation rail space that belongs to matches and results.
 - **Don't** put perspective, gradients or shadows on data marks.

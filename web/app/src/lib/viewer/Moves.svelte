@@ -4,6 +4,7 @@
 	import { expectedPlace, summarize } from "@facetline/viewer";
 	import { decimal, percent, seconds } from "#lib/format.ts";
 	import { page } from "$app/state";
+	import Icon from "#lib/ui/Icon.svelte";
 	import Act from "./Act.svelte";
 	import Pip from "./Pip.svelte";
 	import { moveSummary } from "./moves.ts";
@@ -37,7 +38,7 @@
 </script>
 
 <div class="moves">
-	<h2>{text.now.moves}</h2>
+	<h2><Icon name="moves" size={20} />{text.now.moves}</h2>
 	<div class="list scroll" bind:this={list} role="region" aria-label={text.now.movesList} tabindex="-1">
 		{#if st.rows.length === 0}
 			<p class="muted pad">{st.position ? text.now.noMoves : text.now.loading}</p>
@@ -96,17 +97,19 @@
 
 <style>
 	.moves { container-type: inline-size; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; min-height: 0; height: 100% }
-	.list { overflow: auto; min-height: 0; max-height: 100%; border-top: 1px solid var(--color-divider); position: relative }
+	h2 { display: flex; gap: 8px; align-items: center; font-size: 19px; padding: 2px 4px 6px }
+	h2 :global(svg) { color: var(--color-primary) }
+	.list { overflow: auto; min-height: 0; max-height: 100%; position: relative }
 	.pad { padding: 16px 0 }
 	table { table-layout: auto }
-	thead th { position: sticky; top: 0; background: var(--color-surface); z-index: 1 }
-	td { height: 40px !important }
+	thead th { position: sticky; top: 0; background: var(--color-raised); z-index: 1 }
+	td { height: 44px !important }
 	tr { cursor: pointer }
 	.nowrap { white-space: nowrap }
 	tr.on { background: var(--color-selected) }
 	tr.on td:first-child { box-shadow: inset 3px 0 var(--color-primary) }
 	tr.quiet td { color: var(--color-secondary) }
-	.pick { min-width: 36px; min-height: 28px; font: inherit; color: inherit; font-variant-numeric: tabular-nums }
+	.pick { min-width: 36px; min-height: 32px; font: inherit; color: inherit; font-variant-numeric: tabular-nums }
 	.who { display: inline-flex; align-items: center; gap: 8px; max-width: 14ch }
 	@container (max-width: 420px) {
 		.who { max-width: 10ch; gap: 5px }
