@@ -63,9 +63,10 @@ type Arena struct {
 	ladders    []*ladder
 	bots       map[int64]*bot
 	games      map[int64]*game
-	forming    int            // tables on their way to become games
-	rehearsals map[int64]int  // the practice tables among them, by owner
-	perIP      map[string]int // connections
+	forming    int                   // tables on their way to become games
+	rehearsals map[int64]int         // the practice tables among them, by owner
+	rehearsed  map[int64][]time.Time // when an owner's practice games of the last hour ended, oldest first
+	perIP      map[string]int        // connections
 	links      int
 	draining   bool
 	stopping   bool
@@ -150,6 +151,9 @@ func New(ctx context.Context, config Config) (*Arena, error) {
 		return nil, err
 	}
 	if err := a.loadMeetings(ctx); err != nil {
+		return nil, err
+	}
+	if a.rehearsed, err = a.store.rehearsed(ctx); err != nil {
 		return nil, err
 	}
 	return a, a.resume(ctx)
@@ -376,6 +380,11 @@ func (a *Arena) forgetMeetings(now time.Time) {
 			if l.met[key] = times; len(times) == 0 {
 				delete(l.met, key)
 			}
+		}
+	}
+	for owner := range a.rehearsed {
+		if a.lastRehearsals(owner, now); len(a.rehearsed[owner]) == 0 {
+			delete(a.rehearsed, owner)
 		}
 	}
 }

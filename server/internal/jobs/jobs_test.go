@@ -269,6 +269,62 @@ func TestRecompute(t *testing.T) {
 	}
 }
 
+// Whatever holds a recomputation up, the ladder is not locked for long: games go on finishing.
+func TestRecomputeLetsGoOfTheLadder(t *testing.T) {
+	o := open(t)
+	ann, bob, idle := o.bot("ann", "2p"), o.bot("bob", "2p"), o.bot("cat", "2p")
+	for i := range 3 {
+		o.play("ranked", time.Now().Add(time.Duration(i-9)*time.Hour), 0, idle, bob)
+	}
+	for i := range 3 {
+		o.play("ranked", time.Now().Add(time.Duration(i-3)*time.Hour), 0, ann, bob)
+	}
+	o.exec(`UPDATE ladders SET next_seq = $1 WHERE id = '2p'`, o.seq)
+	recompute := func(from int) {
+		o.exec(`INSERT INTO rating_recomputations (ladder_id, reason, from_seq, games_changed, games_replayed) VALUES ('2p', 'fault', $1, 1, 0)`, from)
+		o.exec(`INSERT INTO jobs (kind, key) VALUES ('recompute', '2p')`)
+		o.work("recompute")
+	}
+	recompute(1)
+	const version = `SELECT xmin::text::bigint FROM quick_ratings WHERE bot_id = $1`
+	before, untouched := o.one(`SELECT mu::bigint FROM quick_ratings WHERE bot_id = $1`, ann), o.one(version, idle)
+	o.exec(`UPDATE games SET void_kind = 'fault', voided_at = now(), quick_excluded = true WHERE seq = 5`)
+
+	blocker, err := o.owner.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer blocker.Rollback(context.Background())
+	if _, err := blocker.Exec(t.Context(), `SELECT FROM quick_ratings WHERE bot_id = $1 FOR UPDATE`, ann); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { defer close(done); recompute(5) }()
+	for deadline := time.Now().Add(5 * time.Second); o.one(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`) == 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the recomputation never met the lock")
+		}
+	}
+	finish, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if _, err := o.owner.Exec(finish, `UPDATE ladders SET next_seq = next_seq WHERE id = '2p'`); err != nil {
+		t.Errorf("no game can finish while the recomputation waits: %v", err)
+	}
+	if err := blocker.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	if o.one(`SELECT count(*) FROM rating_recomputations WHERE finished_at IS NULL`) != 0 || o.one(`SELECT mu::bigint FROM quick_ratings WHERE bot_id = $1`, ann) == before {
+		t.Error("the recomputation did not come to its end")
+	}
+	if n := o.one(`SELECT games_replayed FROM rating_recomputations ORDER BY id DESC LIMIT 1`); n != 2 {
+		t.Errorf("%d games are on record as replayed, want 2", n)
+	}
+	if o.one(version, idle) != untouched {
+		t.Error("a rating that did not change was written again")
+	}
+}
+
 // Every game is rated by the constants of its day, a bot's first one included.
 func TestRecomputeAcrossAChange(t *testing.T) {
 	o := open(t)
