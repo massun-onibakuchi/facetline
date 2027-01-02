@@ -3,17 +3,18 @@
 	import { integer } from "#lib/format.ts";
 	import { words } from "#lib/text.ts";
 	import BotName from "./BotName.svelte";
+	import CompareLink, { type Comparison } from "./CompareLink.svelte";
 	import Explain from "./Explain.svelte";
 	import RangeMark from "./RangeMark.svelte";
 	import type { HouseRow } from "./types.ts";
 	import { vocab } from "./vocab.ts";
 
 	/** The operator's bots with their official rating and interval, without rank. */
-	let { rows, compare }: { rows: HouseRow[]; compare: (id: number) => { href: string; on: boolean; blocked: boolean } } = $props();
+	let { rows, compare }: { rows: HouseRow[]; compare: (id: number) => Comparison } = $props();
 
 	const text = words(
-		{ list: "House bots", bot: "Bot", policy: "Policy", anchor: "Anchor, pinned at 1500", none: "No official rating yet", add: "Add to the chart", remove: "Remove from the chart", full: "The chart is full: remove a bot first", noRank: "House bots have no rank" },
-		{ list: "ハウスbot", bot: "bot", policy: "方策", anchor: "基準（1500に固定）", none: "公式レートはまだありません", add: "グラフに追加", remove: "グラフから外す", full: "グラフがいっぱいです。先に1つ外してください", noRank: "ハウスbotに順位はありません" },
+		{ list: "House bots", bot: "Bot", policy: "Policy", anchor: "Anchor, pinned at 1500", none: "No official rating yet", noRank: "House bots have no rank" },
+		{ list: "ハウスbot", bot: "bot", policy: "方策", anchor: "基準（1500に固定）", none: "公式レートはまだありません", noRank: "ハウスbotに順位はありません" },
 	);
 	const lang = $derived(page.data.lang);
 	const rated = $derived(rows.flatMap((r) => (r.official ? [r.official.low, r.official.high] : [])));
@@ -48,13 +49,7 @@
 					{/if}
 					<td class="num secondary">{integer(lang, row.quick.rating)}{#if row.quick.provisional}<span class="muted" aria-hidden="true">?</span>{/if}</td>
 					<td class="c-compare" data-sveltekit-reset="false">
-						{#if row.official}
-							{#if compare(row.bot.id).blocked}
-								<span class="button quiet" aria-disabled="true" title={text.now.full}>{text.now.add}</span>
-							{:else}
-								<a class="button quiet" href={compare(row.bot.id).href}>{compare(row.bot.id).on ? text.now.remove : text.now.add}</a>
-							{/if}
-						{/if}
+						{#if row.official}<CompareLink to={compare(row.bot.id)} quiet />{/if}
 					</td>
 				</tr>
 			{/each}
@@ -70,7 +65,6 @@
 	.anchor { color: var(--color-secondary) }
 	.rating { font: var(--font-rating); font-size: 22px }
 	.c-compare { text-align: right; white-space: nowrap }
-	.button[aria-disabled="true"] { opacity: .5; cursor: default }
 	tr:target { background: var(--color-selected) }
 	@media (max-width: 767px) { .house { min-width: 0 } .opt { display: none } .c-compare { display: none } th:last-child { display: none } }
 </style>

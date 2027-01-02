@@ -52,81 +52,84 @@ const sanctionSQL = `
 		` + sanctionInForce + `, s.public_note
 	FROM sanctions s JOIN cases c ON c.id = s.case_id `
 
-// profile reads the headline of a bot's page.
-func (s *Server) profile(ctx context.Context, id int64) (*botProfile, error) {
+// myBot is a bot as its owner sees it: the public profile and what only the owner is told.
+type myBot struct {
+	*botProfile
+	QueueAfter    *time.Time `json:"queue_after"`
+	TokenIssuedAt time.Time  `json:"token_issued_at"`
+	RenameAfter   *time.Time `json:"rename_after"`
+	ValidatedAt   *time.Time `json:"validated_at"`
+}
+
+// profiles reads the headlines of the bots b of accounts a that the rest of a query selects.
+func (s *Server) profiles(ctx context.Context, selection string, args ...any) ([]*myBot, error) {
 	settings, err := s.settings.get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	p := &botProfile{}
-	var run *ratingRun
-	var ladder string
-	if err := s.db.QueryRow(ctx, `SELECT ladder_id FROM bots WHERE id = $1`, id).Scan(&ladder); err != nil {
-		return nil, err
-	}
-	if run, err = s.currentRun(ctx, ladder); err != nil {
-		return nil, err
-	}
-	var runID int64
-	if run != nil {
-		runID = run.ID
-	}
-	var quick rating.Quick
-	var mu, sigma, rated, low, high *float64
-	var last *time.Time
-	var rank, rankLow, rankHigh *int
-	var listing string
-	var may, anchor bool
-	var v volume
-	err = s.db.QueryRow(ctx, `
+	rows, err := s.db.Query(ctx, `
 		SELECT `+refSQL+`, b.description, b.url, `+botStatusSQL+`, b.created_at,
+			(SELECT coalesce(jsonb_agg(jsonb_build_object('name', h.name, 'until', h.retired_at) ORDER BY h.retired_at DESC), '[]') FROM bot_name_history h WHERE h.bot_id = b.id),
 			q.mu, q.sigma, q.last_game_at, coalesce(q.games, 0) + late.games, coalesce(q.eliminations, 0) + late.eliminations,
-			`+eligible+`, l.anchor_bot_id IS NOT DISTINCT FROM b.id, o.rating, o.ci_low, o.ci_high, o.rank, o.rank_low, o.rank_high, coalesce(o.listing::text, ''),
-			(SELECT count(*) FROM official_ratings x JOIN bots b ON b.id = x.bot_id JOIN accounts a ON a.id = b.account_id
-			 WHERE x.run_id = $1 AND x.listing = 'listed' AND `+eligible+`),`+volumeSQL+`
+			l.anchor_bot_id IS NOT DISTINCT FROM b.id, o.rating, o.ci_low, o.ci_high, `+eligible+`, o.rank, o.rank_low, o.rank_high, r.as_of,`+unmetSQL+`,
+			(SELECT count(*) FROM official_ratings o JOIN bots b ON b.id = o.bot_id JOIN accounts a ON a.id = b.account_id WHERE o.run_id = l.current_run_id AND`+rankedSQL+`),
+			`+queueAfterSQL+`, b.token_issued_at, b.renamed_at, b.validated_at
 		FROM bots b JOIN accounts a ON a.id = b.account_id JOIN ladders l ON l.id = b.ladder_id LEFT JOIN quick_ratings q ON q.bot_id = b.id
-		LEFT JOIN official_ratings o ON o.run_id = $1 AND o.bot_id = b.id
+		LEFT JOIN rating_runs r ON r.id = l.current_run_id LEFT JOIN official_ratings o ON o.run_id = r.id AND o.bot_id = b.id
 		-- The quick rating's counts miss what was decided after a result was final: they hold the games
 		-- voided since, and lack those whose void was taken back since.
 		CROSS JOIN LATERAL (SELECT coalesce(sum(x.sign), 0) AS games, coalesce(sum(x.sign) FILTER (WHERE x.out), 0) AS eliminations FROM (
 			SELECT CASE WHEN g.void_kind IS NULL THEN 1 ELSE -1 END AS sign, bool_or(t.elimination_order > 0) AS out
 			FROM games g JOIN game_seats t ON t.game_id = g.id AND t.bot_id = b.id
 			WHERE g.ladder_id = b.ladder_id AND (g.void_kind IS NOT NULL OR g.quick_excluded) AND (g.void_kind IS NOT NULL) <> g.quick_excluded AND g.seq IS NOT NULL
-			GROUP BY g.id) x) late
-		WHERE b.id = $4`, runID, settings.Listing.Games, settings.Listing.RecentGames, id).
-		Scan(slices.Concat(p.Bot.ref(), []any{&p.Description, &p.URL, &p.Status, &p.CreatedAt, &mu, &sigma, &last, &p.Career.Games, &p.Career.Eliminations,
-			&may, &anchor, &rated, &low, &high, &rank, &rankLow, &rankHigh, &listing, &p.Ranked}, v.columns())...)
+			GROUP BY g.id) x) late `+selection, args...)
 	if err != nil {
 		return nil, err
 	}
-	class := rating.ClassOf(p.Bot.Kind == "house", anchor)
-	quick = settings.Quick.Start(class)
-	if mu != nil {
-		quick = rating.Quick{Mu: *mu, Sigma: *sigma, LastGame: *last}
-	}
-	p.Quick = quickOf(&settings.Quick, quick, time.Now())
-	now, unmet := v.unmet(&settings.Listing, may, listing)
-	if class != rating.General {
-		now, unmet = "house", []string{}
-	}
-	p.Unmet = unmet
-	if rated != nil {
-		p.Official = &officialRating{Rating: *rated, Low: *low, High: *high, Listing: now, AsOf: run.AsOf}
-		if now == "listed" {
-			p.Official.Rank, p.Official.RankLow, p.Official.RankHigh = rank, rankLow, rankHigh
+	now := time.Now()
+	all, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*myBot, error) {
+		b := &myBot{botProfile: &botProfile{}}
+		p := b.botProfile
+		var mu, sigma, rated, low, high *float64
+		var last, asOf, renamed *time.Time
+		var rank, rankLow, rankHigh *int
+		var may, anchor bool
+		if err := row.Scan(append(p.Bot.ref(), &p.Description, &p.URL, &p.Status, &p.CreatedAt, &p.NameHistory,
+			&mu, &sigma, &last, &p.Career.Games, &p.Career.Eliminations, &anchor, &rated, &low, &high, &may, &rank, &rankLow, &rankHigh, &asOf, &p.Unmet, &p.Ranked,
+			&b.QueueAfter, &b.TokenIssuedAt, &renamed, &b.ValidatedAt)...); err != nil {
+			return nil, err
 		}
-	}
-	rows, err := s.db.Query(ctx, `SELECT name, retired_at FROM bot_name_history WHERE bot_id = $1 ORDER BY retired_at DESC`, id)
+		class := rating.ClassOf(p.Bot.Kind == "house", anchor)
+		quick := settings.Quick.Start(class)
+		if mu != nil {
+			quick = rating.Quick{Mu: *mu, Sigma: *sigma, LastGame: *last}
+		}
+		p.Quick = quickOf(&settings.Quick, class, quick, now)
+		if rated != nil {
+			p.Official = &officialRating{Rating: *rated, Low: *low, High: *high, AsOf: *asOf}
+			if may {
+				p.Official.Rank, p.Official.RankLow, p.Official.RankHigh = rank, rankLow, rankHigh
+			}
+		}
+		if renamed != nil && now.Sub(*renamed) < renameEvery {
+			b.RenameAfter = new(renamed.Add(renameEvery))
+		}
+		return b, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	old, err := pgx.CollectRows(rows, pgx.RowToStructByPos[oldName])
-	if err != nil {
-		return nil, err
+	sanctions := map[int64][]sanction{}
+	for _, b := range all {
+		owner := b.Bot.Owner.ID
+		if _, known := sanctions[owner]; !known {
+			if sanctions[owner], err = s.sanctions(ctx, owner); err != nil {
+				return nil, err
+			}
+		}
+		b.Sanctions = sanctions[owner]
 	}
-	p.NameHistory = append([]oldName{}, old...)
-	p.Sanctions, err = s.sanctions(ctx, p.Bot.Owner.ID)
-	return p, err
+	return all, nil
 }
 
 func (s *Server) sanctions(ctx context.Context, account int64) ([]sanction, error) {
@@ -146,7 +149,14 @@ func (s *Server) getBot(r *http.Request, q *query) (any, error) {
 	if err := q.done(); err != nil {
 		return nil, err
 	}
-	return s.profile(r.Context(), id)
+	found, err := s.profiles(r.Context(), `WHERE b.id = $1`, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(found) == 0 {
+		return nil, errNotFound
+	}
+	return found[0].botProfile, nil
 }
 
 // botGames is the FROM and WHERE of a bot's ranked games under the filters that several operations
@@ -195,10 +205,15 @@ func (s *Server) listBotGames(r *http.Request, q *query) (any, error) {
 	if err := q.done(); err != nil {
 		return nil, err
 	}
-	if _, err := s.refsOne(ctx, id); err != nil {
+	bot, err := s.refsOne(ctx, id)
+	if err != nil {
 		return nil, err
 	}
 	b := botGames{args: []any{id}}
+	if bot.Kind == "house" {
+		// A house bot may hold several seats of a table: the game counts once, with the best of them.
+		b.where = append(b.where, "NOT EXISTS (SELECT FROM game_seats x WHERE x.game_id = s.game_id AND x.bot_id = s.bot_id AND (x.placement, x.seat) < (s.placement, s.seat))")
+	}
 	b.where = append(b.where, map[string]string{"exclude": "g.void_kind IS NULL", "only": "g.void_kind IS NOT NULL"}[void])
 	b.add("s.finished_at <= ?", page.Until)
 	if from != nil {
@@ -238,18 +253,12 @@ func (s *Server) listBotGames(r *http.Request, q *query) (any, error) {
 	const delta = `(SELECT l.mu_after - l.mu_before FROM quick_rating_log l WHERE l.ladder_id = g.ladder_id AND l.seq = g.seq AND l.seat = s.seat AND g.void_kind IS NULL)`
 	key := map[string]string{"finished_at": "s.finished_at", "placement": "s.placement", "prestige": "s.prestige", "purchased_cards": "s.purchased_cards", "quick_delta": delta}[sort]
 	type row struct {
-		Game           *game    `json:"game"`
-		Seat           int      `json:"seat"`
-		Placement      int      `json:"placement"`
-		SharedPlace    bool     `json:"shared_place"`
-		Prestige       int      `json:"prestige"`
-		PurchasedCards int      `json:"purchased_cards"`
-		Eliminated     *string  `json:"eliminated"`
-		QuickDelta     *float64 `json:"quick_delta"`
+		Game *game `json:"game"`
+		Seat int   `json:"seat"`
 	}
 	args := append(b.args, limit+1, page.Skip)
-	rows, err := s.db.Query(ctx, fmt.Sprintf(`SELECT s.game_id, s.seat, s.placement, %s > 1, s.prestige, s.purchased_cards, s.elimination_reason::text, %s%s
-		ORDER BY %s %s NULLS LAST, s.game_id %s LIMIT $%d OFFSET $%d`, sharing, delta, b.sql(), key, order, order, len(args)-1, len(args)), args...)
+	rows, err := s.db.Query(ctx, fmt.Sprintf(`SELECT s.game_id, s.seat%s
+		ORDER BY %s %s NULLS LAST, s.game_id %s LIMIT $%d OFFSET $%d`, b.sql(), key, order, order, len(args)-1, len(args)), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -257,7 +266,7 @@ func (s *Server) listBotGames(r *http.Request, q *query) (any, error) {
 	var ids []int64
 	var game int64
 	var x row
-	if _, err := pgx.ForEachRow(rows, []any{&game, &x.Seat, &x.Placement, &x.SharedPlace, &x.Prestige, &x.PurchasedCards, &x.Eliminated, &x.QuickDelta}, func() error {
+	if _, err := pgx.ForEachRow(rows, []any{&game, &x.Seat}, func() error {
 		all, ids = append(all, x), append(ids, game)
 		return nil
 	}); err != nil {
@@ -292,21 +301,14 @@ func (s *Server) refsOne(ctx context.Context, id int64) (botRef, error) {
 	return botRef{}, errNotFound
 }
 
-type quickPoint struct {
-	GameID     int64     `json:"game_id"`
-	Seq        int64     `json:"seq"`
-	FinishedAt time.Time `json:"finished_at"`
-	Rating     float64   `json:"rating"`
-	Sigma      float64   `json:"sigma"`
-}
-
 func (s *Server) getBotRatings(r *http.Request, q *query) (any, error) {
 	ctx := r.Context()
 	id, err := pathID(r, "bot_id")
 	if err != nil {
 		return nil, err
 	}
-	_, from := q.period(time.Now())
+	now := time.Now()
+	_, from := q.period(now)
 	if err := q.done(); err != nil {
 		return nil, err
 	}
@@ -318,45 +320,11 @@ func (s *Server) getBotRatings(r *http.Request, q *query) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.db.Query(ctx, `
-		SELECT s.game_id, l.seq, s.finished_at, l.mu_after, l.sigma_after
-		FROM game_seats s JOIN games g ON g.id = s.game_id JOIN quick_rating_log l ON l.ladder_id = g.ladder_id AND l.seq = g.seq AND l.seat = s.seat
-		WHERE s.bot_id = $1 AND s.finished_at >= $2 ORDER BY l.seq`, id, from)
+	quick, err := s.quickPoints(ctx, bot.Ladder, []int64{id}, from, now, 1000)
 	if err != nil {
 		return nil, err
 	}
-	quick, err := pgx.CollectRows(rows, pgx.RowToStructByPos[quickPoint])
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"official": append([]ratingPoint{}, official[id]...), "quick": thin(quick, 1000), "quick_games": len(quick)}, nil
-}
-
-// thin leaves at most a number of points: of every stretch its highest, its lowest and its last.
-func thin(points []quickPoint, most int) []quickPoint {
-	if len(points) <= most {
-		return append([]quickPoint{}, points...)
-	}
-	stretches := most / 3
-	kept := make([]quickPoint, 0, most)
-	for i := range stretches {
-		part := points[i*len(points)/stretches : (i+1)*len(points)/stretches]
-		high, low, last := 0, 0, len(part)-1
-		for k, p := range part {
-			if p.Rating > part[high].Rating {
-				high = k
-			}
-			if p.Rating < part[low].Rating {
-				low = k
-			}
-		}
-		at := []int{high, low, last}
-		slices.Sort(at)
-		for _, k := range slices.Compact(at) {
-			kept = append(kept, part[k])
-		}
-	}
-	return kept
+	return map[string]any{"official": append([]ratingPoint{}, official[id]...), "quick": append([]quickPoint{}, quick[id]...)}, nil
 }
 
 func (s *Server) getBotActivity(r *http.Request, q *query) (any, error) {
@@ -425,8 +393,17 @@ func (s *Server) getBotActivity(r *http.Request, q *query) (any, error) {
 		covered = created
 	}
 	return map[string]any{
-		"tz": name, "covered_from": covered, "total_games": total, "active_days": activeDays, "last_finished_at": latest, "buckets": buckets,
+		"tz": name, "covered_from": covered, "covered_days": daysOf(covered, now, zone), "total_games": total, "active_days": activeDays, "last_finished_at": latest, "buckets": buckets,
 	}, nil
+}
+
+// daysOf counts the days of a zone's calendar that a span touches.
+func daysOf(from, to time.Time, zone *time.Location) int {
+	date := func(t time.Time) time.Time {
+		year, month, day := t.In(zone).Date()
+		return time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+	}
+	return int(date(to).Sub(date(from)).Hours()/24) + 1
 }
 
 // midnight returns when a day of the calendar begins in a zone. Where the clocks are put forward at

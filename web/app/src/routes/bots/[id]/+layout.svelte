@@ -22,7 +22,7 @@
 			back: "Standings", names: "Name history", until: "until", tabs: "Bot pages", overview: "Overview", activity: "Activity", statistics: "Statistics", history: "Game history",
 			rank: "Rank", of: "of", rankRange: (a: number, b: number) => `Likely place ${a}–${b}`, asOf: "estimated", official: "Official rating", noOfficial: "No official rating yet",
 			quick: "Quick rating", career: "Career games", lifetime: "All valid ranked games of this bot, lifetime", dropout: "Dropout", of2: (a: number, b: number) => `${integer(page.data.lang, a)} of ${integer(page.data.lang, b)} games`,
-			house: "House bot", houseWhy: "No rank", provisional: "Provisional", unlisted: "Unlisted", suspended: "Suspended", review: "Held for review",
+			house: "House bot", houseWhy: "No rank", suspended: "Suspended", review: "Held for review",
 			status: { pending: "Not yet active", active: "Active", paused: "Paused", revalidate: "Awaiting re-validation", suspended: "Suspended", retired: "Retired" },
 			sanction: "Sanction in force", sanctionEnds: "until", 
 			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `${name} by @${owner} on the ${ladder} ladder of ${BRAND}${rating}${rank}.`,
@@ -31,7 +31,7 @@
 			back: "ランキング", names: "名前の履歴", until: "まで", tabs: "botのページ", overview: "概要", activity: "アクティビティ", statistics: "統計", history: "対戦履歴",
 			rank: "順位", of: "/", rankRange: (a: number, b: number) => `順位の推定範囲 ${a}–${b}位`, asOf: "推定時刻", official: "公式レート", noOfficial: "公式レートはまだありません",
 			quick: "速報レート", career: "通算対局数", lifetime: "このbotの有効なランク対局すべて（通算）", dropout: "脱落率", of2: (a: number, b: number) => `${integer(page.data.lang, b)}局中${integer(page.data.lang, a)}局`,
-			house: "ハウスbot", houseWhy: "順位なし", provisional: "暫定", unlisted: "掲載なし", suspended: "停止中", review: "確認中",
+			house: "ハウスbot", houseWhy: "順位なし", suspended: "停止中", review: "確認中",
 			status: { pending: "稼働前", active: "稼働中", paused: "休止中", revalidate: "再検証待ち", suspended: "停止中", retired: "引退済み" },
 			sanction: "処分中", sanctionEnds: "まで", 
 			description: (name: string, owner: string, ladder: string, rating: string, rank: string) => `${BRAND}の${ladder}部門の${name}（@${owner}）${rating}${rank}。`,
@@ -47,9 +47,8 @@
 		if (bot.kind === "house") return "house";
 		if (p.status === "suspended") return "suspended";
 		if (official && official.rank !== null) return "ranked";
-		if (p.status !== "active" || p.unmet.includes("inactive")) return "unlisted";
 		if (p.unmet.includes("review")) return "review";
-		return "provisional";
+		return "unlisted";
 	});
 	const reason = $derived(
 		standing === "unlisted" && p.status !== "active" ? text.now.status[p.status] : p.unmet.map((u) => unmet.now[u]).join(" · "),
@@ -123,7 +122,7 @@
 				{:else if standing === "house"}
 					<span class="big word">{text.now.house}</span> <span class="note">{text.now.houseWhy}</span>
 				{:else}
-					<span class="big word">{standing === "suspended" ? text.now.suspended : standing === "unlisted" ? text.now.unlisted : standing === "review" ? text.now.review : text.now.provisional}</span>
+					<span class="big word">{standing === "suspended" ? text.now.suspended : standing === "review" ? text.now.review : vocab.now.unlisted}</span>
 					<span class="note">{reason}</span>
 				{/if}
 			</dd>

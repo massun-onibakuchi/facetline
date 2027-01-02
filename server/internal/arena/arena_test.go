@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"math/rand/v2"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
@@ -215,6 +217,38 @@ func TestRankedGames(t *testing.T) {
 	} {
 		if n := h.query(sql); n != 0 {
 			t.Errorf("%s: %d", what, n)
+		}
+	}
+}
+
+// A bot that misses a ready_check is told that it no longer waits: only so does it know to ask again.
+func TestMissedReadyCheck(t *testing.T) {
+	t.Parallel()
+	h := open(t, "ready_check_ms", "50")
+	h.houseBots()
+	ws, _, err := websocket.Dial(t.Context(), h.url(h.public), &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer " + h.bot("ann", "2p", true)}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ws.CloseNow()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	for checks := 0; checks < 2; {
+		_, text, err := ws.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m struct{ Type, Reason string }
+		if err := json.Unmarshal(text, &m); err != nil {
+			t.Fatal(err)
+		}
+		if m.Type == "notice" && m.Reason == "ready_timeout" {
+			checks++
+		} else if m.Type != "hello" {
+			continue
+		}
+		if err := ws.Write(ctx, websocket.MessageText, []byte(`{"type":"ready","mode":"ranked","count":1}`)); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

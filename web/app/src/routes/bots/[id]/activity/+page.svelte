@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { BRAND } from "#lib/brand.ts";
 	import { page } from "$app/state";
-	import { DAY, dayKey, dayName, dayShort } from "#lib/charts/axis.ts";
+	import { dayKey, dayName, dayShort } from "#lib/charts/axis.ts";
 	import ColumnChart, { type Column } from "#lib/charts/ColumnChart.svelte";
 	import { integer } from "#lib/format.ts";
 	import GamesTable from "#lib/rating/GamesTable.svelte";
 	import Pager from "#lib/rating/Pager.svelte";
 	import PeriodSwitch from "#lib/rating/PeriodSwitch.svelte";
-	import { DAYS } from "#lib/rating/types.ts";
 	import { joinTrail, withQuery } from "#lib/rating/url.ts";
 	import { vocab } from "#lib/rating/vocab.ts";
 	import { words } from "#lib/text.ts";
@@ -47,8 +46,7 @@
 		const name = weekly ? text.now.week(dayName(lang, from, tz)) : dayName(lang, from, tz);
 		return { name, tick: dayShort(lang, from, tz), value: to <= covered ? null : b.games, partial: b.partial, selected: key === data.day, href: here({ day: key, after: null }) };
 	}));
-	const denominator = $derived(a ? Math.min(DAYS[data.period], Math.max(1, Math.ceil((Date.now() - covered) / DAY))) : 0);
-	const unavailable = $derived(columns.some((c) => c.value === null) || (a !== null && covered > Date.now() - DAYS[data.period] * DAY));
+	const unavailable = $derived(a !== null && covered > Date.parse(a.buckets[0]!.from));
 	const chosenBucket = $derived(a?.buckets.find((b) => dayKey(Date.parse(b.from), tz) === data.day));
 </script>
 
@@ -60,7 +58,7 @@
 	<div class="head dense">
 		<h2 id="activity">{text.now.heading}</h2>
 		<PeriodSwitch value={data.period} href={(p) => here({ period: p, day: null, after: null })} />
-		{#if a}<span class="range secondary">{dayShort(lang, Math.max(covered, Date.now() - DAYS[data.period] * DAY), tz)} – {dayShort(lang, Date.now(), tz)}</span>{/if}
+		{#if a}<span class="range secondary">{dayShort(lang, covered, tz)} – {dayShort(lang, Date.now(), tz)}</span>{/if}
 	</div>
 
 	{#if !a}
@@ -73,7 +71,7 @@
 				<p class="caption">{text.now.partial}{#if unavailable}{" "}{text.now.coverage(dayShort(lang, covered, tz))}{/if}</p>
 			</div>
 			<dl class="totals">
-				<div><dt>{text.now.active}</dt><dd class="num">{integer(lang, a.active_days)} / {integer(lang, denominator)}</dd></div>
+				<div><dt>{text.now.active}</dt><dd class="num">{integer(lang, a.active_days)} / {integer(lang, a.covered_days)}</dd></div>
 				<div><dt>{text.now.total}</dt><dd class="num">{integer(lang, a.total_games)}</dd></div>
 				<div><dt>{text.now.last}</dt><dd>{#if a.last_finished_at}<When at={a.last_finished_at} as="ago" />{:else}<span class="muted">{text.now.never}</span>{/if}</dd></div>
 			</dl>
@@ -86,7 +84,7 @@
 				{#if chosenBucket && data.games}
 					<h2 id="day">{weekly ? text.now.week(dayName(lang, Date.parse(chosenBucket.from), tz)) : dayName(lang, Date.parse(chosenBucket.from), tz)}</h2>
 					<GamesTable games={data.games.games} columns={["time", "game", "place", "opponents", "delta", "replay"]} caption={text.now.selected(dayName(lang, Date.parse(chosenBucket.from), tz))} />
-					<Pager total={data.games.total} size={data.size} trail={data.trail} next={data.games.next} label={text.now.day} href={(t) => here({ after: joinTrail(t) })} />
+					<Pager total={data.games.total} shown={data.games.games.length} size={data.size} trail={data.trail} next={data.games.next} label={text.now.day} href={(t) => here({ after: joinTrail(t) })} />
 				{:else}
 					<p class="muted">{text.now.noDay}</p>
 				{/if}

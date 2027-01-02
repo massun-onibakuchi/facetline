@@ -265,16 +265,20 @@ func (s *Server) listGames(r *http.Request, q *query) (any, error) {
 	return map[string]any{"games": games, "next": next}, nil
 }
 
-// reportsKept is how long published thought reports exist.
-const reportsKept = 400 * 24 * time.Hour
+// reportsSQL is the condition that the published game g has thought reports. They exist for 400 days.
+const reportsSQL = `(g.has_reports AND g.finished_at > now() - interval '400 days')`
 
 // finished returns a stored game. Practice games are nobody's business: it does not find them.
 func (s *Server) finished(ctx context.Context, id int64) (*gameDetail, error) {
-	return s.stored(ctx, id, `g.mode <> 'practice'`)
+	return s.stored(ctx, publicSQL, id)
 }
 
-func (s *Server) stored(ctx context.Context, id int64, condition string) (*gameDetail, error) {
-	games, err := s.scanGames(ctx, gameSQL+`WHERE g.id = $1 AND g.status <> 'live' AND `+condition+` ORDER BY s.seat`, id)
+// publicSQL is the condition that anybody may see the game g.
+const publicSQL = `g.mode <> 'practice'`
+
+// stored returns the game $1 once it is over, if a condition on it holds.
+func (s *Server) stored(ctx context.Context, condition string, args ...any) (*gameDetail, error) {
+	games, err := s.scanGames(ctx, gameSQL+`WHERE g.id = $1 AND g.status <> 'live' AND `+condition+` ORDER BY s.seat`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -282,10 +286,14 @@ func (s *Server) stored(ctx context.Context, id int64, condition string) (*gameD
 		return nil, errNotFound
 	}
 	d := &gameDetail{game: games[0]}
+	id := d.ID
 	var reports bool
-	var published *time.Time
-	if err := s.db.QueryRow(ctx, `SELECT ruleset_id, initial_ms, increment_ms, published_at, has_reports FROM games WHERE id = $1`, id).
-		Scan(&d.Ruleset, &d.TimeControl.InitialMS, &d.TimeControl.IncrementMS, &published, &reports); err != nil {
+	var rules string
+	if err := s.db.QueryRow(ctx, `SELECT ruleset_id, initial_ms, increment_ms, published_at IS NOT NULL, `+reportsSQL+` FROM games g WHERE id = $1`, id).
+		Scan(&rules, &d.TimeControl.InitialMS, &d.TimeControl.IncrementMS, &d.Published, &reports); err != nil {
+		return nil, err
+	}
+	if d.Ruleset, err = s.ruleset(rules); err != nil {
 		return nil, err
 	}
 	d.Result = []byte("null")
@@ -319,7 +327,7 @@ func (s *Server) stored(ctx context.Context, id int64, condition string) (*gameD
 			d.StandinPolicy = &policy
 		}
 	}
-	if d.Published = published != nil; d.Published {
+	if d.Published {
 		link := func(file string) string {
 			if d.Mode == "practice" {
 				return fmt.Sprintf("%s/v1/me/games/%d/files/%s", s.PublicURL, id, file)
@@ -327,7 +335,7 @@ func (s *Server) stored(ctx context.Context, id int64, condition string) (*gameD
 			return s.DataURL + "/" + fileKeys[file](id)
 		}
 		d.Files = gameFiles{Record: link("record"), Replay: link("replay")}
-		if reports && time.Since(*d.FinishedAt) < reportsKept {
+		if reports {
 			d.Files.Reports = link("reports")
 		}
 	}
@@ -360,24 +368,30 @@ func (s *Server) getGame(r *http.Request, q *query) (any, error) {
 // fileKeys names a game's files in the buckets by their names in the API.
 var fileKeys = map[string]func(game int64) string{"record": objects.RecordKey, "replay": objects.ReplayKey, "reports": objects.ReportsKey}
 
-func (s *Server) gameFile(kind string) func(r *http.Request, q *query) (any, error) {
-	return func(r *http.Request, q *query) (any, error) {
-		id, err := pathID(r, "game_id")
-		if err != nil {
-			return nil, err
-		}
-		if err := q.done(); err != nil {
-			return nil, err
-		}
-		d, err := s.finished(r.Context(), id)
-		if err != nil {
-			return nil, err
-		}
-		if to := map[string]string{"record": d.Files.Record, "replay": d.Files.Replay, "reports": d.Files.Reports}[kind]; to != "" {
-			return redirect(to), nil
-		}
-		return nil, errNotFound
+// fileOf returns the key of a file of the game $1, if it exists and a condition on the game holds.
+func (s *Server) fileOf(ctx context.Context, file, condition string, args ...any) (string, error) {
+	key, ok := fileKeys[file]
+	if !ok {
+		return "", errNotFound
 	}
+	if file == "reports" {
+		condition += ` AND ` + reportsSQL
+	}
+	var id int64
+	err := s.db.QueryRow(ctx, `SELECT g.id FROM games g WHERE g.id = $1 AND g.published_at IS NOT NULL AND `+condition, args...).Scan(&id)
+	return key(id), err
+}
+
+func (s *Server) getGameFile(r *http.Request, q *query) (any, error) {
+	id, err := pathID(r, "game_id")
+	if err != nil {
+		return nil, err
+	}
+	if err := q.done(); err != nil {
+		return nil, err
+	}
+	key, err := s.fileOf(r.Context(), r.PathValue("file"), publicSQL, id)
+	return redirect(s.DataURL + "/" + key), err
 }
 
 func (s *Server) getGameSnapshot(r *http.Request, q *query) (any, error) {

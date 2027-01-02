@@ -31,13 +31,16 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
   const termination = ends.find((t) => t === url.searchParams.get("termination"));
   const opponentClass = (["house", "general"] as const).find((c) => c === url.searchParams.get("class"));
   const eliminated = url.searchParams.get("eliminated");
-  // A cursor holds for the query it came with, and a period ends now: a list keeps the moment it began.
-  const [start, ...trail] = trailOf(url);
-  const began = start && /^\d{13}$/.test(start) ? Number(start) : Date.now();
+  // A cursor holds for the query it came with, while a period ends now and a date is a different moment in
+  // every time zone: a list keeps the moments it began with.
+  const [first = "", ...trail] = trailOf(url);
+  const kept = /^(\d{13})?-(\d{13})?$/.exec(first);
   const opponent = ids(url, "opponent"), owner = ids(url, "opponent_owner");
   const dayFrom = url.searchParams.get("from"), dayTo = url.searchParams.get("to");
-  const from = range === "custom" ? startOf(dayFrom) : range === "all" ? undefined : periodStart(range, new Date(began)).toISOString();
-  const to = range === "custom" ? startOf(dayTo, 1) : undefined;
+  const moment = (ms: string | undefined) => (ms ? new Date(Number(ms)).toISOString() : undefined);
+  const from = kept ? moment(kept[1]) : range === "custom" ? startOf(dayFrom) : range === "all" ? undefined : periodStart(range).toISOString();
+  const to = kept ? moment(kept[2]) : range === "custom" ? startOf(dayTo, 1) : undefined;
+  const span = [from, to].map((at) => (at ? Date.parse(at) : "")).join("-");
   const filters = {
     range, from: dayFrom ?? "", to: dayTo ?? "", sort, order, termination, opponentClass, opponent, owner,
     seat: whole(url, "seat", 0, 3), placement: whole(url, "placement", 1, 4), credited: whole(url, "credited_place", 1, 4),
@@ -61,5 +64,5 @@ export const load: PageLoad = async ({ fetch, params, url }) => {
       return orFail(Promise.reject(problem));
     }),
   ]);
-  return { filters, chips, listing, trail, began, size: SIZE };
+  return { filters, chips, listing, trail, span, size: SIZE };
 };

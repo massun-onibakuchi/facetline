@@ -102,11 +102,11 @@ paths:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/Standings'}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
 
-  /v1/ladders/{ladder}/standings/provisional:
+  /v1/ladders/{ladder}/standings/quick:
     get:
       tags: [ladders]
-      operationId: getProvisionalStandings
-      summary: Bots not yet listed, by quick rating, without rank.
+      operationId: getQuickStandings
+      summary: All general bots by quick rating, with the official rank of those that have one.
       parameters:
         - {$ref: '#/components/parameters/Ladder'}
         - {name: q, in: query, schema: {type: string, maxLength: 39}}
@@ -122,7 +122,7 @@ paths:
                 required: [run, rows, next]
                 properties:
                   run: {$ref: '#/components/schemas/CurrentRun'}
-                  rows: {type: array, items: {$ref: '#/components/schemas/ProvisionalRow'}}
+                  rows: {type: array, items: {$ref: '#/components/schemas/QuickRow'}}
                   next: {$ref: '#/components/schemas/Next'}
         '4XX': {$ref: '#/components/responses/Problem'}
 
@@ -163,6 +163,24 @@ paths:
         - {$ref: '#/components/parameters/Period'}
       responses:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/RatingHistory'}}}}
+        '4XX': {$ref: '#/components/responses/Problem'}
+
+  /v1/ladders/{ladder}/rating-history/quick:
+    get:
+      tags: [ladders]
+      operationId: getQuickRatingHistory
+      summary: Quick ratings over time for up to eight bots.
+      description: |
+        Without `bot`, the eight general bots with the highest quick rating among those with a
+        rated game in the period. With it, any bots of the ladder. Every point
+        is the rating after a real game: the last one of each step. The step follows from the time
+        since the first game drawn and leaves about 200 points per bot at most.
+      parameters:
+        - {$ref: '#/components/parameters/Ladder'}
+        - {name: bot, in: query, explode: true, schema: {type: array, maxItems: 8, items: {type: integer}}}
+        - {$ref: '#/components/parameters/Period'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/QuickRatingHistory'}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /v1/ladders/{ladder}/head-to-head:
@@ -286,37 +304,20 @@ paths:
         '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/GameDetail'}}}}
         '4XX': {$ref: '#/components/responses/Problem'}
 
-  /v1/games/{game_id}/record:
+  /v1/games/{game_id}/files/{file}:
     get:
       tags: [games]
-      operationId: getGameRecord
-      summary: The facetline-record-v1 record of a finished game.
-      description: Setup, every decision with its charged time, eliminations and the result. Replays to the same result with the engine.
+      operationId: getGameFile
+      summary: The record, replay bundle or thought reports of a finished game.
+      description: |
+        `record` (`Record`): setup, every decision with its charged time, eliminations and the
+        result; replays to the same result with the engine. `replay` (`ReplayBundle`): what a viewer
+        needs without knowing the rules. `reports` (`GameReports`): self-reported analysis the bots
+        attached to their decisions, kept for 400 days. 404 until the game is published, and for
+        reports also after that time or if no seat reported.
       parameters:
         - {$ref: '#/components/parameters/GameId'}
-      responses:
-        '302': {$ref: '#/components/responses/DataRedirect'}
-        '4XX': {$ref: '#/components/responses/Problem'}
-
-  /v1/games/{game_id}/replay:
-    get:
-      tags: [games]
-      operationId: getGameReplay
-      summary: The replay bundle of a finished game (`ReplayBundle`).
-      parameters:
-        - {$ref: '#/components/parameters/GameId'}
-      responses:
-        '302': {$ref: '#/components/responses/DataRedirect'}
-        '4XX': {$ref: '#/components/responses/Problem'}
-
-  /v1/games/{game_id}/reports:
-    get:
-      tags: [games]
-      operationId: getGameReports
-      summary: Self-reported analysis the bots attached to their decisions (`GameReports`).
-      description: Published only once the game is over and kept for 400 days. 404 while it is live, after that time, or if no seat reported.
-      parameters:
-        - {$ref: '#/components/parameters/GameId'}
+        - {$ref: '#/components/parameters/GameFile'}
       responses:
         '302': {$ref: '#/components/responses/DataRedirect'}
         '4XX': {$ref: '#/components/responses/Problem'}
@@ -790,6 +791,16 @@ paths:
         '4XX': {$ref: '#/components/responses/Problem'}
 
   /v1/me/bots/{bot_id}:
+    get:
+      tags: [account]
+      operationId: getMyBot
+      summary: One of the account's bots.
+      security: [{session: []}, {token: [read]}]
+      parameters:
+        - {$ref: '#/components/parameters/BotId'}
+      responses:
+        '200': {description: OK, content: {application/json: {schema: {$ref: '#/components/schemas/MyBot'}}}}
+        '4XX': {$ref: '#/components/responses/Problem'}
     patch:
       tags: [account]
       operationId: updateBot
@@ -895,7 +906,7 @@ paths:
       security: [{session: []}, {token: [read]}]
       parameters:
         - {$ref: '#/components/parameters/GameId'}
-        - {name: file, in: path, required: true, schema: {enum: [record, replay, reports]}}
+        - {$ref: '#/components/parameters/GameFile'}
       responses:
         '302': {$ref: '#/components/responses/DataRedirect'}
         '4XX': {$ref: '#/components/responses/Problem'}
@@ -963,9 +974,9 @@ paths:
       operationId: createWebhook
       summary: Add a webhook. The signing secret is returned once.
       description: |
-        Deliveries are JSON `Notification` bodies. `X-Facetline-Signature` is `t=<unix seconds>,v1=<hex>`, where
+        Deliveries are JSON `Notification` bodies without `read`. `X-Facetline-Signature` is `t=<unix seconds>,v1=<hex>`, where
         the second part is the HMAC-SHA256 of `<t>.<body>` with the webhook's secret. Compare it in constant
-        time and refuse old times. Only public https hosts are accepted, and redirects are not followed.
+        time and refuse old times. Only public https hosts on port 443 are accepted, by name, and redirects are not followed.
       security: [{session: []}, {token: [write]}]
       requestBody:
         required: true
@@ -976,7 +987,7 @@ paths:
               required: [url, kinds]
               properties:
                 url: {type: string, format: uri, pattern: '^https://'}
-                kinds: {type: array, items: {$ref: '#/components/schemas/NotificationKind'}}
+                kinds: {type: array, minItems: 1, items: {$ref: '#/components/schemas/NotificationKind'}}
       responses:
         '201':
           description: Created
@@ -1453,6 +1464,7 @@ components:
   parameters:
     Ladder: {name: ladder, in: path, required: true, schema: {$ref: '#/components/schemas/LadderId'}}
     GameId: {name: game_id, in: path, required: true, schema: {type: integer, minimum: 1}}
+    GameFile: {name: file, in: path, required: true, schema: {enum: [record, replay, reports]}}
     BotId: {name: bot_id, in: path, required: true, schema: {type: integer, minimum: 1}}
     Cursor: {name: cursor, in: query, schema: {type: string}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
@@ -1535,24 +1547,19 @@ components:
         sigma: {type: number}
         low: {type: number}
         high: {type: number}
-        provisional: {type: boolean}
-
-    Listing:
-      description: 'listed: ranked. provisional: a volume condition is unmet. review: held for staff. inactive: paused, retired or suspended. house: operator bot.'
-      enum: [listed, provisional, review, inactive, house]
+        provisional: {type: boolean, description: The uncertainty is still large; says nothing about the official rank.}
 
     Official:
       description: Simultaneous estimate of one rating run with its 95% bootstrap interval.
       type: object
-      required: [rating, low, high, rank, rank_low, rank_high, listing, as_of]
+      required: [rating, low, high, rank, rank_low, rank_high, as_of]
       properties:
         rating: {type: number}
         low: {type: number}
         high: {type: number}
-        rank: {type: [integer, 'null']}
+        rank: {type: [integer, 'null'], description: Null for a house bot and for a bot with unmet conditions.}
         rank_low: {type: [integer, 'null']}
         rank_high: {type: [integer, 'null']}
-        listing: {$ref: '#/components/schemas/Listing'}
         as_of: {type: string, format: date-time}
 
     Run:
@@ -1639,19 +1646,20 @@ components:
         rows: {type: array, items: {$ref: '#/components/schemas/StandingRow'}}
         next: {$ref: '#/components/schemas/Next'}
 
-    ProvisionalRow:
+    QuickRow:
       type: object
-      required: [bot, quick, games, listing, unmet]
+      required: [bot, quick, games, rank, unmet]
       properties:
         bot: {$ref: '#/components/schemas/BotRef'}
         quick: {$ref: '#/components/schemas/Quick'}
         games: {type: integer}
-        listing: {$ref: '#/components/schemas/Listing'}
+        rank: {type: [integer, 'null'], description: The official rank.}
         unmet: {$ref: '#/components/schemas/Unmet'}
 
     Unmet:
       description: |
-        Listing conditions the bot does not meet. games, recent_games: too few in the window.
+        Why the bot has no official rank; empty for a ranked bot and for a house bot. The volume
+        conditions are those of the current run. games, recent_games: too few in the window.
         house_games, general_games: too few with that class of opponent. review: held for staff.
         inactive: paused, retired or suspended.
       type: array
@@ -1693,6 +1701,31 @@ components:
             properties:
               bot: {$ref: '#/components/schemas/BotRef'}
               points: {type: array, items: {$ref: '#/components/schemas/RatingPoint'}}
+
+    QuickPoint:
+      description: The quick rating of a bot after a game.
+      type: object
+      required: [game_id, finished_at, rating, sigma]
+      properties:
+        game_id: {type: integer}
+        finished_at: {type: string, format: date-time}
+        rating: {type: number}
+        sigma: {type: number}
+
+    QuickRatingHistory:
+      type: object
+      required: [ladder, period, series]
+      properties:
+        ladder: {$ref: '#/components/schemas/LadderId'}
+        period: {type: string}
+        series:
+          type: array
+          items:
+            type: object
+            required: [bot, points]
+            properties:
+              bot: {$ref: '#/components/schemas/BotRef'}
+              points: {type: array, items: {$ref: '#/components/schemas/QuickPoint'}}
 
     HeadToHead:
       type: object
@@ -1775,7 +1808,7 @@ components:
       required: [seat, prestige]
       properties:
         seat: {$ref: './bot-protocol.schema.yaml#/$defs/Seat'}
-        prestige: {type: integer}
+        prestige: {type: integer, description: 'Seat total; includes stand-in play when `eliminated` is set.'}
         eliminated:
           oneOf: [{$ref: './bot-protocol.schema.yaml#/$defs/EliminationReason'}, {type: 'null'}]
         bot: {$ref: '#/components/schemas/BotRef'}
@@ -1827,7 +1860,7 @@ components:
         - type: object
           required: [ruleset, time_control, published, files]
           properties:
-            ruleset: {type: string}
+            ruleset: {$ref: './bot-protocol.schema.yaml#/$defs/Ruleset'}
             time_control: {$ref: './bot-protocol.schema.yaml#/$defs/TimeControl'}
             result:
               oneOf: [{$ref: './bot-protocol.schema.yaml#/$defs/Result'}, {type: 'null'}]
@@ -2089,9 +2122,7 @@ components:
         quick: {$ref: '#/components/schemas/Quick'}
         official:
           oneOf: [{$ref: '#/components/schemas/Official'}, {type: 'null'}]
-        unmet:
-          $ref: '#/components/schemas/Unmet'
-          description: Why the bot has no rank; empty when it is listed or is a house bot.
+        unmet: {$ref: '#/components/schemas/Unmet'}
         ranked: {type: integer, description: Ranked entries on the bot's ladder.}
         career:
           description: All valid finished ranked games of this registration.
@@ -2104,47 +2135,34 @@ components:
 
     BotRatings:
       type: object
-      required: [official, quick, quick_games]
+      required: [official, quick]
       properties:
         official: {type: array, items: {$ref: '#/components/schemas/RatingPoint'}}
         quick:
           description: |
-            Every game of the quick-rating input in the period, in result-log order, which is the
-            order the rating was updated in. At most 1,000
-            points: if more games fall in the period, equal stretches of them contribute their
-            highest, lowest and last value. Every point is a real game.
+            The quick rating after real games, as in the ladder's history: the last game of each
+            step. The step follows from the time since the first game drawn and leaves about 1,000
+            points at most.
           type: array
-          items:
-            type: object
-            required: [game_id, seq, finished_at, rating, sigma]
-            properties:
-              game_id: {type: integer}
-              seq: {type: integer}
-              finished_at: {type: string, format: date-time}
-              rating: {type: number}
-              sigma: {type: number}
-        quick_games: {type: integer, description: Games of the quick-rating input in the period.}
+          items: {$ref: '#/components/schemas/QuickPoint'}
 
     BotGame:
+      description: |
+        A game of a bot and the seat it held, whose entry of `game.players` has the result. A game
+        in which a house bot held several seats is listed once, with the best placed of them.
       type: object
-      required: [game, seat, placement, shared_place, prestige, purchased_cards, eliminated, quick_delta]
+      required: [game, seat]
       properties:
         game: {$ref: '#/components/schemas/Game'}
         seat: {$ref: './bot-protocol.schema.yaml#/$defs/Seat'}
-        placement: {type: integer}
-        shared_place: {type: boolean}
-        prestige: {type: integer, description: 'Seat total; includes stand-in play when `eliminated` is set.'}
-        purchased_cards: {type: integer}
-        eliminated:
-          oneOf: [{$ref: './bot-protocol.schema.yaml#/$defs/EliminationReason'}, {type: 'null'}]
-        quick_delta: {type: [number, 'null'], description: 'Null for void games, even one whose result was final and still counts in the quick rating.'}
 
     BotActivity:
       type: object
-      required: [tz, covered_from, total_games, active_days, last_finished_at, buckets]
+      required: [tz, covered_from, covered_days, total_games, active_days, last_finished_at, buckets]
       properties:
         tz: {type: string}
         covered_from: {type: string, format: date-time, description: 'Earlier time is unavailable, which differs from zero games.'}
+        covered_days: {type: integer, description: 'Calendar days from `covered_from` to now, both included.'}
         total_games: {type: integer}
         active_days: {type: integer}
         last_finished_at: {type: [string, 'null'], format: date-time}

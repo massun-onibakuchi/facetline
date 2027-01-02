@@ -18,25 +18,25 @@
 
 	const text = words(
 		{
-			history: "Rating history", official: "Official", band: "95% range", quick: "Quick · per game", seatShare: "1st share by seat", place: "Placement distribution",
+			history: "Rating history", official: "Official", band: "95% range", quick: "Quick", seatShare: "1st share by seat", place: "Placement distribution",
 			recent: "Recent games", all: "View all", details: "Bot details", sanctions: "Sanction history", none: "None",
 			description: "Description", url: "Website", created: "Registered", status: "Status", noDescription: "No description", noUrl: "None",
 			noGames: "No completed games for these filters", noGamesWhy: "No valid ranked games finished in this period.", wider: "Show the last year",
 			noRatings: "No ratings in this period", noRatingsWhy: "Neither an official estimate nor a rated game falls in this window.",
 			label: (period: string) => `Rating history of ${bot.name}, ${period}`, scope: (period: string, games: string) => `${period} · ${games}`,
-			of: (a: string, b: string) => `${a} of ${b}`, quickGames: (n: number) => `Quick rating after ${n} games`, game: (id: number) => `Game #${id}`,
+			of: (a: string, b: string) => `${a} of ${b}`, game: (id: number) => `Game #${id}`,
 			seatLabel: (seat: string, share: string, games: string) => `${seat}: ${share} first, ${games}`, level: { warning: "Warning", ranked_ban: "Ranked ban", permanent_ban: "Permanent ban" },
 			title: "Overview", inForce: "in force", 
 			statusName: { pending: "Not yet active", active: "Active", paused: "Paused", revalidate: "Awaiting re-validation", suspended: "Suspended", retired: "Retired" },
 		},
 		{
-			history: "レートの推移", official: "公式", band: "95%区間", quick: "速報・対局ごと", seatShare: "席別の1位の割合", place: "順位の分布",
+			history: "レートの推移", official: "公式", band: "95%区間", quick: "速報", seatShare: "席別の1位の割合", place: "順位の分布",
 			recent: "最近の対局", all: "すべて見る", details: "botの詳細", sanctions: "処分歴", none: "なし",
 			description: "説明", url: "URL", created: "登録日", status: "状態", noDescription: "説明はありません", noUrl: "なし",
 			noGames: "この条件に合う完了した対局はありません", noGamesWhy: "この期間に終了した有効なランク対局がありません。", wider: "過去1年を表示",
 			noRatings: "この期間のレートはありません", noRatingsWhy: "この期間には公式の推定値も、レート対象の対局もありません。",
 			label: (period: string) => `${bot.name}のレートの推移（${period}）`, scope: (period: string, games: string) => `${period}・${games}`,
-			of: (a: string, b: string) => `${b}局中${a}局`, quickGames: (n: number) => `${n}局後の速報レート`, game: (id: number) => `対局#${id}`,
+			of: (a: string, b: string) => `${b}局中${a}局`, game: (id: number) => `対局#${id}`,
 			seatLabel: (seat: string, share: string, games: string) => `${seat}：1位の割合${share}、${games}`, level: { warning: "警告", ranked_ban: "ランク停止", permanent_ban: "永久停止" },
 			title: "概要", inForce: "処分中", 
 			statusName: { pending: "稼働前", active: "稼働中", paused: "休止中", revalidate: "再検証待ち", suspended: "停止中", retired: "引退済み" },
@@ -97,7 +97,7 @@
 		{:else}
 			<Notice title={text.now.noRatings}>{text.now.noRatingsWhy}</Notice>
 		{/if}
-		<p class="caption">{periodName} · {text.now.quickGames(data.ratings.quick_games)}</p>
+		<p class="caption">{periodName}</p>
 	</section>
 
 	<section class="side flat" aria-labelledby="place">

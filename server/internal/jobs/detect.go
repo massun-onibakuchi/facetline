@@ -145,9 +145,9 @@ func (w *Worker) detect(ctx context.Context, j *job) error {
 		rows, err := tx.Query(ctx, `
 			SELECT o.bot_id, o.house_z, o.house_games, o.rating, old.rating,
 				sqrt(power(o.ci_high - o.ci_low, 2) + power(old.ci_high - old.ci_low, 2)) / 3.92
-			FROM official_ratings o LEFT JOIN official_ratings old ON old.bot_id = o.bot_id AND old.run_id = (
+			FROM official_ratings o JOIN bots b ON b.id = o.bot_id LEFT JOIN official_ratings old ON old.bot_id = o.bot_id AND old.run_id = (
 				SELECT id FROM rating_runs WHERE ladder_id = $1 AND as_of <= $3 ORDER BY as_of DESC LIMIT 1)
-			WHERE o.run_id = $2 AND o.listing <> 'house'`, j.key, run.id, run.asOf.AddDate(0, 0, -7))
+			WHERE o.run_id = $2 AND b.kind = 'user'`, j.key, run.id, run.asOf.AddDate(0, 0, -7))
 		if err != nil {
 			return err
 		}

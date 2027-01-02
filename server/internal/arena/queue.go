@@ -300,6 +300,13 @@ func (a *Arena) conclude(c *check) {
 			a.punish(b, p)
 			a.savePenalty(b.id, p)
 		}
+		if l := b.link; l != nil {
+			missed := wire.Notice{Code: "queue_refused", Reason: "ready_timeout", Message: "The ready_check went unanswered. Send ready again."}
+			if b.queueAfter != nil && b.queueAfter.After(now) {
+				missed.Until = b.queueAfter
+			}
+			defer notify(l, missed)
+		}
 	}
 	if !complete {
 		for _, h := range c.house {

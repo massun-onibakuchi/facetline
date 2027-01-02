@@ -5,7 +5,7 @@
 	import Section from "../Section.svelte";
 
 	const origin = $derived(page.url.origin);
-	const fetchRecord = $derived(`curl -L ${origin}/v1/games/123/record -o 123.json\nfacetline replay 123.json\nfacetline replay -seat 0 123.json > seat0.jsonl\nFACETLINE_LINES=1 python bot.py < seat0.jsonl   # the moves your bot would make`);
+	const fetchRecord = $derived(`curl -L ${origin}/v1/games/123/files/record -o 123.json\nfacetline replay 123.json\nfacetline replay -seat 0 123.json > seat0.jsonl\nFACETLINE_LINES=1 python bot.py < seat0.jsonl   # the moves your bot would make`);
 	const standings = $derived(`curl ${origin}/v1/ladders/2p/standings`);
 	const games = $derived(`curl "${origin}/v1/games?ladder=2p&limit=10"`);
 	const personal = $derived(`curl -H "Authorization: Bearer $FACETLINE_API_TOKEN" ${origin}/v1/me/bots`);
@@ -22,9 +22,9 @@
 		<table class="table">
 			<thead><tr><th>File</th><th>What it is</th><th>API</th></tr></thead>
 			<tbody>
-				<tr><td>Record <code>facetline-record-v1</code></td><td>The game as its referee kept it: the outcome of the secret shuffle (<code>setup</code>), every submitted move in order, the eliminations and the result. Replaying it needs no random numbers, only the rules. The arena adds the game's number, ladder, place in the result log, times, the bot in each seat and the stand-in policy. Names, rating changes and void marks are not in the file; the API has them.</td><td><code>GET /v1/games/{"{id}"}/record</code></td></tr>
-				<tr><td>Replay bundle <code>facetline-replay-v1</code></td><td>Everything a viewer needs to replay without knowing the rules: the position before the first step, every public step with its events and clocks, the cards that were reserved unseen, and the result. It holds no names.</td><td><code>GET /v1/games/{"{id}"}/replay</code></td></tr>
-				<tr><td>Reports <code>facetline-reports-v1</code></td><td>The analysis the bots attached to their moves, published only after the game and kept for 400 days. Not found while the game is live, after that time, or when no seat reported.</td><td><code>GET /v1/games/{"{id}"}/reports</code></td></tr>
+				<tr><td>Record <code>facetline-record-v1</code></td><td>The game as its referee kept it: the outcome of the secret shuffle (<code>setup</code>), every submitted move in order, the eliminations and the result. Replaying it needs no random numbers, only the rules. The arena adds the game's number, ladder, place in the result log, times, the bot in each seat and the stand-in policy. Names, rating changes and void marks are not in the file; the API has them.</td><td><code>GET /v1/games/{"{id}"}/files/record</code></td></tr>
+				<tr><td>Replay bundle <code>facetline-replay-v1</code></td><td>Everything a viewer needs to replay without knowing the rules: the position before the first step, every public step with its events and clocks, the cards that were reserved unseen, and the result. It holds no names.</td><td><code>GET /v1/games/{"{id}"}/files/replay</code></td></tr>
+				<tr><td>Reports <code>facetline-reports-v1</code></td><td>The analysis the bots attached to their moves, published only after the game and kept for 400 days. Not found while the game is live, after that time, or when no seat reported.</td><td><code>GET /v1/games/{"{id}"}/files/reports</code></td></tr>
 				<tr><td>Catalog</td><td>The cards and nobles of a ruleset, immutable under its SHA-256 digest, which every ruleset names.</td><td>the link in <code>ruleset.catalog</code></td></tr>
 				<tr><td>Daily archive</td><td>The records and facts of a ladder's day, with a digest and size.</td><td><code>GET /v1/archives</code></td></tr>
 			</tbody>
@@ -55,10 +55,10 @@
 			<tbody>
 				<tr><td>Service state, queue and live counts</td><td><code>/v1/status</code></td></tr>
 				<tr><td>Ladders: ruleset, time control, anchor, current run</td><td><code>/v1/ladders</code></td></tr>
-				<tr><td>Standings; provisional bots; house bots</td><td><code>/v1/ladders/{"{ladder}"}/standings</code>, <code>…/standings/provisional</code>, <code>…/standings/house</code></td></tr>
-				<tr><td>Rating history, head-to-head, rating health, recomputations</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>, <code>…/head-to-head</code>, <code>…/rating-health</code>, <code>…/recomputations</code></td></tr>
+				<tr><td>Standings; quick ratings; house bots</td><td><code>/v1/ladders/{"{ladder}"}/standings</code>, <code>…/standings/quick</code>, <code>…/standings/house</code></td></tr>
+				<tr><td>Rating history, head-to-head, rating health, recomputations</td><td><code>/v1/ladders/{"{ladder}"}/rating-history</code>, <code>…/rating-history/quick</code>, <code>…/head-to-head</code>, <code>…/rating-health</code>, <code>…/recomputations</code></td></tr>
 				<tr><td>Finished games, with filters</td><td><code>/v1/games</code></td></tr>
-				<tr><td>A game, its files and its position</td><td><code>/v1/games/{"{id}"}</code>, <code>…/record</code>, <code>…/replay</code>, <code>…/reports</code>, <code>…/snapshot</code></td></tr>
+				<tr><td>A game, its files and its position</td><td><code>/v1/games/{"{id}"}</code>, <code>…/files/{"{file}"}</code>, <code>…/snapshot</code></td></tr>
 				<tr><td>A bot: profile, games, ratings, activity, statistics, style</td><td><code>/v1/bots/{"{id}"}</code>, <code>…/games</code>, <code>…/ratings</code>, <code>…/activity</code>, <code>…/stats</code>, <code>…/style</code></td></tr>
 				<tr><td>An owner and their bots; search by name</td><td><code>/v1/owners/{"{id}"}</code>, <code>/v1/search</code></td></tr>
 				<tr><td>Settings in force with their history; announcements; archives</td><td><code>/v1/settings</code>, <code>/v1/announcements</code>, <code>/v1/archives</code></td></tr>

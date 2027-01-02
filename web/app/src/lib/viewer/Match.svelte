@@ -119,6 +119,7 @@
 	<meta property="og:description" content={about} />
 	<meta property="og:type" content="website" />
 	<meta property="og:url" content={`${page.url.origin}/games/${id}`} />
+	<link rel="preload" as="fetch" href={game.ruleset.catalog.url} crossorigin="anonymous" />
 	{#if source === "public" && !live && game.files.replay}<link rel="preload" as="fetch" href={game.files.replay} crossorigin="anonymous" />{/if}
 	{#if source === "mine"}<meta name="robots" content="noindex" />{/if}
 </svelte:head>
@@ -194,7 +195,7 @@
 					{#if st && viewer}<Transport {viewer} {st} />{/if}
 				</div>
 				<aside class="rail">
-					{#if !live && (source === "public" ? now.files.reports : hasReports)}
+					{#if !live && now.files.reports}
 						<!-- The panel is there before the reports are, so that the moves below it stay where they are. -->
 						<section class="panel chartpanel">
 							{#if st?.replay && hasReports}

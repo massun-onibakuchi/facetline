@@ -142,7 +142,7 @@
 						<span class="caption" id="seat-hint">{text.now.seatHint}</span>
 					</label>
 				</div>
-				{#if game}<a class="link" href="/v1/games/{game}/reports" rel="external" target="_blank">{text.now.file}</a>{/if}
+				{#if game}<a class="link" href="/v1/games/{game}/files/reports" rel="external" target="_blank">{text.now.file}</a>{/if}
 			{:else}
 				<BotPick bind:value={target} />
 			{/if}

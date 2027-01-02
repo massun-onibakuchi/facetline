@@ -72,9 +72,10 @@ func (c *QuickConstants) Start(class Class) Quick {
 	return Quick{Mu: Origin, Sigma: c.Sigma0}
 }
 
-// Idle returns the uncertainty at a later time: rest beyond IdleDays brings it back towards Sigma0.
-func (c *QuickConstants) Idle(q Quick, at time.Time) float64 {
-	if q.LastGame.IsZero() {
+// Idle returns the uncertainty at a later time: rest beyond IdleDays brings it back towards Sigma0. A
+// fixed policy does not change while it rests.
+func (c *QuickConstants) Idle(class Class, q Quick, at time.Time) float64 {
+	if class != General || q.LastGame.IsZero() {
 		return q.Sigma
 	}
 	rest := at.Sub(q.LastGame).Hours()/24 - c.IdleDays
@@ -100,7 +101,7 @@ func (c *QuickConstants) After(seats []Seat, placements []uint8, at time.Time) [
 	total := Scale * Scale // the sum over seats of beta squared, beta being Scale over root n
 	for i, s := range seats {
 		if s.Class == General {
-			sigma := c.Idle(s.Before, at)
+			sigma := c.Idle(s.Class, s.Before, at)
 			variance[i] = min(c.Sigma0*c.Sigma0, sigma*sigma+c.Tau*c.Tau)
 		} else {
 			variance[i] = s.Before.Sigma * s.Before.Sigma

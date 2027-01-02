@@ -890,10 +890,10 @@ $defs:
           cooldown: see `hello.bot`. account_age: the GitHub account is too young for ranked play.
           ranked_quota, practice_quota: the bot's ranked games of the last 24 hours or the
           account's practice games of the last hour are used up. game_limit: the bot already plays
-          `limits.concurrent_games` games.
+          `limits.concurrent_games` games. ready_timeout: a ready_check went unanswered.
           Held. capacity: the arena is full. draining: it is closing for an update. outage: clocks
           are held.
-        enum: [unvalidated, paused, suspended, cooldown, account_age, ranked_quota, practice_quota, game_limit, capacity, draining, outage]
+        enum: [unvalidated, paused, suspended, cooldown, account_age, ranked_quota, practice_quota, game_limit, ready_timeout, capacity, draining, outage]
       message: {type: string}
       until: {type: string, format: date-time}
       status: {type: string}

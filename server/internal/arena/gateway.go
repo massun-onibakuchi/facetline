@@ -198,7 +198,7 @@ func (a *Arena) hello(b *bot) *wire.Hello {
 	return &wire.Hello{
 		Type: "hello", Protocol: wire.Protocol, ServerTime: time.Now().UTC().Truncate(time.Millisecond),
 		Bot:         wire.HelloBot{ID: b.id, Name: b.name, Ladder: b.ladder, Status: b.shownStatus(), QueueAfter: b.queueAfter},
-		Ruleset:     wire.Contracts(l.rules.Seats, a.config.DataURL+"/"+objects.CatalogKey(engine.CatalogSHA256)),
+		Ruleset:     wire.Contracts(l.rules, a.config.DataURL+"/"+objects.CatalogKey(engine.CatalogSHA256)),
 		Colors:      engine.ColorNames[:],
 		TimeControl: l.control,
 		Limits: wire.Limits{

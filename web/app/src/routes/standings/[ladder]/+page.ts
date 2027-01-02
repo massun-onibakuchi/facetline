@@ -8,7 +8,7 @@ import { trailOf } from "#lib/rating/url.ts";
 import type { PageLoad } from "./$types";
 
 const SIZE = 50;
-const tabs = ["official", "provisional", "house"] as const;
+const tabs = ["official", "quick", "house"] as const;
 
 export const load: PageLoad = async (event) => {
   const { params, url } = event;
@@ -23,14 +23,15 @@ export const load: PageLoad = async (event) => {
   const ladder = params.ladder;
 
   const now = Date.now();
-  const [{ ladders }, history, official, provisional, house] = await Promise.all([
+  const [{ ladders }, history, quickHistory, official, quick, house] = await Promise.all([
     orFail(read(fetch, "/v1/ladders")),
-    orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
+    tab === "quick" ? null : orFail(read(fetch, "/v1/ladders/{ladder}/rating-history", { params: { ladder }, query: { bot: bots, period, fill: bots.length ? undefined : "house" } })),
+    tab === "quick" ? orFail(read(fetch, "/v1/ladders/{ladder}/rating-history/quick", { params: { ladder }, query: { bot: bots, period } })) : null,
     tab === "official" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings", { params: { ladder }, query: { q, top_per_owner: top || undefined, fill: "house", cursor, limit: SIZE } })) : null,
-    tab === "provisional" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/provisional", { params: { ladder }, query: { q, cursor, limit: SIZE } })) : null,
+    tab === "quick" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/quick", { params: { ladder }, query: { q, cursor, limit: SIZE } })) : null,
     tab === "house" ? orFail(read(fetch, "/v1/ladders/{ladder}/standings/house", { params: { ladder } })) : null,
   ]);
   const current = ladders.find((l) => l.id === ladder);
   if (!current) error(404, "No such ladder");
-  return { size: SIZE, ladders, current, period, tab, q, top, bots, trail, history, official, provisional, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
+  return { size: SIZE, ladders, current, period, tab, q, top, bots, trail, history, quickHistory, official, quick, house, window: { from: periodStart(period, new Date(now)).getTime(), to: now } };
 };

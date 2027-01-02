@@ -21,7 +21,7 @@ type contender struct {
 	name         string
 	active       bool
 	quick        *float64
-	before       string // its listing in the run before, "" if it had none
+	ranked       *bool  // whether the run before ranked it, nil if it had none
 	review       string // the latest review of its results against house bots: open, upheld or cleared, or ""
 	reviewed     *time.Time
 	eliminations int
@@ -63,11 +63,11 @@ func (w *Worker) official(ctx context.Context, j *job) error {
 	}
 	estimates := rating.Official(window, &s.Official, &s.Listing, rating.Seed(asOf), w.HeavyWorkers)
 
-	listings, doubts := list(&s.Listing, start, bots, window.Bots, estimates)
+	unmet, doubts := list(&s.Listing, start, bots, window.Bots, estimates)
 	ranks := make([]*rating.Rank, len(bots))
 	var listed []int
-	for b, l := range listings {
-		if l == "listed" {
+	for b := range bots {
+		if estimates[b].Resamples != nil && bots[b].Class == rating.General && len(unmet[b]) == 0 {
 			listed = append(listed, b)
 		}
 	}
@@ -106,17 +106,17 @@ func (w *Worker) official(ctx context.Context, j *job) error {
 				rank, low, high = &r.Rank, &r.Low, &r.High
 			}
 			batch.Queue(`
-				INSERT INTO official_ratings (run_id, bot_id, rating, ci_low, ci_high, listing, rank, rank_low, rank_high, games, games_7d,
+				INSERT INTO official_ratings (run_id, bot_id, rating, ci_low, ci_high, unmet, listing, rank, rank_low, rank_high, games, games_7d,
 					house_games, general_games, general_owners, house_z, placement_credits, eliminations, last_played_at)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
-				run, bots[b].id, e.Rating, e.Low, e.High, listings[b], rank, low, high, e.Games, e.Recent,
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
+				run, bots[b].id, e.Rating, e.Low, e.High, unmet[b], listing(bots[b].Class, unmet[b]), rank, low, high, e.Games, e.Recent,
 				e.House, e.General, e.Owners, e.HouseZ, e.Credits[:seatsOf(window)], bots[b].eliminations, bots[b].lastGame)
-			if now := listings[b]; bots[b].before != "" && (now == "listed") != (bots[b].before == "listed") {
+			if was := bots[b].ranked; was != nil && *was != (rank != nil) {
 				kind := "bot_listed"
-				if now != "listed" {
+				if *was {
 					kind = "bot_unlisted"
 				}
-				tell(batch, bots[b].Owner, kind, map[string]any{"bot_id": bots[b].id, "bot": bots[b].name, "rank": rank, "listing": now})
+				tell(batch, bots[b].Owner, kind, map[string]any{"bot_id": bots[b].id, "bot": bots[b].name, "rank": rank, "unmet": unmet[b]})
 			}
 		}
 		for _, b := range doubts {
@@ -153,33 +153,50 @@ func seatsOf(w *rating.Window) int {
 	return len(w.Games[0].Seats)
 }
 
-// list decides which list each bot belongs to, and which results against house bots staff have to
-// look at. A decision of staff holds for as long as the games it was about are in the window.
-func list(c *rating.ListingConditions, start time.Time, bots []contender, rated []rating.Rated, estimates []rating.Estimate) (listings []string, doubts []int) {
+// list says what keeps each bot from a rank, and which results against house bots staff have to look
+// at. A decision of staff holds for as long as the games it was about are in the window.
+func list(c *rating.ListingConditions, start time.Time, bots []contender, rated []rating.Rated, estimates []rating.Estimate) (unmet [][]string, doubts []int) {
 	rivals := c.Rivals(rated, estimates)
-	listings = make([]string, len(bots))
+	unmet = make([][]string, len(bots))
 	for b := range bots {
 		e, me := &estimates[b], &bots[b]
+		unmet[b] = []string{}
+		if e.Resamples == nil || me.Class != rating.General {
+			continue
+		}
+		if !me.active {
+			unmet[b] = []string{"inactive"}
+			continue
+		}
+		if unmet[b] = c.Volume(e, rivals[b]); len(unmet[b]) > 0 {
+			continue
+		}
+		decision := "" // of staff on games still in the window
+		if me.reviewed != nil && me.reviewed.After(start) {
+			decision = me.review
+		}
 		doubtful := e.HouseZ != nil && *e.HouseZ < c.HouseZ
-		decided := me.reviewed != nil && me.reviewed.After(start)
-		switch {
-		case e.Resamples == nil:
-		case me.Class != rating.General:
-			listings[b] = "house"
-		case !me.active:
-			listings[b] = "inactive"
-		case len(c.Volume(e, rivals[b])) > 0:
-			listings[b] = "provisional"
-		case me.review == "open" || doubtful && !(decided && me.review == "cleared"):
-			listings[b] = "review"
-			if me.review != "open" && !decided {
+		if me.review == "open" || decision == "upheld" || doubtful && decision == "" {
+			unmet[b] = []string{"review"}
+			if me.review != "open" && decision == "" {
 				doubts = append(doubts, b)
 			}
-		default:
-			listings[b] = "listed"
 		}
 	}
-	return listings, doubts
+	return unmet, doubts
+}
+
+// listing is what the release before this one reads in place of rank and unmet.
+func listing(class rating.Class, unmet []string) string {
+	switch {
+	case class != rating.General:
+		return "house"
+	case len(unmet) == 0:
+		return "listed"
+	case unmet[0] == "review" || unmet[0] == "inactive":
+		return unmet[0]
+	}
+	return "provisional"
 }
 
 // contenders reads the bots of a ladder.
@@ -189,7 +206,7 @@ func (w *Worker) contenders(ctx context.Context, ladder string) ([]contender, er
 			b.status = 'active' AND a.deleted_at IS NULL AND NOT EXISTS (
 				SELECT FROM sanctions s WHERE s.account_id = a.id AND s.level <> 'warning' AND s.revoked_at IS NULL
 					AND s.starts_at <= now() AND (s.ends_at IS NULL OR s.ends_at > now())),
-			q.mu, coalesce(o.listing::text, ''), CASE WHEN r.id IS NULL THEN '' ELSE coalesce(r.outcome, 'open') END, r.decided_at
+			q.mu, CASE WHEN o.bot_id IS NOT NULL THEN o.rank IS NOT NULL END, CASE WHEN r.id IS NULL THEN '' ELSE coalesce(r.outcome, 'open') END, r.decided_at
 		FROM bots b JOIN accounts a ON a.id = b.account_id JOIN ladders l ON l.id = b.ladder_id
 		LEFT JOIN quick_ratings q ON q.bot_id = b.id
 		LEFT JOIN official_ratings o ON o.run_id = l.current_run_id AND o.bot_id = b.id
@@ -200,7 +217,7 @@ func (w *Worker) contenders(ctx context.Context, ladder string) ([]contender, er
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (c contender, err error) {
 		var house, anchor bool
-		err = row.Scan(&c.id, &c.Owner, &c.name, &house, &anchor, &c.active, &c.quick, &c.before, &c.review, &c.reviewed)
+		err = row.Scan(&c.id, &c.Owner, &c.name, &house, &anchor, &c.active, &c.quick, &c.ranked, &c.review, &c.reviewed)
 		c.Class = rating.ClassOf(house, anchor)
 		return c, err
 	})

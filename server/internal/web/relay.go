@@ -326,7 +326,11 @@ func (r *relay) watch(id int64) (detail gameDetail, snapshot any, ok bool) {
 	if g == nil {
 		return gameDetail{}, nil, false
 	}
-	return gameDetail{game: g.tile(), Ruleset: g.Ruleset, TimeControl: g.Control, Result: json.RawMessage("null")}, g.snapshot(), true
+	rules, err := r.server.ruleset(g.Ruleset)
+	if err != nil {
+		return gameDetail{}, nil, false
+	}
+	return gameDetail{game: g.tile(), Ruleset: rules, TimeControl: g.Control, Result: json.RawMessage("null")}, g.snapshot(), true
 }
 
 // enter takes a place for a stream, or returns the refusal.
